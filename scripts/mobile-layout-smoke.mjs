@@ -30,6 +30,7 @@ const baseRoutes = [
   "/settings",
   "/settings/export",
   "/settings/privacy",
+  "/settings/terms",
   "/settings/support",
   "/settings/language",
   "/settings/gmail",
