@@ -31,6 +31,7 @@ import {
   resolveRestaurantScopedHubLoadState
 } from "../../services/presentation/hubLoadState";
 import type { PilotReadiness, PilotReadinessAreaId } from "../../services/domain/pilotReadiness";
+import { posPlanningNeedsOperatorAttention } from "../../services/domain/posPlanningSync";
 import { canDeleteRestaurantData, canManageRestaurantData } from "../../services/tenantAccess";
 import type { PosIntegration, PosProvider } from "../../types/mise";
 import { addDaysToDateKey, toDateKeyInTimeZone } from "../../utils/format";
@@ -39,7 +40,8 @@ const providers: PosProvider[] = ["Toast", "Square", "Clover", "Lightspeed", "Ma
 type PosMessage =
   | { key: "pos.message.demoLoaded"; values: { provider: string } }
   | { key: "pos.error.demoLoad" }
-  | { key: "pos.message.syncCompleted"; values: { count: string } };
+  | { key: "pos.message.syncCompleted"; values: { count: string } }
+  | { key: "pos.message.syncPlanningStale"; values: { count: string } };
 
 export default function POSConnectionScreen() {
   const navigation = useNavigation();
@@ -173,6 +175,9 @@ export default function POSConnectionScreen() {
   const refundAttention = visibleSquareConnected
     ? readNonItemizedSquareRefundAttention(visibleIntegration?.settings ?? null)
     : null;
+  const visiblePlanningAttention = visibleIntegration
+    ? posPlanningNeedsOperatorAttention(visibleIntegration)
+    : false;
 
   useFocusEffect(
     useCallback(() => {
@@ -315,14 +320,24 @@ export default function POSConnectionScreen() {
         to
       );
       if (activeRestaurantIdRef.current !== restaurantId) return;
-      setMessage({
-        key: "pos.message.syncCompleted",
-        values: { count: String(result.recordsProcessed) }
-      });
-      if (result.nonItemizedRefundOrderCount > 0) {
+      if (result.planningSyncStatus === "stale") {
+        setMessage({
+          key: "pos.message.syncPlanningStale",
+          values: { count: String(result.recordsProcessed) }
+        });
+        setNotice({
+          tone: "warning",
+          title: t("pos.square.planningStaleTitle"),
+          message: t("pos.square.planningStaleBody", { count: String(result.recordsProcessed) })
+        });
+      } else if (result.nonItemizedRefundOrderCount > 0) {
         const sampleOrderId = result.nonItemizedRefundSampleOrderIds[0] ?? "—";
         const amount = formatCurrency(result.nonItemizedRefundAmountTotal);
         const plural = result.nonItemizedRefundOrderCount === 1 ? "" : "s";
+        setMessage({
+          key: "pos.message.syncCompleted",
+          values: { count: String(result.recordsProcessed) }
+        });
         setNotice({
           tone: "warning",
           title: t("pos.square.refundAttentionTitle"),
@@ -342,6 +357,10 @@ export default function POSConnectionScreen() {
           ].join(" ")
         });
       } else {
+        setMessage({
+          key: "pos.message.syncCompleted",
+          values: { count: String(result.recordsProcessed) }
+        });
         setNotice({
           tone: "success",
           title: t("pos.square.syncTitle"),
@@ -542,15 +561,20 @@ export default function POSConnectionScreen() {
             {loadingIntegration || !hubReady ? (
               <Text style={styles.meta}>{t("common.loading")}</Text>
             ) : (
-              <Text style={styles.meta}>
-                {visibleSquareConnected
-                  ? t("pos.square.lastSync", {
-                      value: visibleIntegration?.last_sync_at
-                        ? formatDate(visibleIntegration.last_sync_at)
-                        : t("common.none")
-                    })
-                  : t("pos.square.notConnectedMeta")}
-              </Text>
+              <>
+                <Text style={styles.meta}>
+                  {visibleSquareConnected
+                    ? t("pos.square.lastSync", {
+                        value: visibleIntegration?.last_sync_at
+                          ? formatDate(visibleIntegration.last_sync_at)
+                          : t("common.none")
+                      })
+                    : t("pos.square.notConnectedMeta")}
+                </Text>
+                {visiblePlanningAttention ? (
+                  <Text style={styles.meta}>{t("pos.square.planningStaleMeta")}</Text>
+                ) : null}
+              </>
             )}
             <View style={styles.actions}>
               {actionsEditable ? (

@@ -286,6 +286,8 @@ export interface SquareSyncWorkflowResult {
   nonItemizedRefundOrderCount: number;
   nonItemizedRefundAmountTotal: number;
   nonItemizedRefundSampleOrderIds: string[];
+  planningSyncStatus: "fresh" | "stale";
+  planningSyncErrorCode: string | null;
 }
 
 export interface PosMappingMenuItemChoice {

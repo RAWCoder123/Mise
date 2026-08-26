@@ -559,6 +559,17 @@ function parseSquareSyncWorkflowResponse(data: unknown): SquareSyncWorkflowResul
     nonItemizedRefundSampleOrderIds.push(entry);
     if (nonItemizedRefundSampleOrderIds.length >= 5) break;
   }
+  const planningSyncStatus =
+    payload.planningSyncStatus === "fresh" || payload.planningSyncStatus === "stale"
+      ? payload.planningSyncStatus
+      : "stale";
+  const planningSyncErrorCode =
+    typeof payload.planningSyncErrorCode === "string" && payload.planningSyncErrorCode.trim()
+      ? payload.planningSyncErrorCode.trim().slice(0, 120)
+      : null;
+  if (planningSyncStatus === "fresh" && planningSyncErrorCode) {
+    throw new SquareIntegrationError("unknown", "Square sync returned inconsistent planning state.");
+  }
   return {
     status: "completed",
     importId: typeof payload.importId === "string" ? payload.importId : null,
@@ -566,7 +577,9 @@ function parseSquareSyncWorkflowResponse(data: unknown): SquareSyncWorkflowResul
     catalogProcessed: Math.floor(catalogProcessed),
     nonItemizedRefundOrderCount: Math.floor(nonItemizedRefundOrderCount),
     nonItemizedRefundAmountTotal: Math.round(nonItemizedRefundAmountTotal * 100) / 100,
-    nonItemizedRefundSampleOrderIds
+    nonItemizedRefundSampleOrderIds,
+    planningSyncStatus,
+    planningSyncErrorCode: planningSyncStatus === "stale" ? planningSyncErrorCode : null
   };
 }
 
