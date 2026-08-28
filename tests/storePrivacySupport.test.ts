@@ -90,6 +90,23 @@ test("contact and policy actions transmit only bounded public destinations", () 
   );
   assert.doesNotMatch(supportRoute, /[?&](?:body|cc|bcc)=/i);
   assert.doesNotMatch(
+    supportRoute,
+    /const SUPPORT_PAGE_URL\s*=\s*"https:\/\/getmise\.app\/support"/,
+  );
+  assert.match(supportRoute, /readPublicAppConfig\(\)\.supportUrl/);
+  assert.match(supportRoute, /disabled=\{opening \|\| !supportUrl\}/);
+  assert.match(
+    supportRoute,
+    /Linking\.canOpenURL\(supportUrl\)[\s\S]*Linking\.openURL\(supportUrl\)/,
+  );
+  assert.match(supportRoute, /support\.missing\.title/);
+  assert.match(supportRoute, /support\.hosting\.title/);
+  assert.match(supportRoute, /support\.monitoring\.title/);
+  assert.match(appConfig, /EXPO_PUBLIC_SUPPORT_URL/);
+  assert.match(appConfig, /normalizeOptionalHttpsUrl/);
+  assert.match(envExample, /EXPO_PUBLIC_SUPPORT_URL=/);
+  assert.match(securityStatic, /EXPO_PUBLIC_SUPPORT_URL/);
+  assert.doesNotMatch(
     privacyRoute,
     /const PRIVACY_POLICY_URL\s*=\s*"https:\/\/getmise\.app\/privacy"/,
   );
@@ -105,7 +122,6 @@ test("contact and policy actions transmit only bounded public destinations", () 
   assert.match(appConfig, /normalizeOptionalHttpsUrl/);
   assert.match(envExample, /EXPO_PUBLIC_PRIVACY_URL=/);
   assert.match(securityStatic, /EXPO_PUBLIC_PRIVACY_URL/);
-  assert.match(supportRoute, /support\.monitoring\.title/);
   assert.match(termsRoute, /readPublicAppConfig\(\)\.termsUrl/);
   assert.match(termsRoute, /disabled=\{opening \|\| !termsUrl\}/);
   assert.match(termsRoute, /Linking\.canOpenURL\(termsUrl\)[\s\S]*Linking\.openURL\(termsUrl\)/);

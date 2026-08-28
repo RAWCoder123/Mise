@@ -9,6 +9,8 @@ export interface PublicAppConfig {
   termsUrl: string | null;
   /** HTTPS-only Privacy Policy URL. Null when unset or non-HTTPS. */
   privacyUrl: string | null;
+  /** HTTPS-only Support URL. Null when unset or non-HTTPS. */
+  supportUrl: string | null;
 }
 
 function normalizeAppEnv(value: string | undefined): PublicAppEnv {
@@ -24,7 +26,7 @@ function parseBoolean(value: string | undefined) {
 
 /**
  * Accept only absolute https:// URLs. Reject http, other schemes, and junk.
- * App Store legal links must never open an insecure or malformed destination.
+ * App Store legal/support links must never open an insecure or malformed destination.
  */
 export function normalizeOptionalHttpsUrl(value: string | undefined): string | null {
   if (!value) return null;
@@ -48,7 +50,8 @@ export function readPublicAppConfig(): PublicAppConfig {
     appEnv,
     enableDemoMode: demoModeValue === undefined ? appEnv !== "production" : parseBoolean(demoModeValue),
     termsUrl: normalizeOptionalHttpsUrl(process.env.EXPO_PUBLIC_TERMS_URL),
-    privacyUrl: normalizeOptionalHttpsUrl(process.env.EXPO_PUBLIC_PRIVACY_URL)
+    privacyUrl: normalizeOptionalHttpsUrl(process.env.EXPO_PUBLIC_PRIVACY_URL),
+    supportUrl: normalizeOptionalHttpsUrl(process.env.EXPO_PUBLIC_SUPPORT_URL)
   };
 }
 
