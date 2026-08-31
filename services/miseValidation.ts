@@ -56,6 +56,7 @@ import type {
   InventoryEventInput,
   InventoryEventType
 } from "./domain/inventoryLedger";
+import { requireWasteReasonCode } from "./domain/wasteReasonCodes";
 import { normalizeOperationalQuantity } from "./domain/operationalMapping";
 import type {
   SupplierDeliveryItemRecord,
@@ -133,7 +134,10 @@ export function requireInventoryOperation(
   }
 
   const sourceReference = optionalBoundedText(input.sourceReference, "reference", 200);
-  const reasonCode = optionalBoundedText(input.reasonCode, "reason", 80);
+  const reasonCode =
+    eventType === "waste"
+      ? requireWasteReasonCode(input.reasonCode)
+      : optionalBoundedText(input.reasonCode, "reason", 80);
   const note = optionalBoundedText(input.note, "note", 500);
   const storageLocationId = optionalBoundedText(
     input.storageLocationId,
