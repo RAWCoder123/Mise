@@ -38,6 +38,7 @@ import {
   normalizeOrderCutoffMinutes,
   type SupplierDeliverySchedule
 } from "./supplierDeliverySchedule.ts";
+import { posSaleQuantityDelta } from "./posSaleQuantity.ts";
 
 export interface OperationalInventoryItem {
   id: string;
@@ -67,6 +68,8 @@ export interface OperationalSale {
   sale_date: string;
   item_name: string;
   quantity_sold: number;
+  /** Positive quantity; `return` reverses depletion/demand. Defaults to sale. */
+  record_kind?: "sale" | "return";
   sold_at?: string | null;
   source_pos?: string | null;
   provider_location_id?: string | null;
@@ -197,11 +200,12 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
     // recommendation or insight until a real recount re-anchors the projection.
     if (itemCountEvidence.status === "contaminated") continue;
     // Prefer sold_at when present so midday counts only lose post-count demand.
+    // Returns use signed quantity deltas so itemized refunds reverse depletion.
     const todayUsage = mappings.reduce((sum, mapping) => {
       const sold = todaySales
         .filter((sale) => saleMatchesRecipe(sale, mapping, providerMappings))
         .filter((sale) => isSaleInDepletionWindow(sale, snapshot.operatingDate, itemCountEvidence))
-        .reduce((quantity, sale) => quantity + finiteNonNegative(sale.quantity_sold), 0);
+        .reduce((quantity, sale) => quantity + posSaleQuantityDelta(sale), 0);
       return sum + sold * finiteNonNegative(mapping.quantity_used_per_sale);
     }, 0);
     const projectedQuantity = Math.max(0, finiteNonNegative(item.current_quantity) - todayUsage);
@@ -523,13 +527,13 @@ function historicalDailyDemand(
     const key = saleDemandKey(sale, providerMappings);
     if (!key) continue;
     const daily = totals.get(key) ?? new Map<string, number>();
-    daily.set(sale.sale_date, (daily.get(sale.sale_date) ?? 0) + finiteNonNegative(sale.quantity_sold));
+    daily.set(sale.sale_date, (daily.get(sale.sale_date) ?? 0) + posSaleQuantityDelta(sale));
     totals.set(key, daily);
   }
   const result = new Map<string, number>();
   for (const [key, daily] of totals) {
     if (daily.size < 3) continue;
-    result.set(key, robustAverage(days.map((day) => daily.get(day) ?? 0)));
+    result.set(key, robustAverage(days.map((day) => Math.max(0, daily.get(day) ?? 0))));
   }
   return result;
 }

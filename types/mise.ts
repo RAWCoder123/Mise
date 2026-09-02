@@ -103,6 +103,8 @@ export interface RestaurantTeamMember {
   updated_at: string;
 }
 
+export type PosSaleRecordKind = "sale" | "return";
+
 export interface PosSale {
   id: string;
   restaurant_id: string;
@@ -110,6 +112,8 @@ export interface PosSale {
   provider_catalog_item_id?: string | null;
   provider_variation_id?: string | null;
   provider_location_id?: string | null;
+  /** Positive quantity rows; `return` reverses depletion/demand. Defaults to sale. */
+  record_kind?: PosSaleRecordKind;
   sale_date: string;
   /** Provider closed/sold instant when known. Null/absent means date-only evidence. */
   sold_at?: string | null;
