@@ -19,6 +19,7 @@ const routes = [
   "/more/purchase-line-aliases",
   "/more/daily-brief",
   "/more/purchase-line-credit-attachments",
+  "/more/pos-depletion",
   "/settings",
   "/settings/export",
   "/settings/privacy",

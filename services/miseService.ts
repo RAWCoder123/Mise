@@ -15,6 +15,7 @@ export * from "./application/purchaseLineItemLinks";
 export * from "./application/purchaseLineCreditAttachments";
 export * from "./application/purchaseLineItemKeyAliases";
 export * from "./application/pos";
+export * from "./application/posDepletionDiagnostics";
 export * from "./application/insights";
 export * from "./application/ask";
 export * from "./application/findings";
