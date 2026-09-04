@@ -134,13 +134,37 @@ select is(
   'a waste event effective more than 90 days ago is rejected'
 );
 
+reset role;
+
+-- Counts are rejected by the operator RPC; prove far-past rejection on the
+-- session-approval insert path that still writes count rows.
+set local role service_role;
 select is(
   pg_temp.execute_error($sql$
-    select public.record_inventory_event(
+    insert into public.inventory_events (
+      restaurant_id,
+      inventory_item_id,
+      event_type,
+      quantity,
+      canonical_unit,
+      effective_at,
+      actor_user_id,
+      source,
+      client_event_id,
+      idempotency_key,
+      metadata
+    ) values (
       'f0000000-0000-4000-8000-000000000001',
       'f0000000-0000-4000-8000-000000000011',
-      'count', 1000, 'g', now() - interval '91 days', 'manual_count',
-      'far-past-count-1', 'far-past-count-1'
+      'count',
+      1000,
+      'g',
+      now() - interval '91 days',
+      'f1111111-1111-4111-8111-111111111111',
+      'approve_count_session',
+      'far-past-count-1',
+      'far-past-count-1',
+      '{}'::jsonb
     )
   $sql$),
   'Inventory ledger events cannot be effective more than 90 days in the past',

@@ -104,6 +104,13 @@ test("known database validation and conflict errors settle without blind retries
     }),
     { status: "rejected", reason: "effective_at_too_old" }
   );
+  assert.deepEqual(
+    inventoryEventRejectionFromRpcError({
+      code: "22023",
+      message: "Inventory counts must come from an approved count session"
+    }),
+    { status: "rejected", reason: "count_requires_session" }
+  );
 });
 
 test("transport and authorization failures remain retryable or surfaced", () => {
