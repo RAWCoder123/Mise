@@ -92,6 +92,13 @@ test("known database validation and conflict errors settle without blind retries
   assert.deepEqual(
     inventoryEventRejectionFromRpcError({
       code: "22023",
+      message: "Inventory item canonical conversion is not verified"
+    }),
+    { status: "rejected", reason: "canonical_conversion_unverified" }
+  );
+  assert.deepEqual(
+    inventoryEventRejectionFromRpcError({
+      code: "22023",
       message: "Inventory event source is too long"
     }),
     { status: "rejected", reason: "source_too_long" }
