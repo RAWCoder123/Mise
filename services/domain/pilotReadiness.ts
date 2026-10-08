@@ -111,7 +111,6 @@ export function isPilotReadinessRpcBlockedError(error: unknown): boolean {
   return /Pilot readiness is incomplete/i.test(message);
 }
 
-
 export function buildPilotReadiness(input: PilotReadinessInput): PilotReadiness {
   const restaurantId = input.restaurantId.trim();
   if (!restaurantId) throw new Error("Pilot readiness requires a restaurant id.");

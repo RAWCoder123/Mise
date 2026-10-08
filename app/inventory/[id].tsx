@@ -32,6 +32,8 @@ import {
   fetchQueuedInventoryEvents,
   fetchStorageLocations,
   flushQueuedInventoryEvents,
+  isPilotReadinessBlockedError,
+  isPilotReadinessUnavailableError,
   queueInventoryPurchaseUnitOperation,
   transferInventory,
   updateInventoryItem
@@ -668,9 +670,15 @@ lead_time_days: Math.floor(parseNumber(leadTimeDays) ?? 0),
       await addInventoryItemToOrder(restaurantId, item.id);
       if (activeRestaurantIdRef.current !== restaurantId) return;
       setMessage(t("inventory.detail.added"));
-    } catch {
+    } catch (error) {
       if (activeRestaurantIdRef.current === restaurantId) {
-        setMessage(t("inventory.detail.addError"));
+        if (isPilotReadinessBlockedError(error)) {
+          setMessage(t("inventory.detail.readinessBlocked"));
+        } else if (isPilotReadinessUnavailableError(error)) {
+          setMessage(t("inventory.detail.readinessUnavailable"));
+        } else {
+          setMessage(t("inventory.detail.addError"));
+        }
         setMessageIsError(true);
       }
     } finally {
