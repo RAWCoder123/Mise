@@ -497,6 +497,8 @@ function outlook(
       stockoutProbability: null,
       projectedStockoutDate: null,
       daysUntilStockout: null,
+      suggestedOrderByDate: null,
+      daysUntilSuggestedOrder: null,
       suggestedAction: "Order 12 lb",
       urgency: "high",
       basis: "Mapped POS demand",

@@ -81,6 +81,8 @@ function prediction(overrides: Partial<InventoryPrediction> = {}): InventoryPred
     stockoutProbability: null,
     projectedStockoutDate: null,
     daysUntilStockout: null,
+    suggestedOrderByDate: null,
+    daysUntilSuggestedOrder: null,
     suggestedAction: "Order 18 lb",
     urgency: "high",
     basis: "Mapped POS demand",

@@ -42,6 +42,7 @@ import { computeHistorySampleDaysFact } from "./historySampleDaysFact";
 import { computeMappedTodayUsage } from "./mappedTodayUsage";
 import { computeProjectedStockoutDate } from "./projectedStockoutDate";
 import { computeStockoutProbability } from "./stockoutProbability";
+import { computeSuggestedOrderByDate } from "./suggestedOrderByDate";
 import { computeSuggestedOrderQuantityFact } from "./suggestedOrderQuantityFact";
 import { computeWasteRiskProbability } from "./wasteRiskProbability";
 import {
@@ -573,6 +574,14 @@ export function buildInventoryPrediction(
     averageDailyUsage,
     contaminatedProjection
   });
+  const orderBy = computeSuggestedOrderByDate({
+    operatingDate,
+    projectedQuantity,
+    reorderThreshold: safeItem.reorder_threshold,
+    averageDailyUsage,
+    suggestedOrderQuantity,
+    contaminatedProjection
+  });
 
   return {
     averageDailyUsage,
@@ -597,6 +606,8 @@ export function buildInventoryPrediction(
     stockoutProbability,
     projectedStockoutDate: stockout.projectedStockoutDate,
     daysUntilStockout: stockout.daysUntilStockout,
+    suggestedOrderByDate: orderBy.suggestedOrderByDate,
+    daysUntilSuggestedOrder: orderBy.daysUntilSuggestedOrder,
     suggestedAction,
     urgency,
     basis,

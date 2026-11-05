@@ -969,6 +969,18 @@ export default function InventoryDetailScreen() {
                 </Text>
                 <Text style={styles.factLabel}>{t("inventory.detail.stockoutDate")}</Text>
               </View>
+              <View style={styles.fact}>
+                <Text style={styles.factValue}>
+                  {prediction.suggestedOrderByDate
+                    ? formatDate(`${prediction.suggestedOrderByDate}T12:00:00.000Z`, {
+                        month: "short",
+                        day: "numeric",
+                        timeZone: "UTC"
+                      })
+                    : "—"}
+                </Text>
+                <Text style={styles.factLabel}>{t("inventory.detail.orderByDate")}</Text>
+              </View>
             </View>
             <View style={styles.recommendationBox}>
               <Text style={styles.kicker}>{t("inventory.detail.recommendation")}</Text>
@@ -1070,6 +1082,18 @@ export default function InventoryDetailScreen() {
                 <Text style={styles.copy}>
                   {t("inventory.detail.stockoutDate.explanation", {
                     date: formatDate(`${prediction.projectedStockoutDate}T12:00:00.000Z`, {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                      timeZone: "UTC"
+                    })
+                  })}
+                </Text>
+              ) : null}
+              {prediction.suggestedOrderByDate ? (
+                <Text style={styles.copy}>
+                  {t("inventory.detail.orderByDate.explanation", {
+                    date: formatDate(`${prediction.suggestedOrderByDate}T12:00:00.000Z`, {
                       month: "short",
                       day: "numeric",
                       year: "numeric",

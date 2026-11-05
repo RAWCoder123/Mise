@@ -605,6 +605,9 @@ const en = {
   "inventory.detail.stockoutDate": "stockout by",
   "inventory.detail.stockoutDate.explanation":
     "At the current demand rate, projected on-hand reaches zero around {date}.",
+  "inventory.detail.orderByDate": "order by",
+  "inventory.detail.orderByDate.explanation":
+    "Order by {date} to stay above the reorder threshold at the current demand rate.",
   "inventory.detail.recommendation": "Mise recommendation",
   "inventory.detail.addToOrder": "Add to Order",
   "inventory.detail.addAccessibility": "Add {item} to supplier orders",
@@ -3024,6 +3027,9 @@ const es = {
   "inventory.detail.stockoutDate": "quiebre alrededor del",
   "inventory.detail.stockoutDate.explanation":
     "Con la demanda actual, el inventario proyectado llega a cero alrededor del {date}.",
+  "inventory.detail.orderByDate": "pedir antes del",
+  "inventory.detail.orderByDate.explanation":
+    "Pide antes del {date} para mantenerte por encima del umbral de reposición con la demanda actual.",
   "inventory.detail.recommendation": "Recomendación de Mise",
   "inventory.detail.addToOrder": "Agregar al pedido",
   "inventory.detail.addAccessibility": "Agregar {item} a los pedidos de proveedores",
@@ -5438,6 +5444,9 @@ const zhHans = {
     "按当前需求速度，预计库存在未来两个营业日内降至零的可能性约为 {percent}%。",
   "inventory.detail.stockoutDate": "预计缺货日",
   "inventory.detail.stockoutDate.explanation": "按当前需求速度，预计库存将在 {date} 左右降至零。",
+  "inventory.detail.orderByDate": "建议下单日",
+  "inventory.detail.orderByDate.explanation":
+    "按当前需求速度，请在 {date} 前下单以保持高于补货阈值。",
   "inventory.detail.recommendation": "Mise 建议",
   "inventory.detail.addToOrder": "加入订单",
   "inventory.detail.addAccessibility": "将 {item} 加入供应商订单",

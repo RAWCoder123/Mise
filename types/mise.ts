@@ -530,6 +530,14 @@ export interface InventoryPrediction {
   projectedStockoutDate: string | null;
   /** Fractional service days until projected on-hand reaches zero, or null with the date. */
   daysUntilStockout: number | null;
+  /**
+   * Operating calendar date when projected on-hand would hit the reorder
+   * threshold at the current demand rate. Null when Mise cannot date an order
+   * (no demand rate, no order quantity, or contaminated projection).
+   */
+  suggestedOrderByDate: string | null;
+  /** Fractional service days until that reorder threshold, or null with the date. */
+  daysUntilSuggestedOrder: number | null;
   suggestedAction: string;
   urgency: Urgency;
   basis: string;
