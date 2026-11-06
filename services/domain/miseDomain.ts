@@ -34,6 +34,7 @@ import { formatQuantity, nextDateKeyInTimeZone, toDateKeyInTimeZone } from "../.
 import { getInventoryStatus, getInventoryStatusForQuantity } from "../../utils/inventory";
 import { ORDER_MESSAGE_MAX_BYTES, truncateUtf8 } from "./securityLimits";
 import { inventoryUnitsAreCompatible } from "./inventoryUnits";
+import { computeDemandIntensityRatio } from "./demandIntensityRatio";
 import { computeExpectedNearTermUsage } from "./expectedNearTermUsage";
 import { computeSuggestedOrderQuantityFact } from "./suggestedOrderQuantityFact";
 import {
@@ -524,6 +525,11 @@ export function buildInventoryPrediction(
     projectedStatus,
     suggestedOrderQuantity
   });
+  const demandIntensityRatio = computeDemandIntensityRatio({
+    contaminatedProjection,
+    todayMappedUsage: mappedTodayUsage,
+    baselineUsage
+  });
 
   return {
     averageDailyUsage,
@@ -539,6 +545,7 @@ export function buildInventoryPrediction(
     trendLabel,
     suggestedOrderQuantity,
     suggestedOrderQuantityFact,
+    demandIntensityRatio,
     suggestedAction,
     urgency,
     basis,

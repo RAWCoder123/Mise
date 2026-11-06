@@ -493,6 +493,18 @@ export default function InventoryDetailScreen() {
                 </Text>
                 <Text style={styles.factLabel}>{t("inventory.detail.suggestedOrderQuantity")}</Text>
               </View>
+              <View style={styles.fact}>
+                <Text style={styles.factValue}>
+                  {prediction.demandIntensityRatio === null
+                    ? "—"
+                    : t("inventory.detail.demandIntensity.value", {
+                        ratio: formatNumber(prediction.demandIntensityRatio, {
+                          maximumFractionDigits: 2
+                        })
+                      })}
+                </Text>
+                <Text style={styles.factLabel}>{t("inventory.detail.demandIntensity")}</Text>
+              </View>
             </View>
             <View style={styles.recommendationBox}>
               <Text style={styles.kicker}>{t("inventory.detail.recommendation")}</Text>
@@ -515,6 +527,15 @@ export default function InventoryDetailScreen() {
                       maximumFractionDigits: 1
                     }),
                     unit: item.unit
+                  })}
+                </Text>
+              ) : null}
+              {prediction.demandIntensityRatio !== null ? (
+                <Text style={styles.copy}>
+                  {t("inventory.detail.demandIntensity.explanation", {
+                    ratio: formatNumber(prediction.demandIntensityRatio, {
+                      maximumFractionDigits: 2
+                    })
                   })}
                 </Text>
               ) : null}

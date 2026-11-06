@@ -72,6 +72,7 @@ function prediction(overrides: Partial<InventoryPrediction> = {}): InventoryPred
     trendLabel: "Rising",
     suggestedOrderQuantity: 18,
     suggestedOrderQuantityFact: 18,
+    demandIntensityRatio: 1.24,
     suggestedAction: "Order 18 lb",
     urgency: "high",
     basis: "Mapped POS demand",

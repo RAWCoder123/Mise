@@ -488,6 +488,7 @@ function outlook(
       trendLabel: "Rising",
       suggestedOrderQuantity: 12,
       suggestedOrderQuantityFact: 12,
+      demandIntensityRatio: 1.3,
       suggestedAction: "Order 12 lb",
       urgency: "high",
       basis: "Mapped POS demand",
