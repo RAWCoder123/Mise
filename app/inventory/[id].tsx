@@ -469,6 +469,19 @@ export default function InventoryDetailScreen() {
               </View>
               <View style={styles.fact}>
                 <Text style={styles.factValue}>
+                  {prediction.baselineDailyUsage === null
+                    ? "—"
+                    : t("inventory.detail.baselineDailyUsage.value", {
+                        quantity: formatNumber(prediction.baselineDailyUsage, {
+                          maximumFractionDigits: 1
+                        }),
+                        unit: item.unit
+                      })}
+                </Text>
+                <Text style={styles.factLabel}>{t("inventory.detail.baselineDailyUsage")}</Text>
+              </View>
+              <View style={styles.fact}>
+                <Text style={styles.factValue}>
                   {prediction.expectedNearTermUsage === null
                     ? "—"
                     : t("inventory.detail.expectedNearTermUsage.value", {
@@ -510,6 +523,16 @@ export default function InventoryDetailScreen() {
               <Text style={styles.kicker}>{t("inventory.detail.recommendation")}</Text>
               <Text style={styles.recommendation}>{localizedPrediction.recommendation}</Text>
               <Text style={styles.copy}>{localizedPrediction.whyItMatters}</Text>
+              {prediction.baselineDailyUsage !== null ? (
+                <Text style={styles.copy}>
+                  {t("inventory.detail.baselineDailyUsage.explanation", {
+                    quantity: formatNumber(prediction.baselineDailyUsage, {
+                      maximumFractionDigits: 1
+                    }),
+                    unit: item.unit
+                  })}
+                </Text>
+              ) : null}
               {prediction.expectedNearTermUsage !== null ? (
                 <Text style={styles.copy}>
                   {t("inventory.detail.expectedNearTermUsage.explanation", {
