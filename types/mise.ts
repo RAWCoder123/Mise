@@ -442,6 +442,13 @@ export interface InventoryPrediction {
    */
   baselineDailyUsage: number | null;
   historySampleDays: number;
+  /**
+   * Scannable restaurant service-day sample count behind demand memory.
+   * Null when contaminated or when Mise has no restaurant_history samples, so
+   * the detail fact never invents history depth from demo or current-day-only
+   * demand.
+   */
+  historySampleDaysFact: number | null;
   historySource: "restaurant_history" | "demo_fallback" | "current_day" | "none";
   /**
    * Total recipe-mapped POS demand for the operating day, before the count-window

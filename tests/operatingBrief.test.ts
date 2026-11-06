@@ -62,6 +62,7 @@ function prediction(overrides: Partial<InventoryPrediction> = {}): InventoryPred
     averageDailyUsage: 20,
     baselineDailyUsage: 16,
     historySampleDays: 28,
+    historySampleDaysFact: 28,
     historySource: "restaurant_history",
     mappedTodayUsage: 8,
     todayDepletion: 8,

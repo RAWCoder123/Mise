@@ -559,6 +559,10 @@ const en = {
     "Today's recipe-mapped POS demand is about {quantity} {unit}.",
   "inventory.detail.mappedTodayUsage.explanationAbsorbed":
     "Today's recipe-mapped POS demand is about {quantity} {unit}. A same-day verified count already absorbed that demand, so Mise is not subtracting it again from on hand.",
+  "inventory.detail.historySampleDays": "history sample days",
+  "inventory.detail.historySampleDays.value": "{count}",
+  "inventory.detail.historySampleDays.explanation":
+    "Demand memory uses {count} restaurant service days, so one unusual day cannot set the baseline alone.",
   "inventory.detail.recommendation": "Mise recommendation",
   "inventory.detail.addToOrder": "Add to Order",
   "inventory.detail.addAccessibility": "Add {item} to supplier orders",
@@ -2879,6 +2883,10 @@ const es = {
     "La demanda POS mapeada por receta de hoy es cerca de {quantity} {unit}.",
   "inventory.detail.mappedTodayUsage.explanationAbsorbed":
     "La demanda POS mapeada por receta de hoy es cerca de {quantity} {unit}. Un conteo verificado del mismo día ya absorbió esa demanda, así que Mise no la vuelve a restar del stock.",
+  "inventory.detail.historySampleDays": "días de historial",
+  "inventory.detail.historySampleDays.value": "{count}",
+  "inventory.detail.historySampleDays.explanation":
+    "La memoria de demanda usa {count} días de servicio del restaurante, así que un día inusual no puede fijar la línea base solo.",
   "inventory.detail.recommendation": "Recomendación de Mise",
   "inventory.detail.addToOrder": "Agregar al pedido",
   "inventory.detail.addAccessibility": "Agregar {item} a los pedidos de proveedores",
@@ -5195,6 +5203,10 @@ const zhHans = {
     "今日经配方映射的 POS 需求约为 {quantity} {unit}。",
   "inventory.detail.mappedTodayUsage.explanationAbsorbed":
     "今日经配方映射的 POS 需求约为 {quantity} {unit}。同日已核实盘点已吸收该需求，因此 Mise 不会再次从在库数量中扣减。",
+  "inventory.detail.historySampleDays": "历史样本天数",
+  "inventory.detail.historySampleDays.value": "{count}",
+  "inventory.detail.historySampleDays.explanation":
+    "需求记忆使用 {count} 个餐厅营业日样本，因此单独一天的异常用量不能决定基线。",
   "inventory.detail.recommendation": "Mise 建议",
   "inventory.detail.addToOrder": "加入订单",
   "inventory.detail.addAccessibility": "将 {item} 加入供应商订单",

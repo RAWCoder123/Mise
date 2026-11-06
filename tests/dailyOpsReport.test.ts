@@ -291,6 +291,7 @@ test("buildDailyOpsReport estimates dollars at risk from outlooks", () => {
         averageDailyUsage: 6,
         baselineDailyUsage: 6,
         historySampleDays: 7,
+        historySampleDaysFact: 7,
         historySource: "restaurant_history",
         mappedTodayUsage: 6,
         todayDepletion: 6,

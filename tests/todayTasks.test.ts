@@ -260,6 +260,7 @@ function outlook(
       averageDailyUsage: 3,
       baselineDailyUsage: 3,
       historySampleDays: 14,
+      historySampleDaysFact: 14,
       historySource: "restaurant_history",
       mappedTodayUsage: 2,
       todayDepletion: 2,
