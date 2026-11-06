@@ -479,6 +479,7 @@ function outlook(
       baselineDailyUsage: 8,
       historySampleDays: 14,
       historySource: "restaurant_history",
+      mappedTodayUsage: 4,
       todayDepletion: 4,
       projectedQuantity: 4,
       projectedStatus,

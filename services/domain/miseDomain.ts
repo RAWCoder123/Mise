@@ -37,6 +37,7 @@ import { inventoryUnitsAreCompatible } from "./inventoryUnits";
 import { computeBaselineDailyUsage } from "./baselineDailyUsage";
 import { computeDemandIntensityRatio } from "./demandIntensityRatio";
 import { computeExpectedNearTermUsage } from "./expectedNearTermUsage";
+import { computeMappedTodayUsage } from "./mappedTodayUsage";
 import { computeSuggestedOrderQuantityFact } from "./suggestedOrderQuantityFact";
 import {
   dayResolutionConsumptionIsAfterCount,
@@ -535,12 +536,16 @@ export function buildInventoryPrediction(
     todayMappedUsage: mappedTodayUsage,
     baselineUsage
   });
+  const structuredMappedTodayUsage = computeMappedTodayUsage({
+    mappedTodayUsage
+  });
 
   return {
     averageDailyUsage,
     baselineDailyUsage,
     historySampleDays,
     historySource,
+    mappedTodayUsage: structuredMappedTodayUsage,
     todayDepletion: recentUsage,
     projectedQuantity,
     projectedStatus,

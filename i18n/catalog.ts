@@ -553,6 +553,12 @@ const en = {
   "inventory.detail.demandIntensity.value": "{ratio}×",
   "inventory.detail.demandIntensity.explanation":
     "Today's mapped demand is about {ratio}× the usual baseline. Above 1.15× usually means rising demand; below 0.8× usually means falling.",
+  "inventory.detail.mappedTodayUsage": "mapped today",
+  "inventory.detail.mappedTodayUsage.value": "{quantity} {unit}",
+  "inventory.detail.mappedTodayUsage.explanation":
+    "Today's recipe-mapped POS demand is about {quantity} {unit}.",
+  "inventory.detail.mappedTodayUsage.explanationAbsorbed":
+    "Today's recipe-mapped POS demand is about {quantity} {unit}. A same-day verified count already absorbed that demand, so Mise is not subtracting it again from on hand.",
   "inventory.detail.recommendation": "Mise recommendation",
   "inventory.detail.addToOrder": "Add to Order",
   "inventory.detail.addAccessibility": "Add {item} to supplier orders",
@@ -2867,6 +2873,12 @@ const es = {
   "inventory.detail.demandIntensity.value": "{ratio}×",
   "inventory.detail.demandIntensity.explanation":
     "La demanda mapeada de hoy es cerca de {ratio}× la línea base habitual. Por encima de 1.15× suele indicar demanda al alza; por debajo de 0.8× suele indicar caída.",
+  "inventory.detail.mappedTodayUsage": "mapeado hoy",
+  "inventory.detail.mappedTodayUsage.value": "{quantity} {unit}",
+  "inventory.detail.mappedTodayUsage.explanation":
+    "La demanda POS mapeada por receta de hoy es cerca de {quantity} {unit}.",
+  "inventory.detail.mappedTodayUsage.explanationAbsorbed":
+    "La demanda POS mapeada por receta de hoy es cerca de {quantity} {unit}. Un conteo verificado del mismo día ya absorbió esa demanda, así que Mise no la vuelve a restar del stock.",
   "inventory.detail.recommendation": "Recomendación de Mise",
   "inventory.detail.addToOrder": "Agregar al pedido",
   "inventory.detail.addAccessibility": "Agregar {item} a los pedidos de proveedores",
@@ -5177,6 +5189,12 @@ const zhHans = {
   "inventory.detail.demandIntensity.value": "{ratio}×",
   "inventory.detail.demandIntensity.explanation":
     "今日已映射需求约为平时基线的 {ratio}×。高于 1.15× 通常表示需求上升；低于 0.8× 通常表示需求下降。",
+  "inventory.detail.mappedTodayUsage": "今日已映射",
+  "inventory.detail.mappedTodayUsage.value": "{quantity} {unit}",
+  "inventory.detail.mappedTodayUsage.explanation":
+    "今日经配方映射的 POS 需求约为 {quantity} {unit}。",
+  "inventory.detail.mappedTodayUsage.explanationAbsorbed":
+    "今日经配方映射的 POS 需求约为 {quantity} {unit}。同日已核实盘点已吸收该需求，因此 Mise 不会再次从在库数量中扣减。",
   "inventory.detail.recommendation": "Mise 建议",
   "inventory.detail.addToOrder": "加入订单",
   "inventory.detail.addAccessibility": "将 {item} 加入供应商订单",

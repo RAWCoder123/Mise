@@ -518,6 +518,19 @@ export default function InventoryDetailScreen() {
                 </Text>
                 <Text style={styles.factLabel}>{t("inventory.detail.demandIntensity")}</Text>
               </View>
+              <View style={styles.fact}>
+                <Text style={styles.factValue}>
+                  {prediction.mappedTodayUsage <= 0
+                    ? "—"
+                    : t("inventory.detail.mappedTodayUsage.value", {
+                        quantity: formatNumber(prediction.mappedTodayUsage, {
+                          maximumFractionDigits: 1
+                        }),
+                        unit: item.unit
+                      })}
+                </Text>
+                <Text style={styles.factLabel}>{t("inventory.detail.mappedTodayUsage")}</Text>
+              </View>
             </View>
             <View style={styles.recommendationBox}>
               <Text style={styles.kicker}>{t("inventory.detail.recommendation")}</Text>
@@ -560,6 +573,23 @@ export default function InventoryDetailScreen() {
                       maximumFractionDigits: 2
                     })
                   })}
+                </Text>
+              ) : null}
+              {prediction.mappedTodayUsage > 0 ? (
+                <Text style={styles.copy}>
+                  {prediction.mappedTodayUsage > prediction.todayDepletion
+                    ? t("inventory.detail.mappedTodayUsage.explanationAbsorbed", {
+                        quantity: formatNumber(prediction.mappedTodayUsage, {
+                          maximumFractionDigits: 1
+                        }),
+                        unit: item.unit
+                      })
+                    : t("inventory.detail.mappedTodayUsage.explanation", {
+                        quantity: formatNumber(prediction.mappedTodayUsage, {
+                          maximumFractionDigits: 1
+                        }),
+                        unit: item.unit
+                      })}
                 </Text>
               ) : null}
             </View>
