@@ -35,6 +35,7 @@ import { getInventoryStatus, getInventoryStatusForQuantity } from "../../utils/i
 import { ORDER_MESSAGE_MAX_BYTES, truncateUtf8 } from "./securityLimits";
 import { inventoryUnitsAreCompatible } from "./inventoryUnits";
 import { computeExpectedNearTermUsage } from "./expectedNearTermUsage";
+import { computeSuggestedOrderQuantityFact } from "./suggestedOrderQuantityFact";
 import {
   dayResolutionConsumptionIsAfterCount,
   missingInventoryCountEvidence,
@@ -518,6 +519,11 @@ export function buildInventoryPrediction(
     averageDailyUsage,
     contaminatedProjection
   });
+  const suggestedOrderQuantityFact = computeSuggestedOrderQuantityFact({
+    contaminatedProjection,
+    projectedStatus,
+    suggestedOrderQuantity
+  });
 
   return {
     averageDailyUsage,
@@ -532,6 +538,7 @@ export function buildInventoryPrediction(
     demandTrend,
     trendLabel,
     suggestedOrderQuantity,
+    suggestedOrderQuantityFact,
     suggestedAction,
     urgency,
     basis,
