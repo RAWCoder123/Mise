@@ -305,6 +305,7 @@ test("buildDailyOpsReport estimates dollars at risk from outlooks", () => {
         suggestedOrderQuantity: 20,
         suggestedOrderQuantityFact: 20,
         demandIntensityRatio: 1,
+        forecastConfidence: 0.7,
         suggestedAction: "Order",
         urgency: "high",
         basis: "history",

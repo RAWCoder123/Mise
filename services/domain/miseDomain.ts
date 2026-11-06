@@ -37,6 +37,7 @@ import { inventoryUnitsAreCompatible } from "./inventoryUnits";
 import { computeBaselineDailyUsage } from "./baselineDailyUsage";
 import { computeDemandIntensityRatio } from "./demandIntensityRatio";
 import { computeExpectedNearTermUsage } from "./expectedNearTermUsage";
+import { computeForecastConfidence } from "./forecastConfidence";
 import { computeHistorySampleDaysFact } from "./historySampleDaysFact";
 import { computeMappedTodayUsage } from "./mappedTodayUsage";
 import { computeSuggestedOrderQuantityFact } from "./suggestedOrderQuantityFact";
@@ -545,6 +546,14 @@ export function buildInventoryPrediction(
     historySource,
     historySampleDays
   });
+  const isTemporallyAuthoritative = countEvidence.status === "verified" && unattributedTodayDepletion === 0;
+  const forecastConfidence = computeForecastConfidence({
+    contaminatedProjection,
+    historySource,
+    historySampleDays,
+    countAgeHours: countEvidence.countAgeHours,
+    isTemporallyAuthoritative
+  });
 
   return {
     averageDailyUsage,
@@ -564,6 +573,7 @@ export function buildInventoryPrediction(
     suggestedOrderQuantity,
     suggestedOrderQuantityFact,
     demandIntensityRatio,
+    forecastConfidence,
     suggestedAction,
     urgency,
     basis,
@@ -580,7 +590,7 @@ export function buildInventoryPrediction(
     countAgeHours: countEvidence.countAgeHours,
     countFreshness: countEvidence.freshness,
     unattributedTodayDepletion,
-    isTemporallyAuthoritative: countEvidence.status === "verified" && unattributedTodayDepletion === 0
+    isTemporallyAuthoritative
   };
 }
 

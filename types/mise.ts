@@ -481,6 +481,12 @@ export interface InventoryPrediction {
    * exists so Mise must not invent intensity from a single day alone.
    */
   demandIntensityRatio: number | null;
+  /**
+   * Deterministic 0–1 confidence for this projection from demand history and
+   * verified-count freshness. Null when a contaminated projection must not
+   * invent confidence. Capped below 1 so Mise never claims certainty.
+   */
+  forecastConfidence: number | null;
   suggestedAction: string;
   urgency: Urgency;
   basis: string;

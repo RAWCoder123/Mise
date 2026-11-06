@@ -563,6 +563,10 @@ const en = {
   "inventory.detail.historySampleDays.value": "{count}",
   "inventory.detail.historySampleDays.explanation":
     "Demand memory uses {count} restaurant service days, so one unusual day cannot set the baseline alone.",
+  "inventory.detail.forecastConfidence": "forecast confidence",
+  "inventory.detail.forecastConfidence.value": "{percent}%",
+  "inventory.detail.forecastConfidence.explanation":
+    "Mise is about {percent}% confident in this projection from demand history and count freshness. Limited history or older counts lower confidence.",
   "inventory.detail.recommendation": "Mise recommendation",
   "inventory.detail.addToOrder": "Add to Order",
   "inventory.detail.addAccessibility": "Add {item} to supplier orders",
@@ -2887,6 +2891,10 @@ const es = {
   "inventory.detail.historySampleDays.value": "{count}",
   "inventory.detail.historySampleDays.explanation":
     "La memoria de demanda usa {count} días de servicio del restaurante, así que un día inusual no puede fijar la línea base solo.",
+  "inventory.detail.forecastConfidence": "confianza del pronóstico",
+  "inventory.detail.forecastConfidence.value": "{percent}%",
+  "inventory.detail.forecastConfidence.explanation":
+    "Mise tiene cerca de {percent}% de confianza en esta proyección según el historial de demanda y la frescura del conteo. Un historial limitado o conteos antiguos bajan la confianza.",
   "inventory.detail.recommendation": "Recomendación de Mise",
   "inventory.detail.addToOrder": "Agregar al pedido",
   "inventory.detail.addAccessibility": "Agregar {item} a los pedidos de proveedores",
@@ -5207,6 +5215,10 @@ const zhHans = {
   "inventory.detail.historySampleDays.value": "{count}",
   "inventory.detail.historySampleDays.explanation":
     "需求记忆使用 {count} 个餐厅营业日样本，因此单独一天的异常用量不能决定基线。",
+  "inventory.detail.forecastConfidence": "预测置信度",
+  "inventory.detail.forecastConfidence.value": "{percent}%",
+  "inventory.detail.forecastConfidence.explanation":
+    "Mise 对本预测约有 {percent}% 的把握，依据需求历史与盘点新鲜度。历史不足或盘点过旧会降低置信度。",
   "inventory.detail.recommendation": "Mise 建议",
   "inventory.detail.addToOrder": "加入订单",
   "inventory.detail.addAccessibility": "将 {item} 加入供应商订单",
