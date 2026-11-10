@@ -108,12 +108,16 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', 'a1111111-1111-4111-8111-111111111111', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
 
+-- Soft-seq recon with operator_receipt supplier attribution: accepted ad-hoc
+-- receipts must carry metadata.supplier_id matching the inventory item.
 select ok(
   (public.record_inventory_event(
     'a0000000-0000-4000-8000-000000000001',
     'a0000000-0000-4000-8000-000000000011',
     'receipt', 100, 'g', now() - interval '1 hour', 'operator_receipt',
-    'zero-qty-positive-receipt-1', 'zero-qty-positive-receipt-1'
+    'zero-qty-positive-receipt-1', 'zero-qty-positive-receipt-1',
+    null, null, null,
+    jsonb_build_object('supplier_id', 'a0000000-0000-4000-8000-000000000010')
   )).id is not null,
   'a positive receipt remains accepted'
 );

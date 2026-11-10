@@ -218,12 +218,16 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'd1111111-1111-4111-8111-111111111111', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
+-- Soft-seq recon with operator_receipt supplier attribution: accepted ad-hoc
+-- receipts (and identical offline replays) must carry matching supplier_id.
 select ok(
   (public.record_inventory_event(
     'd0000000-0000-4000-8000-000000000001',
     'd0000000-0000-4000-8000-000000000011',
     'receipt', 100, 'g', now() - interval '20 minutes', 'operator_receipt',
-    'manager-event-2', 'manager-event-2'
+    'manager-event-2', 'manager-event-2',
+    null, null, null,
+    jsonb_build_object('supplier_id', 'd0000000-0000-4000-8000-000000000010')
   )).id is not null,
   'an accepted receipt is appended'
 );
@@ -233,7 +237,9 @@ select is(
       'd0000000-0000-4000-8000-000000000001',
       'd0000000-0000-4000-8000-000000000011',
       'receipt', 100, 'g', now() - interval '20 minutes', 'operator_receipt',
-      'manager-event-2', 'manager-event-2'
+      'manager-event-2', 'manager-event-2',
+      null, null, null,
+      jsonb_build_object('supplier_id', 'd0000000-0000-4000-8000-000000000010')
     )
   ).id,
   (
@@ -249,7 +255,9 @@ select is(
       'd0000000-0000-4000-8000-000000000001',
       'd0000000-0000-4000-8000-000000000011',
       'receipt', 99, 'g', now() - interval '20 minutes', 'operator_receipt',
-      'manager-event-2', 'manager-event-2'
+      'manager-event-2', 'manager-event-2',
+      null, null, null,
+      jsonb_build_object('supplier_id', 'd0000000-0000-4000-8000-000000000010')
     )
   $sql$),
   false,

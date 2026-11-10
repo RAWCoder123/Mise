@@ -167,12 +167,16 @@ select ok(
   'same-tenant delivery-linked supplier_delivery receipt is accepted'
 );
 
+-- Soft-seq recon with operator_receipt supplier attribution: accepted ad-hoc
+-- receipts must carry metadata.supplier_id matching the inventory item.
 select ok(
   (public.record_inventory_event(
     'a0000000-0000-4000-8000-000000000001',
     'a0000000-0000-4000-8000-000000000011',
     'receipt', 50, 'g', now(), 'operator_receipt',
-    'operator-receipt', 'operator-receipt'
+    'operator-receipt', 'operator-receipt',
+    null, null, null,
+    jsonb_build_object('supplier_id', 'a0000000-0000-4000-8000-000000000010')
   )).id is not null,
   'ordinary operator receipts remain accepted without a delivery id'
 );

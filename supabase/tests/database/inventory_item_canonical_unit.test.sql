@@ -186,12 +186,16 @@ select is(
   false,
   'verified counts still cannot use the ledger RPC outside session approval'
 );
+-- Soft-seq recon with operator_receipt supplier attribution: accepted ad-hoc
+-- receipts must carry metadata.supplier_id matching the inventory item.
 select ok(
   (public.record_inventory_event(
     'f0000000-0000-4000-8000-000000000001',
     'f0000000-0000-4000-8000-000000000012',
     'receipt', 24, 'each', now(), 'operator_receipt',
-    'canonical-match-1', 'canonical-match-1'
+    'canonical-match-1', 'canonical-match-1',
+    null, null, null,
+    jsonb_build_object('supplier_id', 'f0000000-0000-4000-8000-000000000010')
   )).id is not null,
   'a verified matching unit can create an authoritative non-count event'
 );

@@ -84,6 +84,8 @@ select is(
   'manager JWT cannot mint a case-variant operator_receipt label'
 );
 
+-- Soft-seq recon with operator_receipt supplier attribution: accepted ad-hoc
+-- receipts must carry metadata.supplier_id matching the inventory item.
 select is(
   pg_temp.error_of($sql$
     select public.record_inventory_event(
@@ -91,7 +93,8 @@ select is(
       'e0000000-0000-4000-8000-000000000011',
       'receipt', 100, 'g', now(), 'operator_receipt',
       'client-operator-ok-1', 'idem-operator-ok-1',
-      null, null, null, '{}'::jsonb
+      null, null, null,
+      jsonb_build_object('supplier_id', 'e0000000-0000-4000-8000-000000000010')
     )
   $sql$),
   null,

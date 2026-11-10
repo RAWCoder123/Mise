@@ -218,10 +218,24 @@ function rejectionReason(message: string) {
   }
   // Match before tip "receipt source" — the forged-provenance hosted message
   // also contains that substring ("Supplier delivery receipt source requires…").
+  // Tip order-path supplier-attribution messages also begin with "supplier
+  // delivery…", so they settle here rather than as ad-hoc missing_supplier.
   if (message.includes("supplier delivery")) return "invalid_supplier_delivery_reference";
   // Match before the generic "event type" / "evidence" substrings so an
   // unsupported receipt source settles as a terminal outbox reason.
   if (message.includes("receipt source")) return "unsupported_receipt_source";
+  // Match after tip "supplier delivery" — hosted operator-receipt supplier
+  // attribution names the durable supplier contract without that prefix.
+  // `message` is already lowercased by inventoryEventRejectionFromRpcError.
+  if (
+    message.includes("durable supplier identity") ||
+    message.includes("must match the inventory item supplier") ||
+    message.includes("durable supplier uuid")
+  ) {
+    if (message.includes("must match")) return "supplier_mismatch";
+    if (message.includes("uuid")) return "invalid_supplier";
+    return "missing_supplier";
+  }
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
   if (message.includes("approved count session")) return "count_requires_session";
   // Match ahead of the generic future/past phrasing so count-specific and
