@@ -24,6 +24,7 @@ const HUB_CONSUMER_FILES = [
   "app/more/restaurant-memory.tsx",
   "app/more/log-delivery.tsx",
   "app/more/purchase-line-entry.tsx",
+  "app/more/purchase-line-correction.tsx",
   "app/more/create-task.tsx"
 ];
 

@@ -20,6 +20,7 @@ const baseRoutes = [
   "/more/waste",
   "/more/purchase-lines",
   "/more/purchase-line-entry",
+  "/more/purchase-line-correction",
   "/more/purchase-line-links",
   "/more/daily-brief",
   "/ask-mise",

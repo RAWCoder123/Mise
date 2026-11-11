@@ -5,6 +5,7 @@ import {
   Brain,
   ChevronRight,
   ClipboardList,
+  FilePenLine,
   HelpCircle,
   Link2,
   Mail,
@@ -102,6 +103,12 @@ export default function MoreScreen() {
             title={t("more.row.purchaseLineEntry.title")}
             icon={<FilePlus2 size={icon.emphasis} color={colors.text} strokeWidth={iconStroke} />}
             onPress={() => router.push("/more/purchase-line-entry" as never)}
+          />
+          <OperationalRow
+            density="menu"
+            title={t("more.row.purchaseLineCorrection.title")}
+            icon={<FilePenLine size={icon.emphasis} color={colors.text} strokeWidth={iconStroke} />}
+            onPress={() => router.push("/more/purchase-line-correction" as never)}
           />
           <OperationalRow
             density="menu"
