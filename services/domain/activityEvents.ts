@@ -43,7 +43,10 @@ export type ActivityType =
   | "inventory_count_recorded"
   | "purchase_lines_recorded"
   | "purchase_line_confidence_downgraded"
-  | "inventory_transfer_recorded";
+  | "inventory_transfer_recorded"
+  | "purchase_line_item_linked"
+  | "purchase_line_item_link_revoked"
+  | "purchase_line_linked_unit_cost_applied";
 
 export type ActivityCategory =
   | "inventory"
