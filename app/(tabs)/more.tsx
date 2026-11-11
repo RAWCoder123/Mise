@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Link2,
   Mail,
+  FilePlus2,
   PackageMinus,
   Receipt,
   ScanLine,
@@ -95,6 +96,12 @@ export default function MoreScreen() {
             title={t("more.row.purchaseLines.title")}
             icon={<Receipt size={icon.emphasis} color={colors.text} strokeWidth={iconStroke} />}
             onPress={() => router.push("/more/purchase-lines" as never)}
+          />
+          <OperationalRow
+            density="menu"
+            title={t("more.row.purchaseLineEntry.title")}
+            icon={<FilePlus2 size={icon.emphasis} color={colors.text} strokeWidth={iconStroke} />}
+            onPress={() => router.push("/more/purchase-line-entry" as never)}
           />
           <OperationalRow
             density="menu"
