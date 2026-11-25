@@ -264,6 +264,12 @@ function rejectionReason(message: string) {
   // Ahead of tip waste-reason matchers; those messages say "waste events" /
   // "waste reason" and do not contain "waste source".
   if (message.includes("waste source")) return "unsupported_waste_source";
+  // Match before the generic "event type" / "evidence" substrings so an
+  // unsupported stockout source settles as a terminal outbox reason.
+  // Ahead of tip noop_stockout / length / slug matchers; those messages do not
+  // contain "stockout source". noop_stockout is already matched earlier via
+  // "already zero" / "stockout would not change".
+  if (message.includes("stockout source")) return "unsupported_stockout_source";
   // Match before the generic "evidence" substring so transfer-location failures
   // settle as terminal outbox reasons instead of incomplete_evidence.
   if (message.includes("transfer events require from and to storage location")) {
