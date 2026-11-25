@@ -275,6 +275,11 @@ function rejectionReason(message: string) {
   // Ahead of tip length / slug / generic evidence matchers; those messages do
   // not contain "usage source".
   if (message.includes("usage source")) return "unsupported_usage_source";
+  // Match before the generic "event type" / "evidence" substrings so an
+  // unsupported adjustment source settles as a terminal outbox reason.
+  // Ahead of tip length / slug / generic evidence matchers; those messages do
+  // not contain "adjustment source".
+  if (message.includes("adjustment source")) return "unsupported_adjustment_source";
   // Match before the generic "evidence" substring so transfer-location failures
   // settle as terminal outbox reasons instead of incomplete_evidence.
   if (message.includes("transfer events require from and to storage location")) {
