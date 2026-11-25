@@ -192,6 +192,13 @@ export const OPERATOR_CORRECTION_SOURCE = "operator_correction" as const;
 /** Station transfer RPC (`transfer_inventory`, PR #1100) stamps this exact source. */
 export const TRANSFER_INVENTORY_SOURCE = "transfer_inventory" as const;
 
+/** Matches inventory_events_metadata_bound_check / reject_oversized trigger. */
+export const INVENTORY_EVENT_METADATA_MAX_BYTES = 8192;
+/** Matches inventory_events_source_reference_bound_check and operator validation. */
+export const INVENTORY_EVENT_SOURCE_REFERENCE_MAX_LENGTH = 200;
+/** Matches inventory_events_reason_code_bound_check and operator validation. */
+export const INVENTORY_EVENT_REASON_CODE_MAX_LENGTH = 80;
+
 const ALLOWED_RECEIPT_SOURCES = new Set<string>([
   OPERATOR_RECEIPT_SOURCE,
   SUPPLIER_DELIVERY_RECEIPT_SOURCE
@@ -331,6 +338,27 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   ) {
     return "zero_quantity_not_allowed";
   }
+  // Mirror hosted reject_oversized_inventory_event_evidence so offline/outbox
+  // paths settle oversized evidence as terminal rejects instead of retrying.
+  // Evaluated after tip quantity guards and before tip transfer/waste/supplier
+  // evidence so oversized metadata / reason / reference settle distinctly from
+  // transfer_requires_locations, invalid_waste_reason, and
+  // invalid_supplier_delivery_reference.
+  if (
+    input.sourceReference != null &&
+    input.sourceReference.length > INVENTORY_EVENT_SOURCE_REFERENCE_MAX_LENGTH
+  ) {
+    return "oversized_source_reference";
+  }
+  if (
+    input.reasonCode != null &&
+    input.reasonCode.length > INVENTORY_EVENT_REASON_CODE_MAX_LENGTH
+  ) {
+    return "oversized_reason_code";
+  }
+  if (jsonPayloadByteLength(input.metadata) > INVENTORY_EVENT_METADATA_MAX_BYTES) {
+    return "oversized_metadata";
+  }
   // Station-transfer provenance requires distinct UUID from/to location ids in metadata.
   // Evaluated after clock/quantity guards so tip rejection order for future-dated,
   // far-past, and zero-quantity non-transfer events stays stable.
@@ -397,6 +425,14 @@ export function fractionalScale(value: number): number {
   }
   const dot = str.indexOf(".");
   return dot === -1 ? 0 : str.length - dot - 1;
+}
+
+function jsonPayloadByteLength(value: Readonly<Record<string, unknown>> | null | undefined) {
+  const text = JSON.stringify(value ?? {});
+  if (typeof TextEncoder !== "undefined") {
+    return new TextEncoder().encode(text).length;
+  }
+  return Buffer.byteLength(text, "utf8");
 }
 
 function sameEventPayload(event: InventoryEvent, candidate: InventoryEventInput) {

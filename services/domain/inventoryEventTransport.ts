@@ -267,6 +267,17 @@ function rejectionReason(message: string) {
   if (message.includes("transfer storage locations are invalid")) {
     return "invalid_transfer_locations";
   }
+  // Match before the generic "evidence" substring so oversized evidence fields
+  // settle as terminal outbox reasons instead of incomplete_evidence.
+  // Ahead of tip waste-reason / length matchers; those messages do not contain
+  // these bounded-size phrases.
+  if (message.includes("metadata exceeds the bounded size")) return "oversized_metadata";
+  if (message.includes("source reference exceeds the bounded length")) {
+    return "oversized_source_reference";
+  }
+  if (message.includes("reason code exceeds the bounded length")) {
+    return "oversized_reason_code";
+  }
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
   if (message.includes("source is too long")) return "source_too_long";
   if (message.includes("client event id is too long")) return "client_event_id_too_long";
