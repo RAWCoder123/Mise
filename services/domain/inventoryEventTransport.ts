@@ -259,6 +259,11 @@ function rejectionReason(message: string) {
   // Ahead of tip transfer-location matchers; those messages do not contain
   // "transfer source".
   if (message.includes("transfer source")) return "unsupported_transfer_source";
+  // Match before the generic "event type" / "evidence" substrings so an
+  // unsupported waste source settles as a terminal outbox reason.
+  // Ahead of tip waste-reason matchers; those messages say "waste events" /
+  // "waste reason" and do not contain "waste source".
+  if (message.includes("waste source")) return "unsupported_waste_source";
   // Match before the generic "evidence" substring so transfer-location failures
   // settle as terminal outbox reasons instead of incomplete_evidence.
   if (message.includes("transfer events require from and to storage location")) {

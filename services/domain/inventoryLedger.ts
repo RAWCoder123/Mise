@@ -194,6 +194,9 @@ export const OPERATOR_CORRECTION_SOURCE = "operator_correction" as const;
 /** Station transfer RPC (`transfer_inventory`, PR #1100) stamps this exact source. */
 export const TRANSFER_INVENTORY_SOURCE = "transfer_inventory" as const;
 
+/** Ad-hoc inventory waste / Waste record stamps this exact source. */
+export const OPERATOR_WASTE_SOURCE = "operator_waste" as const;
+
 /** Matches inventory_events_metadata_bound_check / reject_oversized trigger. */
 export const INVENTORY_EVENT_METADATA_MAX_BYTES = 8192;
 /** Matches inventory_events_source_reference_bound_check and operator validation. */
@@ -209,6 +212,8 @@ const ALLOWED_RECEIPT_SOURCES = new Set<string>([
 const ALLOWED_CORRECTION_SOURCES = new Set<string>([OPERATOR_CORRECTION_SOURCE]);
 
 const ALLOWED_TRANSFER_SOURCES = new Set<string>([TRANSFER_INVENTORY_SOURCE]);
+
+const ALLOWED_WASTE_SOURCES = new Set<string>([OPERATOR_WASTE_SOURCE]);
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -287,10 +292,20 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (input.eventType === "transfer" && !ALLOWED_TRANSFER_SOURCES.has(input.source.trim())) {
     return "unsupported_transfer_source";
   }
+  // Waste may only claim the production write-path label. Arbitrary sources still
+  // move on-hand and enter waste analysis / Activity under forged provenance.
+  // Exact trim match keeps case variants from bypassing the hosted allowlist.
+  // Evaluated after tip mismatched-operator + receipt/correction/transfer
+  // allowlists so Operator_Waste / cross-typed operator_* settle as
+  // mismatched_operator_source first; non-operator forgeries still hit this
+  // allowlist.
+  if (input.eventType === "waste" && !ALLOWED_WASTE_SOURCES.has(input.source.trim())) {
+    return "unsupported_waste_source";
+  }
   // Soft-seq: source must be a comparable lowercase snake slug (matches DB tip).
   // Evaluated after tip forged-mise / approve_count_session / length / mismatched-
-  // operator / receipt/correction/transfer allowlists so those tip settles stay
-  // distinct for mixed-case and cross-typed fixtures. Hosted trigger is named
+  // operator / receipt/correction/transfer/waste allowlists so those tip settles
+  // stay distinct for mixed-case and cross-typed fixtures. Hosted trigger is named
   // zz_* so it also sorts after tip reject_* source guards.
   const sourceSlugEvidence = validateSourceSlugEvidence({ source: input.source });
   if (sourceSlugEvidence) return sourceSlugEvidence;
