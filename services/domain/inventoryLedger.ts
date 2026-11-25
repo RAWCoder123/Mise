@@ -218,6 +218,20 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (input.idempotencyKey.trim().length > INVENTORY_EVENT_IDEMPOTENCY_KEY_MAX_CHARACTERS) {
     return "idempotency_key_too_long";
   }
+  // Operator write-path labels are always `operator_${eventType}` (see
+  // requireInventoryOperation). A manager JWT minting operator_receipt on waste
+  // (or any other mismatch / case variant) would still move on-hand while
+  // Activity and history classify the wrong operation provenance.
+  // Evaluated before tip receipt/correction allowlists so cross-typed
+  // operator_* labels settle as mismatched_operator_source rather than
+  // unsupported_*_source.
+  const trimmedSource = input.source.trim();
+  if (
+    trimmedSource.toLowerCase().startsWith("operator_") &&
+    trimmedSource !== `operator_${input.eventType}`
+  ) {
+    return "mismatched_operator_source";
+  }
   // Receipts may only claim the two production write-path labels. Arbitrary
   // sources dodge double-count guards that key on operator_receipt, forge
   // delivery-history badges, and still move on-hand. Exact trim match keeps

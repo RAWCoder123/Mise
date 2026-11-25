@@ -224,6 +224,11 @@ function rejectionReason(message: string) {
   // Match before the generic "event type" / "evidence" substrings so an
   // unsupported receipt source settles as a terminal outbox reason.
   if (message.includes("receipt source")) return "unsupported_receipt_source";
+  // Match before the generic "event type" / "evidence" substrings so a mismatched
+  // operator_* source settles as a terminal outbox reason.
+  if (message.includes("operator source must match")) {
+    return "mismatched_operator_source";
+  }
   // Match after tip "supplier delivery" — hosted operator-receipt supplier
   // attribution names the durable supplier contract without that prefix.
   // `message` is already lowercased by inventoryEventRejectionFromRpcError.
