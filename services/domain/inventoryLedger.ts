@@ -189,12 +189,17 @@ export const SUPPLIER_DELIVERY_RECEIPT_SOURCE = "supplier_delivery" as const;
 /** Waste/receipt correction writers (#345/#350) stamp this exact source. */
 export const OPERATOR_CORRECTION_SOURCE = "operator_correction" as const;
 
+/** Station transfer RPC (`transfer_inventory`, PR #1100) stamps this exact source. */
+export const TRANSFER_INVENTORY_SOURCE = "transfer_inventory" as const;
+
 const ALLOWED_RECEIPT_SOURCES = new Set<string>([
   OPERATOR_RECEIPT_SOURCE,
   SUPPLIER_DELIVERY_RECEIPT_SOURCE
 ]);
 
 const ALLOWED_CORRECTION_SOURCES = new Set<string>([OPERATOR_CORRECTION_SOURCE]);
+
+const ALLOWED_TRANSFER_SOURCES = new Set<string>([TRANSFER_INVENTORY_SOURCE]);
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -243,6 +248,14 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   // move on-hand under today's projection and forge Activity / history provenance.
   if (input.eventType === "correction" && !ALLOWED_CORRECTION_SOURCES.has(input.source.trim())) {
     return "unsupported_correction_source";
+  }
+  // Transfer may only claim the production write-path label. Arbitrary sources still
+  // move on-hand under today's projection and forge Activity / history provenance.
+  // Exact trim match keeps case variants from bypassing the hosted allowlist.
+  // Evaluated after tip mismatched-operator + receipt/correction allowlists so
+  // cross-typed operator_* forgeries settle as mismatched_operator_source first.
+  if (input.eventType === "transfer" && !ALLOWED_TRANSFER_SOURCES.has(input.source.trim())) {
+    return "unsupported_transfer_source";
   }
   if (!Number.isFinite(new Date(input.effectiveAt).getTime())) return "invalid_effective_at";
   // Physical counts may only enter the ledger from audited session approval.

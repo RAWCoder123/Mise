@@ -245,6 +245,11 @@ function rejectionReason(message: string) {
   // Must be checked before the "canonical unit" substring so conversion failures do not
   // collapse into invalid_canonical_unit.
   if (message.includes("canonical conversion")) return "canonical_conversion_unverified";
+  // Match before the generic "event type" / "evidence" substrings so an
+  // unsupported transfer source settles as a terminal outbox reason.
+  // Ahead of tip transfer-location matchers; those messages do not contain
+  // "transfer source".
+  if (message.includes("transfer source")) return "unsupported_transfer_source";
   // Match before the generic "evidence" substring so transfer-location failures
   // settle as terminal outbox reasons instead of incomplete_evidence.
   if (message.includes("transfer events require from and to storage location")) {
