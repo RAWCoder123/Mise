@@ -200,6 +200,9 @@ export const OPERATOR_WASTE_SOURCE = "operator_waste" as const;
 /** Ad-hoc inventory stockout / Mark stockout stamps this exact source. */
 export const OPERATOR_STOCKOUT_SOURCE = "operator_stockout" as const;
 
+/** Manager inventory usage / Record usage stamps this exact source. */
+export const OPERATOR_USAGE_SOURCE = "operator_usage" as const;
+
 /** Matches inventory_events_metadata_bound_check / reject_oversized trigger. */
 export const INVENTORY_EVENT_METADATA_MAX_BYTES = 8192;
 /** Matches inventory_events_source_reference_bound_check and operator validation. */
@@ -219,6 +222,8 @@ const ALLOWED_TRANSFER_SOURCES = new Set<string>([TRANSFER_INVENTORY_SOURCE]);
 const ALLOWED_WASTE_SOURCES = new Set<string>([OPERATOR_WASTE_SOURCE]);
 
 const ALLOWED_STOCKOUT_SOURCES = new Set<string>([OPERATOR_STOCKOUT_SOURCE]);
+
+const ALLOWED_USAGE_SOURCES = new Set<string>([OPERATOR_USAGE_SOURCE]);
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -317,11 +322,21 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (input.eventType === "stockout" && !ALLOWED_STOCKOUT_SOURCES.has(input.source.trim())) {
     return "unsupported_stockout_source";
   }
+  // Usage may only claim the production write-path label. Arbitrary sources still
+  // decrease on-hand and enter Activity under forged provenance. Exact trim match
+  // keeps case variants from bypassing the hosted allowlist.
+  // Evaluated after tip mismatched-operator + receipt/correction/transfer/waste/
+  // stockout allowlists so Operator_Usage / cross-typed operator_* settle as
+  // mismatched_operator_source first; non-operator forgeries still hit this
+  // allowlist.
+  if (input.eventType === "usage" && !ALLOWED_USAGE_SOURCES.has(input.source.trim())) {
+    return "unsupported_usage_source";
+  }
   // Soft-seq: source must be a comparable lowercase snake slug (matches DB tip).
   // Evaluated after tip forged-mise / approve_count_session / length / mismatched-
-  // operator / receipt/correction/transfer/waste/stockout allowlists so those tip
-  // settles stay distinct for mixed-case and cross-typed fixtures. Hosted trigger
-  // is named zz_* so it also sorts after tip reject_* source guards.
+  // operator / receipt/correction/transfer/waste/stockout/usage allowlists so those
+  // tip settles stay distinct for mixed-case and cross-typed fixtures. Hosted
+  // trigger is named zz_* so it also sorts after tip reject_* source guards.
   const sourceSlugEvidence = validateSourceSlugEvidence({ source: input.source });
   if (sourceSlugEvidence) return sourceSlugEvidence;
   if (!Number.isFinite(new Date(input.effectiveAt).getTime())) return "invalid_effective_at";

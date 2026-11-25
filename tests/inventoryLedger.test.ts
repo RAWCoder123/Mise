@@ -250,7 +250,7 @@ test("rejects future-dated receipts, waste, usage, adjustments, and stockouts", 
         effectiveAt: futureAt,
         clientEventId: `future-${eventType}`,
         idempotencyKey: `future-${eventType}`,
-        // Receipts/corrections/transfers/waste/stockout must use production
+        // Receipts/corrections/transfers/waste/stockout/usage must use production
         // write-path labels or the allowlists reject before the clock guard
         // under test.
         source:
@@ -264,7 +264,9 @@ test("rejects future-dated receipts, waste, usage, adjustments, and stockouts", 
                   ? "operator_waste"
                   : eventType === "stockout"
                     ? "operator_stockout"
-                    : "receiving",
+                    : eventType === "usage"
+                      ? "operator_usage"
+                      : "receiving",
         reasonCode: eventType === "transfer" ? "transfer" : null
       }),
       authority
@@ -311,7 +313,7 @@ test("rejects inventory events effective more than 90 days before the accept clo
         quantity: eventType === "stockout" || eventType === "transfer" ? 0 : 100,
         effectiveAt: tooOldAt,
         // Counts require session provenance before far-past can be evaluated.
-        // Receipts/corrections/transfers/waste/stockout must use production
+        // Receipts/corrections/transfers/waste/stockout/usage must use production
         // write-path labels or the allowlists reject before the far-past guard
         // under test.
         source:
@@ -327,7 +329,9 @@ test("rejects inventory events effective more than 90 days before the accept clo
                     ? "operator_waste"
                     : eventType === "stockout"
                       ? "operator_stockout"
-                      : "receiving",
+                      : eventType === "usage"
+                        ? "operator_usage"
+                        : "receiving",
         clientEventId: `far-past-${eventType}`,
         idempotencyKey: `far-past-${eventType}`
       }),
@@ -425,12 +429,13 @@ test("rejects oversized ledger identity fields without truncating them", () => {
     { status: "rejected", reason: "idempotency_key_too_long" }
   );
 
-  // Soft-seq recon with tip receipt-source allowlist: prove max-length identity
-  // on usage so an 80-character source is not rejected as unsupported_receipt_source.
+  // Soft-seq recon with tip usage-source allowlist: prove max-length identity on
+  // adjustment (still unconstrained by event-type source allowlists) so an
+  // 80-character source is not rejected as unsupported_usage_source.
   const boundary = accepted(
     [],
     input({
-      eventType: "usage",
+      eventType: "adjustment",
       source: "s".repeat(INVENTORY_EVENT_SOURCE_MAX_CHARACTERS),
       clientEventId: "c".repeat(INVENTORY_EVENT_CLIENT_EVENT_ID_MAX_CHARACTERS),
       idempotencyKey: "i".repeat(INVENTORY_EVENT_IDEMPOTENCY_KEY_MAX_CHARACTERS)
