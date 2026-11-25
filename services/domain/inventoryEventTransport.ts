@@ -285,6 +285,9 @@ function rejectionReason(message: string) {
   if (message.includes("quantity scale")) return "invalid_quantity_scale";
   if (message.includes("quantity")) return "invalid_quantity";
   if (message.includes("event type")) return "unsupported_event_type";
+  // Match before the generic "evidence" substring so unsupported correction
+  // sources settle as terminal outbox reasons instead of incomplete_evidence.
+  if (message.includes("correction source")) return "unsupported_correction_source";
   if (message.includes("evidence")) return "incomplete_evidence";
   return "invalid_inventory_event";
 }

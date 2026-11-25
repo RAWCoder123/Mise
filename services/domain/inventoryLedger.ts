@@ -186,10 +186,15 @@ export const OPERATOR_RECEIPT_SOURCE = "operator_receipt" as const;
 /** Order-path Mark received / record_supplier_delivery stamps this exact source. */
 export const SUPPLIER_DELIVERY_RECEIPT_SOURCE = "supplier_delivery" as const;
 
+/** Waste/receipt correction writers (#345/#350) stamp this exact source. */
+export const OPERATOR_CORRECTION_SOURCE = "operator_correction" as const;
+
 const ALLOWED_RECEIPT_SOURCES = new Set<string>([
   OPERATOR_RECEIPT_SOURCE,
   SUPPLIER_DELIVERY_RECEIPT_SOURCE
 ]);
+
+const ALLOWED_CORRECTION_SOURCES = new Set<string>([OPERATOR_CORRECTION_SOURCE]);
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -219,6 +224,11 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   // case variants from bypassing supplier_delivery provenance checks.
   if (input.eventType === "receipt" && !ALLOWED_RECEIPT_SOURCES.has(input.source.trim())) {
     return "unsupported_receipt_source";
+  }
+  // Correction may only claim the production write-path label. Arbitrary sources still
+  // move on-hand under today's projection and forge Activity / history provenance.
+  if (input.eventType === "correction" && !ALLOWED_CORRECTION_SOURCES.has(input.source.trim())) {
+    return "unsupported_correction_source";
   }
   if (!Number.isFinite(new Date(input.effectiveAt).getTime())) return "invalid_effective_at";
   // Physical counts may only enter the ledger from audited session approval.
