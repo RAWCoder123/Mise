@@ -212,6 +212,14 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (!input.restaurantId.trim() || !input.inventoryItemId.trim()) return "missing_scope";
   if (!input.clientEventId.trim() || !input.idempotencyKey.trim()) return "missing_idempotency";
   if (!input.source.trim()) return "missing_source";
+  // Activity historically treated source like 'mise%' as actor_type=mise. No production
+  // inventory writer stamps that prefix; reject it so a manager JWT cannot move on-hand
+  // under forged Mise attribution. Hosted fixture seeds may still use mise-* labels when
+  // auth.uid() is null; the BEFORE INSERT trigger mirrors this authenticated-only rule.
+  // Evaluated before tip length/allowlist guards so forged mise* settles distinctly.
+  if (input.source.trim().toLowerCase().startsWith("mise")) {
+    return "forged_mise_attribution_source";
+  }
   // Mirror inventory_events CHECKs: length(trim(...)) between 1 and N.
   // Never truncate identity fields — that would forge a different idempotency key.
   if (input.source.trim().length > INVENTORY_EVENT_SOURCE_MAX_CHARACTERS) {

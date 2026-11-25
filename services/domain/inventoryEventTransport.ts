@@ -216,6 +216,9 @@ function rejectionReason(message: string) {
   if (message.includes("already zero") || message.includes("stockout would not change")) {
     return "noop_stockout";
   }
+  // Match before the generic "evidence" substring so forged Mise attribution
+  // settles as a terminal outbox reason.
+  if (message.includes("mise attribution")) return "forged_mise_attribution_source";
   // Match before tip "receipt source" — the forged-provenance hosted message
   // also contains that substring ("Supplier delivery receipt source requires…").
   // Tip order-path supplier-attribution messages also begin with "supplier
