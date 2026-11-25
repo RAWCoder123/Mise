@@ -23,6 +23,7 @@ const baseRoutes = [
   "/more/purchase-line-correction",
   "/more/purchase-line-links",
   "/more/daily-brief",
+  "/more/purchase-line-credit-attachments",
   "/ask-mise",
   "/tasks/layout-smoke-task",
   "/settings",

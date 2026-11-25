@@ -118,6 +118,12 @@ export default function MoreScreen() {
           />
           <OperationalRow
             density="menu"
+            title={t("more.row.purchaseLineCreditAttachments.title")}
+            icon={<Link2 size={icon.emphasis} color={colors.text} strokeWidth={iconStroke} />}
+            onPress={() => router.push("/more/purchase-line-credit-attachments" as never)}
+          />
+          <OperationalRow
+            density="menu"
             title={t("more.row.activity.title")}
             icon={<Activity size={icon.emphasis} color={colors.text} strokeWidth={iconStroke} />}
             onPress={() => router.push("/more/activity" as never)}

@@ -55,6 +55,7 @@ import type {
   PurchaseLineSource
 } from "../domain/purchaseLines";
 import type { PurchaseLineItemLink } from "../domain/purchaseLineItemLinks";
+import type { PurchaseLineCreditAttachment } from "../domain/purchaseLineCreditAttachments";
 import type { VerifiedProviderSaleMapping } from "../domain/providerSaleIdentity";
 import {
   PURCHASE_AUTHORITY_BLOCKER_CODES,
@@ -423,6 +424,7 @@ export const RESTAURANT_EXPORT_DATASETS = [
   "purchase_decision_events",
   "purchase_lines",
   "purchase_line_item_links",
+  "purchase_line_credit_attachments",
   "supplier_orders",
   "pos_integrations",
   "sales_imports",
@@ -747,6 +749,19 @@ export interface MiseRepository {
     restaurantId: string,
     linkId: string
   ): Promise<InventoryItem>;
+  /** Manager-verified post-hoc credit → purchase attachments. */
+  fetchPurchaseLineCreditAttachments(
+    restaurantId: string
+  ): Promise<PurchaseLineCreditAttachment[]>;
+  attachPurchaseLineCredit(input: {
+    restaurantId: string;
+    creditLineId: string;
+    purchaseLineId: string;
+  }): Promise<PurchaseLineCreditAttachment>;
+  revokePurchaseLineCreditAttachment(
+    restaurantId: string,
+    attachmentId: string
+  ): Promise<PurchaseLineCreditAttachment>;
   replacePendingRecommendations(restaurantId: string, inserts: PurchaseRecommendationInput[]): Promise<void>;
   fetchSupplierOrders(restaurantId: string): Promise<SupplierOrder[]>;
   /**
