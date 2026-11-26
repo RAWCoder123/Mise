@@ -356,6 +356,17 @@ function rejectionReason(message: string) {
   if (message.includes("idempotency key must be non-blank and unpadded")) {
     return "invalid_idempotency_key_shape";
   }
+  // Match before the generic "evidence" substring so other-reason note failures
+  // settle as terminal outbox reasons instead of incomplete_evidence.
+  // Soft-seq: after tip correction-note / identity-key shape matchers and ahead
+  // of tip length / waste-reason / generic evidence; those messages do not
+  // contain "reason other require a note".
+  if (message.includes("waste events with reason other require a note")) {
+    return "waste_other_requires_note";
+  }
+  if (message.includes("stockout events with reason other require a note")) {
+    return "stockout_other_requires_note";
+  }
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
   if (message.includes("source is too long")) return "source_too_long";
   if (message.includes("client event id is too long")) return "client_event_id_too_long";

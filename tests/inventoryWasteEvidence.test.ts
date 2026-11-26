@@ -112,6 +112,9 @@ test("accepts waste with each allowlisted reason", () => {
     const result = decide(
       input({
         reasonCode,
+        // Soft-seq recon with other-reason note evidence: catch-all `other`
+        // requires a comparable free-text note; named reasons stay note-optional.
+        metadata: reasonCode === "other" ? { note: "Vendor sent wrong variety" } : {},
         clientEventId: `device-waste-${reasonCode}`,
         idempotencyKey: `waste:${reasonCode}:ok`
       })

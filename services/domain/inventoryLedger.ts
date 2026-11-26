@@ -5,6 +5,7 @@ import {
   validateClientEventIdEvidence,
   validateIdempotencyKeyEvidence
 } from "./inventoryIdentityKeyEvidence";
+import { validateOtherReasonNoteEvidence } from "./inventoryOtherReasonNoteEvidence";
 import { validateReasonCodeSlugEvidence } from "./inventoryReasonCodeSlugEvidence";
 import { validateSourceReferenceEvidence } from "./inventorySourceReferenceEvidence";
 import { validateSourceSlugEvidence } from "./inventorySourceSlugEvidence";
@@ -521,6 +522,17 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
     metadata: input.metadata
   });
   if (correctionEvidenceReason) return correctionEvidenceReason;
+  // Catch-all waste/stockout reason `other` is not comparable without a free-text
+  // note. Soft-seq: after tip waste allowlist + reason-slug + correction-note so
+  // tip waste_requires_reason / invalid_waste_reason / invalid_reason_code_shape /
+  // correction_requires_note still win; named waste/stockout reasons stay
+  // note-optional. Full stockout reason allowlist remains with its own tip.
+  const otherReasonNoteEvidence = validateOtherReasonNoteEvidence({
+    eventType: input.eventType,
+    reasonCode: input.reasonCode,
+    metadata: input.metadata
+  });
+  if (otherReasonNoteEvidence) return otherReasonNoteEvidence;
   return null;
 }
 
