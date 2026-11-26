@@ -379,6 +379,12 @@ function rejectionReason(message: string) {
   if (message.includes("stockout events with reason other require a note")) {
     return "stockout_other_requires_note";
   }
+  // Match before the generic "evidence" substring so actor-required failures
+  // settle as terminal outbox reasons instead of incomplete_evidence.
+  // Soft-seq: after tip other-reason note / identity-key / allowlist matchers
+  // (distinct phrases) and ahead of tip length / waste-reason / generic
+  // evidence; those messages do not contain "actor is required".
+  if (message.includes("actor is required")) return "missing_actor_user_id";
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
   if (message.includes("source is too long")) return "source_too_long";
   if (message.includes("client event id is too long")) return "client_event_id_too_long";
