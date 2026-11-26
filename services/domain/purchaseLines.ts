@@ -11,6 +11,7 @@
 
 import { validatePurchaseLineConsistencyFlagsEvidence } from "./purchaseLineConsistencyFlagsEvidence";
 import { validatePurchaseLineNormalizedItemKeyEvidence } from "./purchaseLineNormalizedItemKeyEvidence";
+import { validatePurchaseLineRawItemDescriptionEvidence } from "./purchaseLineRawDescriptionEvidence";
 import {
   validatePurchaseLinePackSizeEvidence,
   validatePurchaseLineUnitOfMeasureEvidence
@@ -438,6 +439,13 @@ export function normalizePurchaseLineInput(input: PurchaseLineInput): Normalized
   const creditsLineId = input.creditsLineId?.trim() || null;
   if (creditsLineId !== null && input.lineType !== "credit") {
     throw new Error("Only a credit line may reference the line it offsets.");
+  }
+  // Fail closed on blank/padded descriptions so product ingest matches the
+  // append-only ledger tip. Hosted purchase_line_text still btrims.
+  if (validatePurchaseLineRawItemDescriptionEvidence({
+    rawItemDescription: input.rawItemDescription
+  })) {
+    throw new Error("Raw item description must be non-blank and unpadded.");
   }
   const rawItemDescription = boundedText(input.rawItemDescription, "Raw item description", 500);
   const {
