@@ -11,6 +11,7 @@ import { validateSourceReferenceEvidence } from "./inventorySourceReferenceEvide
 import { validateSourceSlugEvidence } from "./inventorySourceSlugEvidence";
 import { validateTransferLocationEvidence } from "./inventoryTransferLocationEvidence";
 import { validateTransferQuantityMovedEvidence } from "./inventoryTransferQuantityMovedEvidence";
+import { validateTransferReasonEvidence } from "./inventoryTransferReasonEvidence";
 import type { CanonicalOperationalUnit } from "./operationalMapping";
 import {
   INVENTORY_EVENT_CLIENT_EVENT_ID_MAX_CHARACTERS,
@@ -473,6 +474,17 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
     metadata: input.metadata
   });
   if (transferQuantityMovedEvidence) return transferQuantityMovedEvidence;
+  // Transfers rewrite on-hand under current projection unless quantity is zero;
+  // require an allowlisted reason so station-transfer provenance stays comparable.
+  // Soft-seq: after tip transfer-location + quantity_moved so those tip settles
+  // stay distinct for missing locations / quantity_moved; before tip waste /
+  // reason-slug so transfer_requires_reason / invalid_transfer_reason win for
+  // transfer fixtures ahead of invalid_waste_reason / invalid_reason_code_shape.
+  const transferReasonEvidence = validateTransferReasonEvidence({
+    eventType: input.eventType,
+    reasonCode: input.reasonCode
+  });
+  if (transferReasonEvidence) return transferReasonEvidence;
   // Waste rewrites on-hand; require an allowlisted reason so analysis stays
   // comparable. Evaluated after clock/quantity guards so tip rejection order
   // for future-dated, far-past, and zero-quantity waste stays stable.

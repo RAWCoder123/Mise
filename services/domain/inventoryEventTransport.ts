@@ -295,6 +295,18 @@ function rejectionReason(message: string) {
   if (message.includes("transfer events require a positive quantity_moved")) {
     return "transfer_requires_quantity_moved";
   }
+  // Match before the generic "evidence" substring so transfer-reason failures
+  // settle as terminal outbox reasons instead of incomplete_evidence.
+  // Soft-seq: after tip transfer-location / quantity_moved matchers (distinct
+  // "from and to storage location" / "quantity_moved" phrases) and ahead of tip
+  // waste-reason / length / generic evidence; those messages do not contain
+  // "transfer events require a reason code" / "transfer reason code is not allowed".
+  if (message.includes("transfer events require a reason code")) {
+    return "transfer_requires_reason";
+  }
+  if (message.includes("transfer reason code is not allowed")) {
+    return "invalid_transfer_reason";
+  }
   // Match before the generic "evidence" substring so oversized evidence fields
   // settle as terminal outbox reasons instead of incomplete_evidence.
   // Ahead of tip waste-reason / length matchers; those messages do not contain
