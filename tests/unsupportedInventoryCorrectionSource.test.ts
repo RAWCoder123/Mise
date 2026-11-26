@@ -34,7 +34,9 @@ function input(overrides: Partial<InventoryEventInput> = {}): InventoryEventInpu
     idempotencyKey: "operator_correction:device-event-1",
     // Orphan supersede requirement remains #394; this tip only gates source labels.
     supersedesEventId: null,
-    metadata: {},
+    // Soft-seq recon: tip correction-note evidence requires a non-empty note on
+    // accept paths; reject-path fixtures still override metadata when needed.
+    metadata: { note: "Soft-seq correction note" },
     ...overrides
   };
 }

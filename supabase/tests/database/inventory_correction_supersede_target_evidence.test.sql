@@ -125,7 +125,7 @@ select is(
       'operator_correction', 'client-corr-supersede-cross-item-1',
       'idem-corr-supersede-cross-item-1',
       'waste_correction', 'm0000000-0000-4000-8000-0000000000e2',
-      '{}'::jsonb
+      '{"note":"Cross-item forged correction"}'::jsonb
     )
   $sql$),
   'Inventory correction must supersede an event for the same inventory item',
@@ -146,7 +146,7 @@ select is(
       'operator_correction', 'client-corr-supersede-cross-tenant-1',
       'idem-corr-supersede-cross-tenant-1',
       'waste_correction', 'm0000000-0000-4000-8000-0000000000e3',
-      '{}'::jsonb
+      '{"note":"Cross-tenant forged correction"}'::jsonb
     )
   $sql$),
   'Inventory correction must supersede an event in the same restaurant',
@@ -168,7 +168,7 @@ select is(
       'operator_correction', 'client-corr-supersede-direct-ok-1',
       'idem-corr-supersede-direct-ok-1',
       'waste_correction', 'm0000000-0000-4000-8000-0000000000e1',
-      '{}'::jsonb
+      '{"note":"Same-item supersession"}'::jsonb
     )
   $sql$),
   null,
@@ -201,7 +201,7 @@ select is(
       'm1111111-1111-4111-8111-11111111111m',
       'operator_correction', 'client-corr-supersede-orphan-ok-1',
       'idem-corr-supersede-orphan-ok-1',
-      'waste_correction', '{}'::jsonb
+      'waste_correction', '{"note":"Orphan correction without supersede"}'::jsonb
     )
   $sql$),
   null,
@@ -221,7 +221,7 @@ select is(
       'client-corr-supersede-rpc-cross-item-1',
       'idem-corr-supersede-rpc-cross-item-1',
       null, 'waste_correction', 'm0000000-0000-4000-8000-0000000000e2',
-      '{}'::jsonb
+      '{"note":"RPC cross-item forged correction"}'::jsonb
     )
   $sql$),
   'Superseded event not found for inventory item',
@@ -259,7 +259,7 @@ select is(
       'client-corr-supersede-rpc-ok-1',
       'idem-corr-supersede-rpc-ok-1',
       null, 'waste_correction', 'm0000000-0000-4000-8000-0000000000e4',
-      '{}'::jsonb
+      '{"note":"RPC same-item correction"}'::jsonb
     )
   $sql$),
   null,
@@ -285,7 +285,7 @@ select is(
       'client-corr-supersede-rpc-second-1',
       'idem-corr-supersede-rpc-second-1',
       null, 'waste_correction', 'm0000000-0000-4000-8000-0000000000e4',
-      '{}'::jsonb
+      '{"note":"Second supersession attempt"}'::jsonb
     )
   $sql$),
   'Inventory event has already been superseded',

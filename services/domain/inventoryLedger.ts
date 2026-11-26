@@ -1,3 +1,4 @@
+import { validateCorrectionEvidence } from "./inventoryCorrectionEvidence";
 import { COUNT_CLOCK_SKEW_TOLERANCE_MS, isTemporallyValidCount } from "./inventoryCountAuthority";
 import { validateReasonCodeSlugEvidence } from "./inventoryReasonCodeSlugEvidence";
 import { validateSourceSlugEvidence } from "./inventorySourceSlugEvidence";
@@ -473,6 +474,16 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   ) {
     return "invalid_supplier_delivery_reference";
   }
+  // Corrections are audited repairs. Product writers (#345/#350) stamp a required
+  // operator note; reject note-less corrections so on-hand moves stay explainable.
+  // Soft-seq: after tip clock/quantity/bounds/transfer/waste/reason/supplier guards
+  // so tip rejection order for future-dated, far-past, zero-quantity, oversized,
+  // and unsupported-source correction fixtures stays stable without note stamps.
+  const correctionEvidenceReason = validateCorrectionEvidence({
+    eventType: input.eventType,
+    metadata: input.metadata
+  });
+  if (correctionEvidenceReason) return correctionEvidenceReason;
   return null;
 }
 

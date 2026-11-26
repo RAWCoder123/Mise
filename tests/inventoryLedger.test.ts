@@ -123,7 +123,8 @@ test("requires corrections to supersede a same-tenant, same-item event once", ()
       source: "operator_correction",
       clientEventId: "device-event-2",
       idempotencyKey: "correction:event-1",
-      supersedesEventId: "event-1"
+      supersedesEventId: "event-1",
+      metadata: { note: "Fix receiving error" }
     }),
     "event-2"
   );
@@ -135,7 +136,8 @@ test("requires corrections to supersede a same-tenant, same-item event once", ()
       source: "operator_correction",
       clientEventId: "device-event-3",
       idempotencyKey: "correction:event-1:again",
-      supersedesEventId: "event-1"
+      supersedesEventId: "event-1",
+      metadata: { note: "Duplicate correction attempt" }
     }),
     authority: {
       id: "event-3",
@@ -490,7 +492,8 @@ test("projects counts, receipts, usage, waste, and corrections in server sequenc
       source: "operator_correction",
       clientEventId: "correction-1",
       idempotencyKey: "correction-1",
-      supersedesEventId: "event-2"
+      supersedesEventId: "event-2",
+      metadata: { note: "Adjust overstated receipt" }
     }),
     "event-4"
   );

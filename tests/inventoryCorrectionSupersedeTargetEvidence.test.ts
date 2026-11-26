@@ -65,7 +65,9 @@ function correctionInput(
     clientEventId: "device-correction-1",
     idempotencyKey: "operator_correction:device-correction-1",
     supersedesEventId: "evt-waste-1",
-    metadata: {},
+    // Soft-seq recon: tip correction-note evidence requires a non-empty note so
+    // supersede accept/reject fixtures reach the tip supersede guards under test.
+    metadata: { note: "Soft-seq supersede correction note" },
     ...overrides
   };
 }
