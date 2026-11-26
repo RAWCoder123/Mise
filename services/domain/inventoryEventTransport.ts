@@ -288,6 +288,13 @@ function rejectionReason(message: string) {
   if (message.includes("transfer storage locations are invalid")) {
     return "invalid_transfer_locations";
   }
+  // Match before the generic "quantity" substring so transfer quantity_moved
+  // failures settle as terminal outbox reasons instead of invalid_quantity.
+  // Soft-seq: after tip transfer-location matchers; those messages do not
+  // contain "quantity_moved".
+  if (message.includes("transfer events require a positive quantity_moved")) {
+    return "transfer_requires_quantity_moved";
+  }
   // Match before the generic "evidence" substring so oversized evidence fields
   // settle as terminal outbox reasons instead of incomplete_evidence.
   // Ahead of tip waste-reason / length matchers; those messages do not contain

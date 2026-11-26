@@ -2,6 +2,7 @@ import { COUNT_CLOCK_SKEW_TOLERANCE_MS, isTemporallyValidCount } from "./invento
 import { validateReasonCodeSlugEvidence } from "./inventoryReasonCodeSlugEvidence";
 import { validateSourceSlugEvidence } from "./inventorySourceSlugEvidence";
 import { validateTransferLocationEvidence } from "./inventoryTransferLocationEvidence";
+import { validateTransferQuantityMovedEvidence } from "./inventoryTransferQuantityMovedEvidence";
 import type { CanonicalOperationalUnit } from "./operationalMapping";
 import {
   INVENTORY_EVENT_CLIENT_EVENT_ID_MAX_CHARACTERS,
@@ -435,6 +436,15 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
     metadata: input.metadata
   });
   if (transferLocationEvidence) return transferLocationEvidence;
+  // Station-transfer provenance requires a positive metadata.quantity_moved.
+  // Evaluated after tip transfer-location evidence so location-gap fixtures keep
+  // settling as transfer_requires_locations / invalid_transfer_locations before
+  // this movable-amount guard.
+  const transferQuantityMovedEvidence = validateTransferQuantityMovedEvidence({
+    eventType: input.eventType,
+    metadata: input.metadata
+  });
+  if (transferQuantityMovedEvidence) return transferQuantityMovedEvidence;
   // Waste rewrites on-hand; require an allowlisted reason so analysis stays
   // comparable. Evaluated after clock/quantity guards so tip rejection order
   // for future-dated, far-past, and zero-quantity waste stays stable.
