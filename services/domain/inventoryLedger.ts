@@ -2,6 +2,7 @@ import { validateCorrectionEvidence } from "./inventoryCorrectionEvidence";
 import { COUNT_CLOCK_SKEW_TOLERANCE_MS, isTemporallyValidCount } from "./inventoryCountAuthority";
 import { validateCorrectionReasonEvidence } from "./inventoryCorrectionReasonEvidence";
 import { validateReasonCodeSlugEvidence } from "./inventoryReasonCodeSlugEvidence";
+import { validateSourceReferenceEvidence } from "./inventorySourceReferenceEvidence";
 import { validateSourceSlugEvidence } from "./inventorySourceSlugEvidence";
 import { validateTransferLocationEvidence } from "./inventoryTransferLocationEvidence";
 import { validateTransferQuantityMovedEvidence } from "./inventoryTransferQuantityMovedEvidence";
@@ -430,6 +431,14 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (jsonPayloadByteLength(input.metadata) > INVENTORY_EVENT_METADATA_MAX_BYTES) {
     return "oversized_metadata";
   }
+  // Present source_reference must be trimmed non-empty (matches DB tip). Soft-seq:
+  // after tip oversized length so length>200 still settles oversized_source_reference;
+  // before tip transfer/waste/supplier guards so blank/padded settle as
+  // invalid_source_reference_shape instead of invalid_supplier_delivery_reference.
+  const sourceReferenceEvidence = validateSourceReferenceEvidence({
+    sourceReference: input.sourceReference
+  });
+  if (sourceReferenceEvidence) return sourceReferenceEvidence;
   // Station-transfer provenance requires distinct UUID from/to location ids in metadata.
   // Evaluated after clock/quantity guards so tip rejection order for future-dated,
   // far-past, and zero-quantity non-transfer events stays stable.

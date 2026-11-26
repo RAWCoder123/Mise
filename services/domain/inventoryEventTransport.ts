@@ -306,6 +306,15 @@ function rejectionReason(message: string) {
   if (message.includes("reason code exceeds the bounded length")) {
     return "oversized_reason_code";
   }
+  // Match before the generic "evidence" substring so blank/padded source
+  // reference failures settle as terminal outbox reasons instead of
+  // incomplete_evidence. Soft-seq: after tip oversized source_reference length
+  // matcher (distinct "exceeds the bounded length" phrase) and ahead of tip
+  // slug / correction / generic evidence; those messages do not contain
+  // "non-blank and unpadded".
+  if (message.includes("source reference must be non-blank and unpadded")) {
+    return "invalid_source_reference_shape";
+  }
   // Match before the generic "evidence" substring so source slug failures
   // settle as terminal outbox reasons instead of incomplete_evidence.
   // Soft-seq: ahead of tip waste-reason / length / generic evidence; those
