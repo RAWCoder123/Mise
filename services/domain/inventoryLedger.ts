@@ -1,4 +1,5 @@
 import { COUNT_CLOCK_SKEW_TOLERANCE_MS, isTemporallyValidCount } from "./inventoryCountAuthority";
+import { validateSourceSlugEvidence } from "./inventorySourceSlugEvidence";
 import { validateTransferLocationEvidence } from "./inventoryTransferLocationEvidence";
 import type { CanonicalOperationalUnit } from "./operationalMapping";
 import {
@@ -219,11 +220,18 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (!input.restaurantId.trim() || !input.inventoryItemId.trim()) return "missing_scope";
   if (!input.clientEventId.trim() || !input.idempotencyKey.trim()) return "missing_idempotency";
   if (!input.source.trim()) return "missing_source";
+  // Soft-seq: hosted trigger inventory_events_source_slug_evidence sorts before
+  // tip reject_* source guards, so non-slug shapes settle as invalid_source_shape
+  // in both domain and DB. Tip forged-mise / approve_count_session / allowlists
+  // still apply to valid-slug labels below.
+  const sourceSlugEvidence = validateSourceSlugEvidence({ source: input.source });
+  if (sourceSlugEvidence) return sourceSlugEvidence;
   // Activity historically treated source like 'mise%' as actor_type=mise. No production
   // inventory writer stamps that prefix; reject it so a manager JWT cannot move on-hand
   // under forged Mise attribution. Hosted fixture seeds may still use mise-* labels when
   // auth.uid() is null; the BEFORE INSERT trigger mirrors this authenticated-only rule.
-  // Evaluated before tip length/allowlist guards so forged mise* settles distinctly.
+  // Evaluated after slug shape so hyphenated mise-* fails as invalid_source_shape
+  // (matching DB trigger order); valid-slug mise_* still settles distinctly here.
   if (input.source.trim().toLowerCase().startsWith("mise")) {
     return "forged_mise_attribution_source";
   }
@@ -258,7 +266,7 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   // Activity and history classify the wrong operation provenance.
   // Evaluated before tip receipt/correction allowlists so cross-typed
   // operator_* labels settle as mismatched_operator_source rather than
-  // unsupported_*_source.
+  // unsupported_*_source. Case variants that are not slugs already failed above.
   const trimmedSource = input.source.trim();
   if (
     trimmedSource.toLowerCase().startsWith("operator_") &&

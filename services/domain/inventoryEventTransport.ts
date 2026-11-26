@@ -278,6 +278,12 @@ function rejectionReason(message: string) {
   if (message.includes("reason code exceeds the bounded length")) {
     return "oversized_reason_code";
   }
+  // Match before the generic "evidence" substring so source slug failures
+  // settle as terminal outbox reasons instead of incomplete_evidence.
+  // Soft-seq: ahead of tip waste-reason / length / generic evidence; those
+  // messages do not contain this phrase. Hosted trigger name sorts before tip
+  // reject_* source guards, so non-slug shapes reach this matcher first.
+  if (message.includes("source must be a slug")) return "invalid_source_shape";
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
   if (message.includes("source is too long")) return "source_too_long";
   if (message.includes("client event id is too long")) return "client_event_id_too_long";
