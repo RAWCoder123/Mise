@@ -284,6 +284,14 @@ function rejectionReason(message: string) {
   // messages do not contain this phrase. Hosted zz_* trigger sorts after tip
   // reject_* source guards so tip forge/allowlist messages still win first.
   if (message.includes("source must be a slug")) return "invalid_source_shape";
+  // Match before the generic "evidence" substring so reason_code slug failures
+  // settle as terminal outbox reasons instead of incomplete_evidence.
+  // Soft-seq: after tip oversized reason_code length matcher (distinct phrase)
+  // and ahead of tip waste-reason / generic evidence; those messages do not
+  // contain this phrase.
+  if (message.includes("reason code must be a slug")) {
+    return "invalid_reason_code_shape";
+  }
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
   if (message.includes("source is too long")) return "source_too_long";
   if (message.includes("client event id is too long")) return "client_event_id_too_long";

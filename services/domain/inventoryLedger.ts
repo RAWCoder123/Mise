@@ -1,4 +1,5 @@
 import { COUNT_CLOCK_SKEW_TOLERANCE_MS, isTemporallyValidCount } from "./inventoryCountAuthority";
+import { validateReasonCodeSlugEvidence } from "./inventoryReasonCodeSlugEvidence";
 import { validateSourceSlugEvidence } from "./inventorySourceSlugEvidence";
 import { validateTransferLocationEvidence } from "./inventoryTransferLocationEvidence";
 import type { CanonicalOperationalUnit } from "./operationalMapping";
@@ -382,6 +383,15 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
     reasonCode: input.reasonCode
   });
   if (wasteEvidenceReason) return wasteEvidenceReason;
+  // Soft-seq: when present, reason_code must be a comparable lowercase snake slug
+  // (matches DB tip). Evaluated after tip oversized length + waste allowlist so
+  // those tip settles stay distinct for length>80 and non-allowlisted waste
+  // fixtures. Non-waste free-form / mixed-case / punctuated reasons still fail
+  // closed here.
+  const reasonCodeSlugEvidence = validateReasonCodeSlugEvidence({
+    reasonCode: input.reasonCode
+  });
+  if (reasonCodeSlugEvidence) return reasonCodeSlugEvidence;
   // Privileged order-path provenance. Freeform source=supplier_delivery without a
   // UUID delivery id would suppress Activity and falsify receive history. Existence
   // of the same-tenant delivery row is enforced by the hosted trigger and demo path.
