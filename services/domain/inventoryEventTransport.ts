@@ -240,6 +240,14 @@ function rejectionReason(message: string) {
   // Must be checked before the "canonical unit" substring so conversion failures do not
   // collapse into invalid_canonical_unit.
   if (message.includes("canonical conversion")) return "canonical_conversion_unverified";
+  // Match before the generic "evidence" substring so transfer-location failures
+  // settle as terminal outbox reasons instead of incomplete_evidence.
+  if (message.includes("transfer events require from and to storage location")) {
+    return "transfer_requires_locations";
+  }
+  if (message.includes("transfer storage locations are invalid")) {
+    return "invalid_transfer_locations";
+  }
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
   if (message.includes("source is too long")) return "source_too_long";
   if (message.includes("client event id is too long")) return "client_event_id_too_long";

@@ -1,4 +1,5 @@
 import { COUNT_CLOCK_SKEW_TOLERANCE_MS, isTemporallyValidCount } from "./inventoryCountAuthority";
+import { validateTransferLocationEvidence } from "./inventoryTransferLocationEvidence";
 import type { CanonicalOperationalUnit } from "./operationalMapping";
 import {
   INVENTORY_EVENT_CLIENT_EVENT_ID_MAX_CHARACTERS,
@@ -271,6 +272,14 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   ) {
     return "zero_quantity_not_allowed";
   }
+  // Station-transfer provenance requires distinct UUID from/to location ids in metadata.
+  // Evaluated after clock/quantity guards so tip rejection order for future-dated,
+  // far-past, and zero-quantity non-transfer events stays stable.
+  const transferLocationEvidence = validateTransferLocationEvidence({
+    eventType: input.eventType,
+    metadata: input.metadata
+  });
+  if (transferLocationEvidence) return transferLocationEvidence;
   // Waste rewrites on-hand; require an allowlisted reason so analysis stays
   // comparable. Evaluated after clock/quantity guards so tip rejection order
   // for future-dated, far-past, and zero-quantity waste stays stable.
