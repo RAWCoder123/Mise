@@ -320,10 +320,21 @@ function rejectionReason(message: string) {
   if (message.includes("reason code must be a slug")) {
     return "invalid_reason_code_shape";
   }
+  // Match before the generic "evidence" substring so correction-reason failures
+  // settle as terminal outbox reasons instead of incomplete_evidence.
+  // Soft-seq: after tip reason-slug matcher (distinct "must be a slug" phrase)
+  // and ahead of tip correction-note; those messages do not contain these
+  // reason-code phrases.
+  if (message.includes("correction events require a reason code")) {
+    return "correction_requires_reason";
+  }
+  if (message.includes("correction reason code is not allowed")) {
+    return "invalid_correction_reason";
+  }
   // Match before the generic "evidence" substring so correction-note failures
   // settle as terminal outbox reasons instead of incomplete_evidence.
-  // Soft-seq: after tip reason-slug / transfer / allowlist matchers; those
-  // messages do not contain "correction events require a note".
+  // Soft-seq: after tip reason-slug / transfer / allowlist / correction-reason
+  // matchers; those messages do not contain "correction events require a note".
   if (message.includes("correction events require a note")) return "correction_requires_note";
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
   if (message.includes("source is too long")) return "source_too_long";

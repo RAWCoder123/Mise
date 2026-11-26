@@ -63,7 +63,9 @@ select is(
       'f0000000-0000-4000-8000-000000000061',
       'correction', -100, 'g', now(), 'manual',
       'client-correction-forged-1', 'idem-correction-forged-1',
-      null, null, null, '{"note":"Forged manual correction"}'::jsonb
+      -- Soft-seq recon: stamp allowlisted reason so tip correction-reason does
+      -- not settle ahead of this unsupported-source tip.
+      null, 'waste_correction', null, '{"note":"Forged manual correction"}'::jsonb
     )
   $sql$),
   'Inventory correction source must be operator_correction',
@@ -77,7 +79,7 @@ select is(
       'f0000000-0000-4000-8000-000000000061',
       'correction', -50, 'g', now(), 'Operator_Correction',
       'client-correction-forged-2', 'idem-correction-forged-2',
-      null, null, null, '{"note":"Forged case-variant correction"}'::jsonb
+      null, 'waste_correction', null, '{"note":"Forged case-variant correction"}'::jsonb
     )
   $sql$),
   'Inventory correction source must be operator_correction',
@@ -91,7 +93,7 @@ select is(
       'f0000000-0000-4000-8000-000000000061',
       'correction', -25, 'g', now(), 'demo_correction',
       'client-correction-forged-3', 'idem-correction-forged-3',
-      null, null, null, '{"note":"Forged demo correction"}'::jsonb
+      null, 'waste_correction', null, '{"note":"Forged demo correction"}'::jsonb
     )
   $sql$),
   'Inventory correction source must be operator_correction',
@@ -105,7 +107,7 @@ select is(
       'f0000000-0000-4000-8000-000000000061',
       'correction', -10, 'g', now(), 'operator_correction',
       'client-correction-ok-1', 'idem-correction-ok-1',
-      null, null, null, '{"note":"Legitimate operator correction"}'::jsonb
+      null, 'waste_correction', null, '{"note":"Legitimate operator correction"}'::jsonb
     )
   $sql$),
   null,
@@ -139,13 +141,16 @@ select is(
   pg_temp.error_of($sql$
     insert into public.inventory_events (
       restaurant_id, inventory_item_id, event_type, quantity, canonical_unit,
-      effective_at, actor_user_id, source, client_event_id, idempotency_key
+      effective_at, actor_user_id, source, client_event_id, idempotency_key,
+      reason_code, metadata
     ) values (
       'f0000000-0000-4000-8000-000000000006',
       'f0000000-0000-4000-8000-000000000061',
       'correction', -50, 'g', now(),
       'f1111111-1111-4111-8111-111111111116',
-      'manual', 'fixture-manual-correction-blocked-1', 'fixture-manual-correction-blocked-1'
+      'manual', 'fixture-manual-correction-blocked-1', 'fixture-manual-correction-blocked-1',
+      -- Soft-seq recon: stamp tip note + reason so unsupported-source still wins.
+      'waste_correction', '{"note":"Forged direct correction"}'::jsonb
     )
   $sql$),
   'Inventory correction source must be operator_correction',

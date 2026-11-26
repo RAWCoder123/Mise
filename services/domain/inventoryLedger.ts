@@ -1,5 +1,6 @@
 import { validateCorrectionEvidence } from "./inventoryCorrectionEvidence";
 import { COUNT_CLOCK_SKEW_TOLERANCE_MS, isTemporallyValidCount } from "./inventoryCountAuthority";
+import { validateCorrectionReasonEvidence } from "./inventoryCorrectionReasonEvidence";
 import { validateReasonCodeSlugEvidence } from "./inventoryReasonCodeSlugEvidence";
 import { validateSourceSlugEvidence } from "./inventorySourceSlugEvidence";
 import { validateTransferLocationEvidence } from "./inventoryTransferLocationEvidence";
@@ -474,11 +475,22 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   ) {
     return "invalid_supplier_delivery_reference";
   }
+  // Corrections rewrite on-hand; require an allowlisted reason so provenance stays
+  // comparable. Soft-seq: after tip reason-slug + supplier-delivery guards so tip
+  // invalid_reason_code_shape / invalid_supplier_delivery_reference still win for
+  // mixed-case and order-path fixtures; before tip correction-note so note-less
+  // allowlisted reasons still settle as correction_requires_note on tip #1857.
+  const correctionReasonEvidence = validateCorrectionReasonEvidence({
+    eventType: input.eventType,
+    reasonCode: input.reasonCode
+  });
+  if (correctionReasonEvidence) return correctionReasonEvidence;
   // Corrections are audited repairs. Product writers (#345/#350) stamp a required
   // operator note; reject note-less corrections so on-hand moves stay explainable.
   // Soft-seq: after tip clock/quantity/bounds/transfer/waste/reason/supplier guards
-  // so tip rejection order for future-dated, far-past, zero-quantity, oversized,
-  // and unsupported-source correction fixtures stays stable without note stamps.
+  // and this correction-reason allowlist so tip rejection order for future-dated,
+  // far-past, zero-quantity, oversized, unsupported-source, and missing-reason
+  // correction fixtures stays stable without note stamps.
   const correctionEvidenceReason = validateCorrectionEvidence({
     eventType: input.eventType,
     metadata: input.metadata

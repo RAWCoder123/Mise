@@ -29,7 +29,10 @@ function input(overrides: Partial<InventoryEventInput> = {}): InventoryEventInpu
     effectiveAt: "2026-07-26T10:00:00.000Z",
     source: OPERATOR_CORRECTION_SOURCE,
     sourceReference: null,
-    reasonCode: null,
+    // Soft-seq recon: tip correction-reason evidence requires an allowlisted
+    // reason so source accept fixtures reach this tip's source allowlist.
+    // Reject-path fixtures still settle as unsupported/mismatched source first.
+    reasonCode: "waste_correction",
     clientEventId: "device-event-1",
     idempotencyKey: "operator_correction:device-event-1",
     // Orphan supersede requirement remains #394; this tip only gates source labels.
