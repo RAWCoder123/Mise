@@ -30,8 +30,9 @@ approved-without-supplier_order_id tip. Soft contested merge: none.
 
 ## Verification
 
-- `npm run typecheck`
-- focused suite
-- `npm test`
-- `npm run security:static` / `security:backend` / `design:static`
-- `npm run supabase:test` when Docker is available
+- `npm run typecheck` — pass
+- focused suite 4/4 — pass
+- `npm test` — 680 pass / 0 fail / 7 pre-existing cancelled
+- `npm run security:static` / `security:backend` / `design:static` — pass
+- `npm run supabase:test` — Docker unavailable in this environment
+- PR: https://github.com/RAWCoder123/Mise/pull/1363
