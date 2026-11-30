@@ -5,6 +5,7 @@ import type {
   PurchaseRecommendation,
   SupplierOrder
 } from "../../types/mise";
+import { validateActivityIdempotencyKeyEvidence } from "./activityEventIdentityKeyEvidence";
 import type { OperationalFinding } from "./operationalFindings";
 import type { AutonomyLevel } from "./operationalStatus";
 import type { RestaurantTask } from "./restaurantTasks";
@@ -433,7 +434,18 @@ export function activityIdempotencyKey(event: Pick<
   "activityType" | "relatedEntityType" | "relatedEntityId" | "occurredAt" | "metadata"
 >) {
   const explicit = event.metadata.idempotencyKey;
-  if (typeof explicit === "string" && explicit.trim()) return explicit.trim();
+  // Explicit keys must already be trimmed (matches DB tip). Blank/whitespace-only
+  // fall through to the derived key; padding invents a parallel unique identity
+  // beside the hosted trim store.
+  if (typeof explicit === "string" && explicit.trim() !== "") {
+    const evidence = validateActivityIdempotencyKeyEvidence({
+      idempotencyKey: explicit
+    });
+    if (evidence) {
+      throw new Error("Activity event idempotency key must be non-blank and unpadded.");
+    }
+    return explicit;
+  }
   const bucket = event.occurredAt.slice(0, 16);
   return [
     event.activityType,
