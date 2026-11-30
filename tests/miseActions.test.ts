@@ -86,7 +86,8 @@ test("measureOutcome computes numeric variance and lesson", () => {
     expectedResult: { stockoutPrevented: true, unavailableSalesCents: 32000 },
     actualResult: { stockoutPrevented: true, unavailableSalesCents: 0 },
     measuredAt: "2026-08-02T22:00:00.000Z",
-    lesson: "Ordering before the cutoff protected dinner availability."
+    lesson: "Ordering before the cutoff protected dinner availability.",
+    idempotencyKey: "action_outcome:action_1"
   });
 
   assert.equal(outcome.restaurantId, restaurantId);

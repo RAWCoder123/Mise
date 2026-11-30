@@ -75,7 +75,8 @@ test("learning signals and outcomes become inspectable memories", () => {
     actionId: "action_1",
     expectedResult: { coverageDays: 2 },
     actualResult: { coverageDays: 1.8 },
-    lesson: "Owner usually increases chicken orders by about 10%."
+    lesson: "Owner usually increases chicken orders by about 10%.",
+    idempotencyKey: "action_outcome:action_1"
   });
   const outcomeMemory = createMemoryFromOutcome(restaurantId, outcome);
   assert.equal(outcomeMemory.memoryType, "action_outcome");
