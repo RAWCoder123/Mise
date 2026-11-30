@@ -3878,7 +3878,9 @@ export function createLocalDemoRepository(): MiseRepository {
           lesson:
             status === "received"
               ? "The supplier order was received as expected."
-              : "Review this supplier outcome before adjusting reliability."
+              : "Review this supplier outcome before adjusting reliability.",
+          // Match hosted record_supplier_delivery format(...) identity.
+          idempotencyKey: `supplier_delivery_outcome:${deliveryId}`
         });
         state.actionOutcomes = [...(state.actionOutcomes ?? []), outcome];
         state.supplierDeliveries = [
