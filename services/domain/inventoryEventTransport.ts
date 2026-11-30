@@ -211,6 +211,14 @@ function normalizeMetadata(value: unknown): Readonly<Record<string, unknown>> {
 }
 
 function rejectionReason(message: string) {
+  // Match before the generic "evidence" substring so padded identity-key
+  // failures settle as terminal outbox reasons instead of incomplete_evidence.
+  if (message.includes("client event id must be non-blank and unpadded")) {
+    return "invalid_client_event_id_shape";
+  }
+  if (message.includes("idempotency key must be non-blank and unpadded")) {
+    return "invalid_idempotency_key_shape";
+  }
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
   if (message.includes("quantity")) return "invalid_quantity";
   if (message.includes("event type")) return "unsupported_event_type";
