@@ -1,4 +1,5 @@
 import { createId } from "./miseDomain";
+import { validateMiseActionIdempotencyKeyEvidence } from "./miseActionIdentityKeyEvidence";
 import type { AutonomyLevel } from "./operationalStatus";
 
 export type MiseActionType =
@@ -147,7 +148,16 @@ export function createPreparedAction(input: {
 }): MiseAction {
   const restaurantId = input.restaurantId.trim();
   if (!restaurantId) throw new Error("Mise actions require a restaurant id.");
+  // Explicit keys must already be trimmed (matches DB tip). Blank/whitespace-only
+  // stay a missing-key error; padding invents a parallel unique identity beside
+  // the hosted unpadded store.
   if (!input.idempotencyKey.trim()) throw new Error("Mise actions require an idempotency key.");
+  const idempotencyEvidence = validateMiseActionIdempotencyKeyEvidence({
+    idempotencyKey: input.idempotencyKey
+  });
+  if (idempotencyEvidence) {
+    throw new Error("Mise action idempotency key must be non-blank and unpadded.");
+  }
 
   const now = input.now ? new Date(input.now).toISOString() : new Date().toISOString();
   const needsApproval = requiresApproval(input.actionType);
@@ -171,7 +181,7 @@ export function createPreparedAction(input: {
       input.financialImpactCents === undefined || input.financialImpactCents === null
         ? null
         : Math.round(input.financialImpactCents),
-    idempotencyKey: input.idempotencyKey.trim(),
+    idempotencyKey: input.idempotencyKey,
     createdAt: now,
     updatedAt: now
   };
