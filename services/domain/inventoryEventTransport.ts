@@ -345,6 +345,17 @@ function rejectionReason(message: string) {
   // Soft-seq: after tip reason-slug / transfer / allowlist / correction-reason
   // matchers; those messages do not contain "correction events require a note".
   if (message.includes("correction events require a note")) return "correction_requires_note";
+  // Match before the generic "evidence" substring so padded identity-key
+  // failures settle as terminal outbox reasons instead of incomplete_evidence.
+  // Soft-seq: after tip correction-note / source_reference shape matchers and
+  // ahead of tip "is too long" length matchers; those messages do not contain
+  // "non-blank and unpadded" for client_event_id / idempotency_key.
+  if (message.includes("client event id must be non-blank and unpadded")) {
+    return "invalid_client_event_id_shape";
+  }
+  if (message.includes("idempotency key must be non-blank and unpadded")) {
+    return "invalid_idempotency_key_shape";
+  }
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
   if (message.includes("source is too long")) return "source_too_long";
   if (message.includes("client event id is too long")) return "client_event_id_too_long";

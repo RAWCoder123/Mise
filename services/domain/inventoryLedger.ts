@@ -1,6 +1,10 @@
 import { validateCorrectionEvidence } from "./inventoryCorrectionEvidence";
 import { COUNT_CLOCK_SKEW_TOLERANCE_MS, isTemporallyValidCount } from "./inventoryCountAuthority";
 import { validateCorrectionReasonEvidence } from "./inventoryCorrectionReasonEvidence";
+import {
+  validateClientEventIdEvidence,
+  validateIdempotencyKeyEvidence
+} from "./inventoryIdentityKeyEvidence";
 import { validateReasonCodeSlugEvidence } from "./inventoryReasonCodeSlugEvidence";
 import { validateSourceReferenceEvidence } from "./inventorySourceReferenceEvidence";
 import { validateSourceSlugEvidence } from "./inventorySourceSlugEvidence";
@@ -244,6 +248,16 @@ function isUuid(value: string | null | undefined) {
 function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (!input.restaurantId.trim() || !input.inventoryItemId.trim()) return "missing_scope";
   if (!input.clientEventId.trim() || !input.idempotencyKey.trim()) return "missing_idempotency";
+  // Identity keys must already be trimmed (matches DB tip). Blankness stays
+  // with missing_idempotency above; padding invents a parallel unique identity.
+  const clientEventIdEvidence = validateClientEventIdEvidence({
+    clientEventId: input.clientEventId
+  });
+  if (clientEventIdEvidence) return clientEventIdEvidence;
+  const idempotencyKeyEvidence = validateIdempotencyKeyEvidence({
+    idempotencyKey: input.idempotencyKey
+  });
+  if (idempotencyKeyEvidence) return idempotencyKeyEvidence;
   if (!input.source.trim()) return "missing_source";
   // Activity historically treated source like 'mise%' as actor_type=mise. No production
   // inventory writer stamps that prefix; reject it so a manager JWT cannot move on-hand
