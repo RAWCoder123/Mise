@@ -58,6 +58,24 @@ test("normalizes mass, volume, count, and verified pack quantities", () => {
   });
   assert.equal(normalizeOperationalQuantity({ quantity: 2, unit: "tbsp" }).unit, "ml");
   assert.equal(normalizeOperationalQuantity({ quantity: 3, unit: "each" }).quantity, 3);
+  assert.deepEqual(normalizeOperationalQuantity({ quantity: 4, unit: "units" }), {
+    ok: true,
+    quantity: 4,
+    unit: "each",
+    blockers: []
+  });
+  assert.deepEqual(normalizeOperationalQuantity({ quantity: 2, unit: "pcs" }), {
+    ok: true,
+    quantity: 2,
+    unit: "each",
+    blockers: []
+  });
+  assert.deepEqual(normalizeOperationalQuantity({ quantity: 1, unit: "piece" }), {
+    ok: true,
+    quantity: 1,
+    unit: "each",
+    blockers: []
+  });
   assert.deepEqual(
     normalizeOperationalQuantity({
       quantity: 2,

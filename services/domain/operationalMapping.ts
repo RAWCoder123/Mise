@@ -129,8 +129,23 @@ const DIRECT_UNITS: Readonly<
   each: { multiplier: 1, unit: "each" },
   ea: { multiplier: 1, unit: "each" },
   count: { multiplier: 1, unit: "each" },
-  unit: { multiplier: 1, unit: "each" }
+  unit: { multiplier: 1, unit: "each" },
+  // Common count aliases used on invoices, recipes, and POS exports.
+  units: { multiplier: 1, unit: "each" },
+  piece: { multiplier: 1, unit: "each" },
+  pieces: { multiplier: 1, unit: "each" },
+  pc: { multiplier: 1, unit: "each" },
+  pcs: { multiplier: 1, unit: "each" }
 };
+
+/** Count-unit labels that map 1:1 onto canonical `each` (SQL + TS parity). */
+export const COUNT_EACH_STANDARD_UNITS = [
+  "units",
+  "piece",
+  "pieces",
+  "pc",
+  "pcs"
+] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
