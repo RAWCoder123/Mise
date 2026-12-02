@@ -78,6 +78,62 @@ test("normalizes mass, volume, count, and verified pack quantities", () => {
   );
 });
 
+test("normalizes culinary volumes and British litre spellings into ml", () => {
+  assert.deepEqual(normalizeOperationalQuantity({ quantity: 1, unit: "cup" }), {
+    ok: true,
+    quantity: 236.5882365,
+    unit: "ml",
+    blockers: []
+  });
+  assert.deepEqual(normalizeOperationalQuantity({ quantity: 2, unit: "cups" }), {
+    ok: true,
+    quantity: 473.176473,
+    unit: "ml",
+    blockers: []
+  });
+  assert.deepEqual(normalizeOperationalQuantity({ quantity: 1, unit: "pint" }), {
+    ok: true,
+    quantity: 473.176473,
+    unit: "ml",
+    blockers: []
+  });
+  assert.deepEqual(normalizeOperationalQuantity({ quantity: 1, unit: "quart" }), {
+    ok: true,
+    quantity: 946.352946,
+    unit: "ml",
+    blockers: []
+  });
+  assert.deepEqual(normalizeOperationalQuantity({ quantity: 1, unit: "gallon" }), {
+    ok: true,
+    quantity: 3785.411784,
+    unit: "ml",
+    blockers: []
+  });
+  assert.deepEqual(normalizeOperationalQuantity({ quantity: 1, unit: "gal" }), {
+    ok: true,
+    quantity: 3785.411784,
+    unit: "ml",
+    blockers: []
+  });
+  assert.deepEqual(normalizeOperationalQuantity({ quantity: 1, unit: "litre" }), {
+    ok: true,
+    quantity: 1000,
+    unit: "ml",
+    blockers: []
+  });
+  assert.deepEqual(normalizeOperationalQuantity({ quantity: 250, unit: "millilitre" }), {
+    ok: true,
+    quantity: 250,
+    unit: "ml",
+    blockers: []
+  });
+  // Cup remains an exact 8 fl oz multiple.
+  assert.equal(
+    normalizeOperationalQuantity({ quantity: 1, unit: "cup" }).quantity,
+    8 * (normalizeOperationalQuantity({ quantity: 1, unit: "fl oz" }).quantity ?? 0)
+  );
+});
+
 test("fails closed for unverified packs and mass-volume conversions without density", () => {
   assert.deepEqual(
     normalizeOperationalQuantity({ quantity: 1, unit: "case" }).blockers,

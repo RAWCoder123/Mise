@@ -41,6 +41,23 @@ test("package units remain draft without an explicit canonical verification", ()
   assert.equal(normalized.canonical_unit_verified_at, null);
 });
 
+test("culinary volume purchase units infer verified ml canonical authority", () => {
+  const cup = normalizeInventoryItem(item({ unit: "cup" }));
+  assert.equal(cup.canonical_unit, "ml");
+  assert.equal(cup.canonical_quantity_per_unit, 236.5882365);
+  assert.equal(cup.canonical_unit_verification_status, "verified");
+
+  const gallon = normalizeInventoryItem(item({ unit: "gallon" }));
+  assert.equal(gallon.canonical_unit, "ml");
+  assert.equal(gallon.canonical_quantity_per_unit, 3785.411784);
+  assert.equal(gallon.canonical_unit_verification_status, "verified");
+
+  const litre = normalizeInventoryItem(item({ unit: "litre" }));
+  assert.equal(litre.canonical_unit, "ml");
+  assert.equal(litre.canonical_quantity_per_unit, 1000);
+  assert.equal(litre.canonical_unit_verification_status, "verified");
+});
+
 test("authoritative hosted verification state overrides legacy inference", () => {
   const normalized = normalizeInventoryItem(
     item({
