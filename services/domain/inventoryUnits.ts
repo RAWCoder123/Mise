@@ -23,6 +23,16 @@ const unitAliases: Readonly<Record<string, string>> = {
   liters: "l",
   litre: "l",
   litres: "l",
+  // US fluid ounce identity (compact vendor spellings collapse here).
+  "fl oz": "fl oz",
+  floz: "fl oz",
+  flozs: "fl oz",
+  "fl ozs": "fl oz",
+  "fluid oz": "fl oz",
+  "fluid ounce": "fl oz",
+  "fluid ounces": "fl oz",
+  fluidounce: "fl oz",
+  fluidounces: "fl oz",
   ea: "each",
   each: "each",
   unit: "each",
@@ -36,7 +46,11 @@ const unitAliases: Readonly<Record<string, string>> = {
 };
 
 export function canonicalInventoryUnit(value: string | null | undefined) {
-  const normalized = value?.trim().toLowerCase().replace(/\s+/g, " ") ?? "";
+  // Match operationalMapping normalizeUnit and SQL
+  // private.normalize_standard_unit_key: strip periods so "fl.oz" / "fl. oz"
+  // collapse onto the same identity as "floz" / "fl oz".
+  const normalized =
+    value?.trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ") ?? "";
   return unitAliases[normalized] ?? normalized;
 }
 
