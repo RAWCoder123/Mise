@@ -13,7 +13,7 @@ import {
   operatingLimits,
   requireSupplierDisplayName
 } from "../miseValidation";
-import { inventoryUnitsAreCompatible } from "../domain/inventoryUnits";
+import { recipeQuantityInInventoryUnit } from "../domain/inventoryUnits";
 import { regenerateOperationalSignals } from "./recalculations";
 import { getMiseRepository } from "./repository";
 
@@ -135,7 +135,14 @@ export async function saveRestaurantSetup(
       }
 
       const linkedInventoryItem = inventoryItemsByName.get(ingredientName.toLowerCase());
-      if (!linkedInventoryItem || !inventoryUnitsAreCompatible(linkedInventoryItem.unit, unit)) {
+      const normalizedQuantity = linkedInventoryItem
+        ? recipeQuantityInInventoryUnit({
+            quantity: quantityUsedPerSale,
+            recipeUnit: unit,
+            inventoryUnit: linkedInventoryItem.unit
+          })
+        : null;
+      if (!linkedInventoryItem || normalizedQuantity === null) {
         skippedRecipeIngredients += 1;
         continue;
       }
@@ -143,7 +150,7 @@ export async function saveRestaurantSetup(
       recipeMappings.push({
         menu_item_name: menuItemName,
         inventory_item_name: ingredientName,
-        quantity_used_per_sale: quantityUsedPerSale,
+        quantity_used_per_sale: normalizedQuantity,
         unit: linkedInventoryItem.unit
       });
     }

@@ -33,7 +33,10 @@ import type {
 import { formatQuantity, nextDateKeyInTimeZone, toDateKeyInTimeZone } from "../../utils/format";
 import { getInventoryStatus, getInventoryStatusForQuantity } from "../../utils/inventory";
 import { ORDER_MESSAGE_MAX_BYTES, truncateUtf8 } from "./securityLimits";
-import { inventoryUnitsAreCompatible } from "./inventoryUnits";
+import {
+  inventoryUnitsAreCompatible,
+  recipeQuantityInInventoryUnit
+} from "./inventoryUnits";
 import {
   dayResolutionConsumptionIsAfterCount,
   missingInventoryCountEvidence,
@@ -428,17 +431,26 @@ export function buildInventoryPrediction(
   const todaySales = sales.filter(
     (sale) => sale.restaurant_id === item.restaurant_id && isToday(sale, operatingDate)
   );
+  const verifiedCanonical =
+    safeItem.canonical_unit_verification_status === "verified" ? safeItem.canonical_unit : null;
   const relevantMappings = mappings.filter(
     (mapping) =>
       mapping.restaurant_id === item.restaurant_id &&
       mapping.inventory_item_id === item.id &&
-      inventoryUnitsAreCompatible(safeItem.unit, mapping.unit)
+      inventoryUnitsAreCompatible(safeItem.unit, mapping.unit, verifiedCanonical)
   );
   const mappedTodayUsage = relevantMappings.reduce((sum, mapping) => {
     const sold = todaySales
       .filter((sale) => saleMatchesRecipe(sale, mapping, providerMappings))
       .reduce((saleSum, sale) => saleSum + finiteNonNegative(sale.quantity_sold), 0);
-    return sum + sold * finiteNonNegative(mapping.quantity_used_per_sale);
+    const perSale = recipeQuantityInInventoryUnit({
+      quantity: finiteNonNegative(mapping.quantity_used_per_sale),
+      recipeUnit: mapping.unit,
+      inventoryUnit: safeItem.unit,
+      inventoryCanonicalUnit: verifiedCanonical
+    });
+    if (perSale === null) return sum;
+    return sum + sold * perSale;
   }, 0);
   // `pos_sales` rows carry day resolution only, so a verified count taken inside
   // today's operating day already observed part of today's sales. Those sales must
@@ -461,7 +473,14 @@ export function buildInventoryPrediction(
     const fallback = demandFallback?.(mapping.menu_item_name) ?? 0;
     if (!learned && fallback > 0) hasDemoFallback = true;
     const baseline = learned?.dailyQuantity ?? fallback;
-    return sum + baseline * finiteNonNegative(mapping.quantity_used_per_sale);
+    const perSale = recipeQuantityInInventoryUnit({
+      quantity: finiteNonNegative(mapping.quantity_used_per_sale),
+      recipeUnit: mapping.unit,
+      inventoryUnit: safeItem.unit,
+      inventoryCanonicalUnit: verifiedCanonical
+    });
+    if (perSale === null) return sum;
+    return sum + baseline * perSale;
   }, 0);
   // Demand rate still uses every mapped sale observed today, even sales the count
   // already absorbed; only the depletion arithmetic is restricted to the count window.
@@ -727,9 +746,18 @@ function estimateUsage(
       .forEach((mapping) => {
         const item = itemsById.get(mapping.inventory_item_id);
         if (!item || item.restaurant_id !== sale.restaurant_id) return;
-        if (!inventoryUnitsAreCompatible(item.unit, mapping.unit)) return;
+        const verifiedCanonical =
+          item.canonical_unit_verification_status === "verified" ? item.canonical_unit : null;
+        if (!inventoryUnitsAreCompatible(item.unit, mapping.unit, verifiedCanonical)) return;
+        const perSale = recipeQuantityInInventoryUnit({
+          quantity: mapping.quantity_used_per_sale,
+          recipeUnit: mapping.unit,
+          inventoryUnit: item.unit,
+          inventoryCanonicalUnit: verifiedCanonical
+        });
+        if (perSale === null) return;
         const current = usage.get(mapping.inventory_item_id);
-        const quantity = sale.quantity_sold * mapping.quantity_used_per_sale;
+        const quantity = sale.quantity_sold * perSale;
         usage.set(mapping.inventory_item_id, {
           itemName: item.item_name,
           quantity: (current?.quantity ?? 0) + quantity,

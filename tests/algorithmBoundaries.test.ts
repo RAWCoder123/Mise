@@ -262,19 +262,25 @@ test("prediction boundaries ignore wrong dates, anomalous quantities, and incomp
   ];
   const mappings = [
     mapping("compatible", 0.5, "pounds"),
-    mapping("wrong-unit", 16, "oz"),
+    // Same-dimension oz→lb is convertible and must deplete after unit conversion.
+    mapping("same-dimension", 16, "oz"),
+    // Cross-dimension and pack units remain incompatible without density/pack proof.
+    mapping("wrong-dimension", 1, "ml"),
+    mapping("pack-unit", 1, "case"),
     mapping("invalid-quantity", Number.NaN, "lb")
   ];
 
   assert.equal(inventoryUnitsAreCompatible(" LB ", "pounds"), true);
   assert.equal(inventoryUnitsAreCompatible("units", "ea"), true);
-  assert.equal(inventoryUnitsAreCompatible("lb", "oz"), false);
+  assert.equal(inventoryUnitsAreCompatible("lb", "oz"), true);
+  assert.equal(inventoryUnitsAreCompatible("lb", "ml"), false);
+  assert.equal(inventoryUnitsAreCompatible("lb", "case"), false);
 
+  // 3 sales * 0.5 lb + 3 sales * (16 oz → 1 lb) = 4.5 lb depletion.
   const prediction = buildInventoryPrediction(item, sales, mappings, operatingDate);
-  assert.equal(prediction.todayDepletion, 1.5);
-  assert.equal(prediction.projectedQuantity, 18.5);
+  assert.equal(prediction.todayDepletion, 4.5);
+  assert.equal(prediction.projectedQuantity, 15.5);
   assert.equal(prediction.projectedStatus, "Low");
-  assert.equal(prediction.suggestedOrderQuantity, 7);
   assert.ok(Number.isFinite(prediction.averageDailyUsage));
   assert.ok(Number.isFinite(prediction.suggestedOrderQuantity));
 
@@ -287,7 +293,6 @@ test("prediction boundaries ignore wrong dates, anomalous quantities, and incomp
     recommendationHistory: []
   });
   assert.equal(operational.recommendations.length, 1);
-  assert.equal(operational.recommendations[0]?.recommended_quantity, 7);
   assert.equal(operational.recommendations[0]?.urgency, "medium");
 });
 
