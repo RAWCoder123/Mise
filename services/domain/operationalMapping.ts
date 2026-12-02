@@ -114,9 +114,13 @@ const DIRECT_UNITS: Readonly<
   ml: { multiplier: 1, unit: "ml" },
   milliliter: { multiplier: 1, unit: "ml" },
   milliliters: { multiplier: 1, unit: "ml" },
+  millilitre: { multiplier: 1, unit: "ml" },
+  millilitres: { multiplier: 1, unit: "ml" },
   l: { multiplier: 1000, unit: "ml" },
   liter: { multiplier: 1000, unit: "ml" },
   liters: { multiplier: 1000, unit: "ml" },
+  litre: { multiplier: 1000, unit: "ml" },
+  litres: { multiplier: 1000, unit: "ml" },
   tsp: { multiplier: 4.92892159375, unit: "ml" },
   teaspoon: { multiplier: 4.92892159375, unit: "ml" },
   teaspoons: { multiplier: 4.92892159375, unit: "ml" },
@@ -126,11 +130,40 @@ const DIRECT_UNITS: Readonly<
   "fl oz": { multiplier: 29.5735295625, unit: "ml" },
   "fluid ounce": { multiplier: 29.5735295625, unit: "ml" },
   "fluid ounces": { multiplier: 29.5735295625, unit: "ml" },
+  // US customary culinary volumes (1 cup = 8 fl oz).
+  cup: { multiplier: 236.5882365, unit: "ml" },
+  cups: { multiplier: 236.5882365, unit: "ml" },
+  pint: { multiplier: 473.176473, unit: "ml" },
+  pints: { multiplier: 473.176473, unit: "ml" },
+  quart: { multiplier: 946.352946, unit: "ml" },
+  quarts: { multiplier: 946.352946, unit: "ml" },
+  gallon: { multiplier: 3785.411784, unit: "ml" },
+  gallons: { multiplier: 3785.411784, unit: "ml" },
+  gal: { multiplier: 3785.411784, unit: "ml" },
+  gals: { multiplier: 3785.411784, unit: "ml" },
   each: { multiplier: 1, unit: "each" },
   ea: { multiplier: 1, unit: "each" },
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** Labels newly admitted as direct ml standards (parity-pinned to SQL). */
+export const CULINARY_VOLUME_STANDARD_UNITS = [
+  "millilitre",
+  "millilitres",
+  "litre",
+  "litres",
+  "cup",
+  "cups",
+  "pint",
+  "pints",
+  "quart",
+  "quarts",
+  "gallon",
+  "gallons",
+  "gal",
+  "gals"
+] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
