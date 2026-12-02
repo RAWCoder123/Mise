@@ -18,6 +18,9 @@ const unitAliases: Readonly<Record<string, string>> = {
   milliliters: "ml",
   millilitre: "ml",
   millilitres: "ml",
+  // Lab / prep-sheet cubic-centimeter aliases collapse onto ml.
+  cc: "ml",
+  cm3: "ml",
   l: "l",
   liter: "l",
   liters: "l",
@@ -36,7 +39,11 @@ const unitAliases: Readonly<Record<string, string>> = {
 };
 
 export function canonicalInventoryUnit(value: string | null | undefined) {
-  const normalized = value?.trim().toLowerCase().replace(/\s+/g, " ") ?? "";
+  // Match operationalMapping normalizeUnit and SQL
+  // private.normalize_standard_unit_key: strip periods so "c.c." collapses
+  // onto the same identity as "cc".
+  const normalized =
+    value?.trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ") ?? "";
   return unitAliases[normalized] ?? normalized;
 }
 
