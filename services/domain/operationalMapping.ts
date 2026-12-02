@@ -124,13 +124,30 @@ const DIRECT_UNITS: Readonly<
   tablespoon: { multiplier: 14.78676478125, unit: "ml" },
   tablespoons: { multiplier: 14.78676478125, unit: "ml" },
   "fl oz": { multiplier: 29.5735295625, unit: "ml" },
+  // Compact / vendor fluid-ounce spellings after period strip (fl.oz → floz).
+  floz: { multiplier: 29.5735295625, unit: "ml" },
+  flozs: { multiplier: 29.5735295625, unit: "ml" },
+  "fl ozs": { multiplier: 29.5735295625, unit: "ml" },
   "fluid ounce": { multiplier: 29.5735295625, unit: "ml" },
   "fluid ounces": { multiplier: 29.5735295625, unit: "ml" },
+  "fluid oz": { multiplier: 29.5735295625, unit: "ml" },
+  fluidounce: { multiplier: 29.5735295625, unit: "ml" },
+  fluidounces: { multiplier: 29.5735295625, unit: "ml" },
   each: { multiplier: 1, unit: "each" },
   ea: { multiplier: 1, unit: "each" },
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** Compact fluid-ounce labels that normalize onto the US fl oz → ml standard. */
+export const COMPACT_FLUID_OUNCE_STANDARD_UNITS = [
+  "floz",
+  "flozs",
+  "fl ozs",
+  "fluid oz",
+  "fluidounce",
+  "fluidounces"
+] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
