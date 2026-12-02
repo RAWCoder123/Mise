@@ -1,6 +1,6 @@
 import { calculateOperationalSignals, type OperationalPlanningSnapshot } from "../../../services/domain/operationalSignals.ts";
 import { withPendingCountEvidence } from "../../../services/domain/inventoryCountAuthority.ts";
-import { inventoryUnitsAreCompatible } from "../../../services/domain/inventoryUnits.ts";
+import { recipeQuantityInInventoryUnit } from "../../../services/domain/inventoryUnits.ts";
 import {
   firewallBlockedResponse,
   handleError,
@@ -352,9 +352,27 @@ function applyRequestedMutation(
     };
     const inventoryItem = snapshot.inventoryItems.find((item) => item.id === inventoryItemId);
     if (!inventoryItem) throw new HttpError(404, "Inventory item not found.");
-    if (!inventoryUnitsAreCompatible(inventoryItem.unit, mapping.unit)) {
-      throw new HttpError(400, `Recipe unit must match the inventory unit (${inventoryItem.unit}).`);
+    const verifiedCanonical =
+      inventoryItem.canonical_unit_verification_status === "verified"
+        ? inventoryItem.canonical_unit
+        : null;
+    const normalizedQuantity = recipeQuantityInInventoryUnit({
+      quantity: mapping.quantity_used_per_sale,
+      recipeUnit: mapping.unit,
+      inventoryUnit: inventoryItem.unit,
+      inventoryCanonicalUnit: verifiedCanonical
+    });
+    if (normalizedQuantity === null) {
+      throw new HttpError(
+        400,
+        `Recipe unit must be compatible with the inventory unit (${inventoryItem.unit}).`
+      );
     }
+    const normalizedMapping = {
+      ...mapping,
+      quantity_used_per_sale: normalizedQuantity,
+      unit: inventoryItem.unit
+    };
     const existingMappingId = mappingId ?? (snapshot.menuItemIngredients.find((entry) =>
       entry.inventory_item_id === inventoryItemId &&
       entry.menu_item_name.trim().toLowerCase() === mapping.menu_item_name.toLowerCase()
@@ -362,8 +380,12 @@ function applyRequestedMutation(
     return {
       ...snapshot,
       menuItemIngredients: existingMappingId
-        ? snapshot.menuItemIngredients.map((entry) => (entry as { id?: string }).id === existingMappingId ? { ...mapping, id: existingMappingId } : entry)
-        : [...snapshot.menuItemIngredients, mapping]
+        ? snapshot.menuItemIngredients.map((entry) =>
+            (entry as { id?: string }).id === existingMappingId
+              ? { ...normalizedMapping, id: existingMappingId }
+              : entry
+          )
+        : [...snapshot.menuItemIngredients, normalizedMapping]
     };
   }
   return snapshot;

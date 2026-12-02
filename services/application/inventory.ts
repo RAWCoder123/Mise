@@ -19,7 +19,7 @@ import {
   requireRecipeBaselineQuantity,
   requireSupplierAuthorityId
 } from "../miseValidation";
-import { inventoryUnitsAreCompatible } from "../domain/inventoryUnits";
+import { recipeQuantityInInventoryUnit } from "../domain/inventoryUnits";
 import {
   withPendingCountEvidence,
   type LedgerProjectionEvent
@@ -255,23 +255,39 @@ export async function addRecipeBaselineIngredient(
   if (!inventoryItem) {
     throw new Error("Inventory item not found");
   }
-  if (!inventoryUnitsAreCompatible(inventoryItem.unit, unit)) {
-    throw new Error(`Recipe unit must match the inventory unit (${inventoryItem.unit}).`);
+  const verifiedCanonical =
+    inventoryItem.canonical_unit_verification_status === "verified"
+      ? inventoryItem.canonical_unit
+      : null;
+  const normalizedQuantity = recipeQuantityInInventoryUnit({
+    quantity: quantityUsedPerSale,
+    recipeUnit: unit,
+    inventoryUnit: inventoryItem.unit,
+    inventoryCanonicalUnit: verifiedCanonical
+  });
+  if (normalizedQuantity === null) {
+    throw new Error(`Recipe unit must be compatible with the inventory unit (${inventoryItem.unit}).`);
   }
+  const normalizedUnit = inventoryItem.unit;
   const existing = data.menuItemIngredients.find(
     (mapping) =>
       mapping.inventory_item_id === inventoryItemId &&
       mapping.menu_item_name.trim().toLowerCase() === menuItemName.toLowerCase()
   );
   const planningMapping = existing
-    ? { ...existing, menu_item_name: menuItemName, quantity_used_per_sale: quantityUsedPerSale, unit }
+    ? {
+        ...existing,
+        menu_item_name: menuItemName,
+        quantity_used_per_sale: normalizedQuantity,
+        unit: normalizedUnit
+      }
     : {
         id: `pending_mapping_${inventoryItemId}`,
         restaurant_id: restaurantId,
         menu_item_name: menuItemName,
         inventory_item_id: inventoryItemId,
-        quantity_used_per_sale: quantityUsedPerSale,
-        unit
+        quantity_used_per_sale: normalizedQuantity,
+        unit: normalizedUnit
       };
   const planningMappings = existing
     ? data.menuItemIngredients.map((mapping) => mapping.id === existing.id ? planningMapping : mapping)
@@ -298,8 +314,8 @@ export async function addRecipeBaselineIngredient(
     mappingId: existing?.id ?? null,
     menuItemName,
     inventoryItemId,
-    quantityUsedPerSale,
-    unit,
+    quantityUsedPerSale: normalizedQuantity,
+    unit: normalizedUnit,
     expectedQuantity: existing?.quantity_used_per_sale ?? null,
     recommendations,
     insights
