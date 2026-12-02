@@ -23,6 +23,12 @@ const unitAliases: Readonly<Record<string, string>> = {
   liters: "l",
   litre: "l",
   litres: "l",
+  // Tablespoon identity (recipe-card shorts collapse here).
+  tbsp: "tbsp",
+  tablespoon: "tbsp",
+  tablespoons: "tbsp",
+  tbs: "tbsp",
+  tbl: "tbsp",
   ea: "each",
   each: "each",
   unit: "each",
@@ -36,7 +42,11 @@ const unitAliases: Readonly<Record<string, string>> = {
 };
 
 export function canonicalInventoryUnit(value: string | null | undefined) {
-  const normalized = value?.trim().toLowerCase().replace(/\s+/g, " ") ?? "";
+  // Match operationalMapping normalizeUnit and SQL
+  // private.normalize_standard_unit_key: strip periods so "tbs." / "tbl."
+  // collapse onto the same identity as "tbs" / "tbl".
+  const normalized =
+    value?.trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ") ?? "";
   return unitAliases[normalized] ?? normalized;
 }
 
