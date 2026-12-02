@@ -101,6 +101,10 @@ const DIRECT_UNITS: Readonly<
   g: { multiplier: 1, unit: "g" },
   gram: { multiplier: 1, unit: "g" },
   grams: { multiplier: 1, unit: "g" },
+  // Spice / additive milligram aliases (1 mg = 0.001 g).
+  mg: { multiplier: 0.001, unit: "g" },
+  milligram: { multiplier: 0.001, unit: "g" },
+  milligrams: { multiplier: 0.001, unit: "g" },
   kg: { multiplier: 1000, unit: "g" },
   kilogram: { multiplier: 1000, unit: "g" },
   kilograms: { multiplier: 1000, unit: "g" },
@@ -131,6 +135,9 @@ const DIRECT_UNITS: Readonly<
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** Milligram aliases that normalize onto the gram standard (0.001 g). */
+export const MILLIGRAM_GRAM_STANDARD_UNITS = ["mg", "milligram", "milligrams"] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 

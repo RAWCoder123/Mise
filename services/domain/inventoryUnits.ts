@@ -13,6 +13,10 @@ const unitAliases: Readonly<Record<string, string>> = {
   g: "g",
   gram: "g",
   grams: "g",
+  // Spice / additive milligram aliases collapse onto g for recipe identity.
+  mg: "g",
+  milligram: "g",
+  milligrams: "g",
   ml: "ml",
   milliliter: "ml",
   milliliters: "ml",
@@ -36,7 +40,11 @@ const unitAliases: Readonly<Record<string, string>> = {
 };
 
 export function canonicalInventoryUnit(value: string | null | undefined) {
-  const normalized = value?.trim().toLowerCase().replace(/\s+/g, " ") ?? "";
+  // Match operationalMapping normalizeUnit and SQL
+  // private.normalize_standard_unit_key: strip periods so "mg." collapses
+  // onto the same identity as "mg".
+  const normalized =
+    value?.trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ") ?? "";
   return unitAliases[normalized] ?? normalized;
 }
 
