@@ -1,4 +1,9 @@
-import { canonicalInventoryUnit, inventoryUnitsAreCompatible } from "./inventoryUnits.ts";
+import { itemDensityFromInventoryItem } from "./inventoryDensity.ts";
+import {
+  canonicalInventoryUnit,
+  convertRecipeQuantityToInventoryUnit,
+  inventoryUnitsAreCompatible
+} from "./inventoryUnits.ts";
 import {
   buildInventoryCountEvidence,
   dayResolutionConsumptionIsAfterCount,
@@ -26,6 +31,10 @@ export interface OperationalInventoryItem {
   current_quantity: number;
   par_level: number;
   reorder_threshold: number;
+  canonical_unit?: "g" | "ml" | "each" | null;
+  canonical_unit_verification_status?: "draft" | "verified" | "rejected" | "expired";
+  grams_per_milliliter?: number | null;
+  density_verification_status?: "draft" | "verified" | "rejected" | "expired";
   /**
    * Row mutation time. Not physical-count evidence: it moves for policy, cost, and
    * supplier edits. Planning freshness comes from `inventoryLedgerEvents` instead.
@@ -138,20 +147,35 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
   const insights: OperationalInsight[] = [];
 
   for (const item of snapshot.inventoryItems.filter((entry) => entry.restaurant_id === snapshot.restaurantId)) {
+    const itemDensity = itemDensityFromInventoryItem(item);
     const mappings = snapshot.menuItemIngredients.filter(
       (mapping) =>
         mapping.restaurant_id === snapshot.restaurantId &&
         mapping.inventory_item_id === item.id &&
-        inventoryUnitsAreCompatible(item.unit, mapping.unit)
+        inventoryUnitsAreCompatible(item.unit, mapping.unit, itemDensity)
     );
     const mappedTodayUsage = mappings.reduce((sum, mapping) => {
       const sold = todaySales
         .filter((sale) => saleMatchesRecipe(sale, mapping, providerMappings))
         .reduce((quantity, sale) => quantity + finiteNonNegative(sale.quantity_sold), 0);
-      return sum + sold * finiteNonNegative(mapping.quantity_used_per_sale);
+      const perSale = convertRecipeQuantityToInventoryUnit(
+        finiteNonNegative(mapping.quantity_used_per_sale),
+        mapping.unit,
+        item.unit,
+        itemDensity
+      );
+      if (perSale === null) return sum;
+      return sum + sold * perSale;
     }, 0);
     const baselineUsage = mappings.reduce((sum, mapping) => {
-      return sum + (demand.get(recipeDemandKey(mapping)) ?? 0) * finiteNonNegative(mapping.quantity_used_per_sale);
+      const perSale = convertRecipeQuantityToInventoryUnit(
+        finiteNonNegative(mapping.quantity_used_per_sale),
+        mapping.unit,
+        item.unit,
+        itemDensity
+      );
+      if (perSale === null) return sum;
+      return sum + (demand.get(recipeDemandKey(mapping)) ?? 0) * perSale;
     }, 0);
     const itemCountEvidence =
       countEvidence.get(item.id) ?? missingInventoryCountEvidence(snapshot.restaurantId, item.id);

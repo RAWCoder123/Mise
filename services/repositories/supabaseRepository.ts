@@ -1285,6 +1285,20 @@ export function createSupabaseRepository(): MiseRepository {
       return normalizeInventoryItem(item as InventoryItem);
     },
 
+    async verifyInventoryItemDensity(restaurantId, itemId, gramsPerMilliliter) {
+      const { data, error } = await client.rpc("verify_inventory_item_density", {
+        p_restaurant_id: restaurantId,
+        p_inventory_item_id: itemId,
+        p_grams_per_milliliter: gramsPerMilliliter
+      });
+      if (error) throwRepositoryError(error, restaurantId);
+      const item = Array.isArray(data) ? data[0] : data;
+      if (!item || typeof item !== "object") {
+        throw new Error("Density verification returned an invalid response.");
+      }
+      return normalizeInventoryItem(item as InventoryItem);
+    },
+
     async fetchPlanningData(restaurantId) {
       const [inventoryResult, sales, mappingResult, restaurantResult] = await Promise.all([
         client.from("inventory_items").select(inventorySupplierSelect).eq("restaurant_id", restaurantId).order("item_name"),

@@ -13,6 +13,11 @@ import {
 } from "../domain/inventoryCountSessions";
 import { buildInsightsFromData, buildRecommendationInserts } from "../domain/operationalSignals";
 import {
+  assertDensityVerificationInput,
+  densityAppliesToCanonicalUnit,
+  itemDensityFromInventoryItem
+} from "../domain/inventoryDensity";
+import {
   requireInventoryCountLineUpdates,
   requireInventoryCountSessionNote,
   requireInventoryItemPatch,
@@ -255,8 +260,16 @@ export async function addRecipeBaselineIngredient(
   if (!inventoryItem) {
     throw new Error("Inventory item not found");
   }
-  if (!inventoryUnitsAreCompatible(inventoryItem.unit, unit)) {
-    throw new Error(`Recipe unit must match the inventory unit (${inventoryItem.unit}).`);
+  if (
+    !inventoryUnitsAreCompatible(
+      inventoryItem.unit,
+      unit,
+      itemDensityFromInventoryItem(inventoryItem)
+    )
+  ) {
+    throw new Error(
+      `Recipe unit must match the inventory unit (${inventoryItem.unit}) or use verified density for mass↔volume.`
+    );
   }
   const existing = data.menuItemIngredients.find(
     (mapping) =>
@@ -381,6 +394,28 @@ export async function updateInventoryItem(restaurantId: string, itemId: string, 
     recommendations,
     insights
   );
+}
+
+/**
+ * Manager-authorized density verification for mass↔volume conversion.
+ * Hosted mode uses the guarded RPC; demo mirrors the same role and bounds.
+ */
+export async function verifyInventoryItemDensity(
+  restaurantId: string,
+  itemId: string,
+  gramsPerMilliliter: unknown
+) {
+  const density = assertDensityVerificationInput(gramsPerMilliliter);
+  const items = await repository.fetchInventoryItems(restaurantId);
+  const existing = items.find((item) => item.id === itemId);
+  if (!existing) throw new Error("Inventory item not found");
+  if (
+    existing.canonical_unit_verification_status !== "verified" ||
+    !densityAppliesToCanonicalUnit(existing.canonical_unit)
+  ) {
+    throw new Error("Density verification requires a verified mass or volume canonical unit");
+  }
+  return repository.verifyInventoryItemDensity(restaurantId, itemId, density);
 }
 
 export async function fetchOpenInventoryCountSession(restaurantId: string) {

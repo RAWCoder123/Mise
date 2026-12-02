@@ -129,6 +129,11 @@ export interface InventoryItem {
   canonical_unit_verification_status?: "draft" | "verified" | "rejected" | "expired";
   canonical_unit_verified_at?: string | null;
   canonical_unit_verified_by?: string | null;
+  /** Verified density for mass↔volume conversion. Null until a manager confirms. */
+  grams_per_milliliter?: number | null;
+  density_verification_status?: "draft" | "verified" | "rejected" | "expired";
+  density_verified_at?: string | null;
+  density_verified_by?: string | null;
 }
 
 export type InventoryCountSessionStatus = "in_progress" | "submitted" | "approved" | "cancelled";

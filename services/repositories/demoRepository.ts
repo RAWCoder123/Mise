@@ -1395,6 +1395,47 @@ export function createLocalDemoRepository(): MiseRepository {
       });
     },
 
+    async verifyInventoryItemDensity(restaurantId, itemId, gramsPerMilliliter) {
+      return mutateDemoState((state) => {
+        requireActiveDemoRestaurant(state, restaurantId);
+        if (
+          !Number.isFinite(gramsPerMilliliter) ||
+          gramsPerMilliliter <= 0 ||
+          gramsPerMilliliter > 100
+        ) {
+          throw new Error("Density must be a positive grams-per-milliliter value at most 100");
+        }
+        const item = state.inventoryItems.find(
+          (entry) => entry.restaurant_id === restaurantId && entry.id === itemId
+        );
+        if (!item) throw new Error("Inventory item not found");
+        if (
+          item.canonical_unit_verification_status !== "verified" ||
+          (item.canonical_unit !== "g" && item.canonical_unit !== "ml")
+        ) {
+          throw new Error("Density verification requires a verified mass or volume canonical unit");
+        }
+        const now = new Date().toISOString();
+        item.grams_per_milliliter = gramsPerMilliliter;
+        item.density_verification_status = "verified";
+        item.density_verified_at = now;
+        item.density_verified_by = DEMO_USER_ID;
+        item.last_updated = now;
+        appendDemoAuditLog(state, {
+          restaurant_id: restaurantId,
+          action: "inventory_item.density_verified",
+          entity_table: "inventory_items",
+          entity_id: item.id,
+          metadata: {
+            grams_per_milliliter: gramsPerMilliliter,
+            canonical_unit: item.canonical_unit,
+            simulated: true
+          }
+        });
+        return normalizeInventoryItem(item);
+      });
+    },
+
     async fetchOpenInventoryCountSession(restaurantId) {
       const state = await readReadyDemoState(restaurantId);
       const detail = findDemoCountSession(state, restaurantId);
