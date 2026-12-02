@@ -114,6 +114,9 @@ const DIRECT_UNITS: Readonly<
   ml: { multiplier: 1, unit: "ml" },
   milliliter: { multiplier: 1, unit: "ml" },
   milliliters: { multiplier: 1, unit: "ml" },
+  // Lab / prep-sheet cubic-centimeter aliases (1 cc = 1 ml).
+  cc: { multiplier: 1, unit: "ml" },
+  cm3: { multiplier: 1, unit: "ml" },
   l: { multiplier: 1000, unit: "ml" },
   liter: { multiplier: 1000, unit: "ml" },
   liters: { multiplier: 1000, unit: "ml" },
@@ -131,6 +134,9 @@ const DIRECT_UNITS: Readonly<
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** Cubic-centimeter aliases that normalize onto the ml standard (1:1). */
+export const CUBIC_CENTIMETER_ML_STANDARD_UNITS = ["cc", "cm3"] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
