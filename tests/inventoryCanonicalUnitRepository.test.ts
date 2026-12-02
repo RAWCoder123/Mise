@@ -41,6 +41,18 @@ test("package units remain draft without an explicit canonical verification", ()
   assert.equal(normalized.canonical_unit_verified_at, null);
 });
 
+test("count-unit purchase aliases infer verified each canonical authority", () => {
+  const units = normalizeInventoryItem(item({ unit: "units" }));
+  assert.equal(units.canonical_unit, "each");
+  assert.equal(units.canonical_quantity_per_unit, 1);
+  assert.equal(units.canonical_unit_verification_status, "verified");
+
+  const pieces = normalizeInventoryItem(item({ unit: "pcs" }));
+  assert.equal(pieces.canonical_unit, "each");
+  assert.equal(pieces.canonical_quantity_per_unit, 1);
+  assert.equal(pieces.canonical_unit_verification_status, "verified");
+});
+
 test("authoritative hosted verification state overrides legacy inference", () => {
   const normalized = normalizeInventoryItem(
     item({
