@@ -358,6 +358,25 @@ export function normalizeInventoryItem(value: InventoryItem): InventoryItem {
     )
       ? "draft"
       : declaredVerificationStatus;
+  const densityStatus =
+    value.density_verification_status === "draft" ||
+    value.density_verification_status === "verified" ||
+    value.density_verification_status === "rejected" ||
+    value.density_verification_status === "expired"
+      ? value.density_verification_status
+      : "draft";
+  const gramsPerMilliliter =
+    Number.isFinite(value.grams_per_milliliter) && Number(value.grams_per_milliliter) > 0
+      ? Number(value.grams_per_milliliter)
+      : null;
+  const densityVerificationStatus =
+    densityStatus === "verified" &&
+    (gramsPerMilliliter === null ||
+      !(canonicalUnit === "g" || canonicalUnit === "ml") ||
+      verificationStatus !== "verified")
+      ? "draft"
+      : densityStatus;
+
   return {
     ...value,
     supplier_id: requireSupplierAuthorityId(value.supplier_id),
@@ -372,7 +391,13 @@ export function normalizeInventoryItem(value: InventoryItem): InventoryItem {
     canonical_unit_verified_at:
       asNullableString(value.canonical_unit_verified_at) ??
       (verificationStatus === "verified" ? value.last_updated : null),
-    canonical_unit_verified_by: asNullableString(value.canonical_unit_verified_by)
+    canonical_unit_verified_by: asNullableString(value.canonical_unit_verified_by),
+    grams_per_milliliter: gramsPerMilliliter,
+    density_verification_status: densityVerificationStatus,
+    density_verified_at:
+      asNullableString(value.density_verified_at) ??
+      (densityVerificationStatus === "verified" ? value.last_updated : null),
+    density_verified_by: asNullableString(value.density_verified_by)
   };
 }
 

@@ -593,6 +593,11 @@ export interface MiseRepository {
     canonicalUnit: "g" | "ml" | "each",
     canonicalQuantityPerUnit: number
   ): Promise<InventoryItem>;
+  verifyInventoryItemDensity(
+    restaurantId: string,
+    itemId: string,
+    gramsPerMilliliter: number
+  ): Promise<InventoryItem>;
   fetchPlanningData(restaurantId: string): Promise<PlanningData>;
   saveRestaurantSetupSnapshot(
     restaurantId: string,

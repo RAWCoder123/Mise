@@ -28,8 +28,13 @@ import {
   fetchQueuedInventoryEvents,
   flushQueuedInventoryEvents,
   queueInventoryOperation,
-  updateInventoryItem
+  updateInventoryItem,
+  verifyInventoryItemDensity
 } from "../../services/miseService";
+import {
+  densityAppliesToCanonicalUnit,
+  isDensityReady
+} from "../../services/domain/inventoryDensity";
 import {
   presentRestaurantScopedHubActionsEditable,
   resolveRestaurantScopedHubLoadState
@@ -54,6 +59,9 @@ export default function InventoryDetailScreen() {
   const [parLevel, setParLevel] = useState("");
   const [reorderThreshold, setReorderThreshold] = useState("");
   const [quantityError, setQuantityError] = useState<string | undefined>();
+  const [densityText, setDensityText] = useState("");
+  const [densityError, setDensityError] = useState<string | undefined>();
+  const [verifyingDensity, setVerifyingDensity] = useState(false);
   const [settingErrors, setSettingErrors] = useState<InventorySettingErrors>({});
   const [savingSettings, setSavingSettings] = useState(false);
   const [submittingOperation, setSubmittingOperation] = useState(false);
@@ -101,6 +109,8 @@ export default function InventoryDetailScreen() {
           })
         );
         setSettingErrors({});
+        seedDensityDraft(nextOutlook.item, formatNumber, setDensityText);
+        setDensityError(undefined);
       }
     } catch {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
@@ -128,6 +138,9 @@ export default function InventoryDetailScreen() {
     setParLevel("");
     setReorderThreshold("");
     setQuantityError(undefined);
+    setDensityText("");
+    setDensityError(undefined);
+    setVerifyingDensity(false);
     setSettingErrors({});
     setSavingSettings(false);
     setSubmittingOperation(false);
@@ -154,7 +167,7 @@ export default function InventoryDetailScreen() {
   const actionsEditable = presentRestaurantScopedHubActionsEditable({
     allowed: canManage,
     hubReady,
-    busy: submittingOperation || savingSettings
+    busy: submittingOperation || savingSettings || verifyingDensity
   });
   const visibleOutlook = hubReady ? outlook : null;
   const visibleQueue = hubReady ? queueEntries : [];
@@ -165,6 +178,11 @@ export default function InventoryDetailScreen() {
   const status = prediction?.projectedStatus ?? null;
   const canonicalReady = item ? isCanonicalUnitReady(item) : false;
   const canonicalUnit = canonicalReady ? item!.canonical_unit! : null;
+  const densityReady = item ? isDensityReady(item) : false;
+  const densityEligible =
+    Boolean(item) &&
+    canonicalReady &&
+    densityAppliesToCanonicalUnit(item!.canonical_unit);
 
   const operationOptions = useMemo<readonly SegmentOption<InventoryOperatorAction>[]>(
     () => [
@@ -195,6 +213,48 @@ export default function InventoryDetailScreen() {
   function goBackToInventory() {
     if (navigation.canGoBack()) navigation.goBack();
     else router.replace("/inventory");
+  }
+
+  async function submitDensityVerification() {
+    if (!restaurant || !item) return;
+    if (!actionsEditable) {
+      setMessage(t("inventory.ops.density.viewOnly"));
+      setMessageIsError(true);
+      return;
+    }
+    const density = parseNumber(densityText);
+    if (density === null || !Number.isFinite(density) || density <= 0 || density > 100) {
+      setDensityError(t("inventory.ops.density.invalid"));
+      setMessage(t("inventory.ops.density.review"));
+      setMessageIsError(true);
+      return;
+    }
+
+    const restaurantId = restaurant.id;
+    setDensityError(undefined);
+    setVerifyingDensity(true);
+    setMessage(null);
+    setMessageIsError(false);
+    try {
+      await verifyInventoryItemDensity(restaurantId, item.id, density);
+      if (activeRestaurantIdRef.current !== restaurantId) return;
+      await load();
+      if (activeRestaurantIdRef.current !== restaurantId) return;
+      setMessage(t("inventory.ops.density.success"));
+      setMessageIsError(false);
+    } catch (error) {
+      if (activeRestaurantIdRef.current !== restaurantId) return;
+      setMessage(
+        error instanceof Error && error.message.trim()
+          ? error.message
+          : t("inventory.ops.density.error")
+      );
+      setMessageIsError(true);
+    } finally {
+      if (activeRestaurantIdRef.current === restaurantId) {
+        setVerifyingDensity(false);
+      }
+    }
   }
 
   async function submitOperation() {
@@ -342,7 +402,7 @@ export default function InventoryDetailScreen() {
     }
   }
 
-  const busy = submittingOperation || savingSettings;
+  const busy = submittingOperation || savingSettings || verifyingDensity;
 
   return (
     <Screen
@@ -503,6 +563,56 @@ export default function InventoryDetailScreen() {
                     unit: t(`inventory.ops.unit.${canonicalUnit}` as "inventory.ops.unit.g")
                   })}
                 </Text>
+                {densityEligible ? (
+                  densityReady ? (
+                    <Text style={styles.canonicalMeta}>
+                      {t("inventory.ops.density.verified", {
+                        density: formatNumber(item!.grams_per_milliliter ?? 0, {
+                          maximumFractionDigits: 4,
+                          useGrouping: false
+                        })
+                      })}
+                    </Text>
+                  ) : (
+                    <>
+                      <StatusNotice
+                        tone="warning"
+                        title={t("inventory.ops.density.title")}
+                        message={
+                          mutationAllowed
+                            ? t("inventory.ops.density.body")
+                            : t("inventory.ops.density.viewOnlyBody")
+                        }
+                      />
+                      {mutationAllowed ? (
+                        <>
+                          <Field
+                            label={t("inventory.ops.density.field")}
+                            value={densityText}
+                            onChangeText={(value) => {
+                              setDensityText(value);
+                              setDensityError(undefined);
+                            }}
+                            editable={actionsEditable && !busy}
+                            error={densityError}
+                          />
+                          <Button
+                            title={
+                              verifyingDensity
+                                ? t("inventory.ops.density.submitting")
+                                : t("inventory.ops.density.submit")
+                            }
+                            accessibilityHint={t("inventory.ops.density.submitHint")}
+                            onPress={() => void submitDensityVerification()}
+                            disabled={!actionsEditable || busy}
+                            fullWidth
+                            style={styles.saveButton}
+                          />
+                        </>
+                      ) : null}
+                    </>
+                  )
+                ) : null}
                 {mutationAllowed ? (
                   <>
                     <FilterRow
@@ -703,6 +813,26 @@ function isCanonicalUnitReady(item: InventoryItem) {
     item.canonical_unit_verification_status === "verified" &&
     (item.canonical_unit === "g" || item.canonical_unit === "ml" || item.canonical_unit === "each")
   );
+}
+
+function seedDensityDraft(
+  item: InventoryItem,
+  formatNumber: ReturnType<typeof useLocale>["formatNumber"],
+  setDensityText: (value: string) => void
+) {
+  if (
+    Number.isFinite(item.grams_per_milliliter) &&
+    (item.grams_per_milliliter ?? 0) > 0
+  ) {
+    setDensityText(
+      formatNumber(item.grams_per_milliliter as number, {
+        maximumFractionDigits: 4,
+        useGrouping: false
+      })
+    );
+    return;
+  }
+  setDensityText("");
 }
 
 function queueStatusKey(entry: InventoryOutboxEntry) {
