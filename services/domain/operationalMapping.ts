@@ -101,9 +101,16 @@ const DIRECT_UNITS: Readonly<
   g: { multiplier: 1, unit: "g" },
   gram: { multiplier: 1, unit: "g" },
   grams: { multiplier: 1, unit: "g" },
+  // Vendor / European catalog spellings for grams.
+  gm: { multiplier: 1, unit: "g" },
+  gr: { multiplier: 1, unit: "g" },
   kg: { multiplier: 1000, unit: "g" },
+  kgs: { multiplier: 1000, unit: "g" },
   kilogram: { multiplier: 1000, unit: "g" },
   kilograms: { multiplier: 1000, unit: "g" },
+  // Colloquial kilogram shorts (kilo of flour, etc.).
+  kilo: { multiplier: 1000, unit: "g" },
+  kilos: { multiplier: 1000, unit: "g" },
   oz: { multiplier: 28.349523125, unit: "g" },
   ounce: { multiplier: 28.349523125, unit: "g" },
   ounces: { multiplier: 28.349523125, unit: "g" },
@@ -131,6 +138,15 @@ const DIRECT_UNITS: Readonly<
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** Common mass aliases that normalize onto gram / kilogram standards. */
+export const COMMON_MASS_ALIAS_STANDARD_UNITS = [
+  "gm",
+  "gr",
+  "kgs",
+  "kilo",
+  "kilos"
+] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
