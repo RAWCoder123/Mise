@@ -38,6 +38,7 @@ and require failed_at on failure-coded #1344.
 
 - `npm run typecheck`
 - focused suite 4/4
-- `npm test`
+- `npm test` → 687 tests / 680 pass / 0 fail / 7 cancelled
+  (pre-existing `cancelledByParent` timeout suite; unrelated to this tip)
 - `npm run security:static` + `security:backend` + `design:static`
 - Docker unavailable for `supabase:test`; plan derived from assertion call sites
