@@ -27,6 +27,15 @@ const unitAliases: Readonly<Record<string, string>> = {
   each: "each",
   unit: "each",
   units: "each",
+  // MISE-004C-labeled compact count abbreviations → each identity (1:1).
+  ct: "each",
+  cnt: "each",
+  // Dozen counting words share a dozen identity for recipe compatibility.
+  // Quantity conversion to each (factor 12) lives in operationalMapping /
+  // SQL standard-unit helpers — do not collapse dozen onto each here.
+  dozen: "dozen",
+  doz: "dozen",
+  dz: "dozen",
   case: "case",
   cases: "case",
   pack: "pack",
@@ -36,7 +45,11 @@ const unitAliases: Readonly<Record<string, string>> = {
 };
 
 export function canonicalInventoryUnit(value: string | null | undefined) {
-  const normalized = value?.trim().toLowerCase().replace(/\s+/g, " ") ?? "";
+  // Match operationalMapping normalizeUnit and SQL
+  // private.normalize_standard_unit_key: strip periods so "ct." / "doz." /
+  // "dz." collapse onto the same identities as the bare keys.
+  const normalized =
+    value?.trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ") ?? "";
   return unitAliases[normalized] ?? normalized;
 }
 
