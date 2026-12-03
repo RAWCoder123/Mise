@@ -101,6 +101,9 @@ const DIRECT_UNITS: Readonly<
   g: { multiplier: 1, unit: "g" },
   gram: { multiplier: 1, unit: "g" },
   grams: { multiplier: 1, unit: "g" },
+  // Cambridge/Collins-labeled British gramme spellings.
+  gramme: { multiplier: 1, unit: "g" },
+  grammes: { multiplier: 1, unit: "g" },
   kg: { multiplier: 1000, unit: "g" },
   kilogram: { multiplier: 1000, unit: "g" },
   kilograms: { multiplier: 1000, unit: "g" },
@@ -131,6 +134,12 @@ const DIRECT_UNITS: Readonly<
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** Cambridge/Collins-labeled British gramme spellings that normalize onto the g standard. */
+export const GRAMME_BRITISH_ALIAS_STANDARD_UNITS = [
+  "gramme",
+  "grammes"
+] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 

@@ -13,6 +13,10 @@ const unitAliases: Readonly<Record<string, string>> = {
   g: "g",
   gram: "g",
   grams: "g",
+  // Cambridge/Collins-labeled British gramme spellings collapse onto g
+  // for recipe identity (same family as gram / grams).
+  gramme: "g",
+  grammes: "g",
   ml: "ml",
   milliliter: "ml",
   milliliters: "ml",
@@ -36,7 +40,11 @@ const unitAliases: Readonly<Record<string, string>> = {
 };
 
 export function canonicalInventoryUnit(value: string | null | undefined) {
-  const normalized = value?.trim().toLowerCase().replace(/\s+/g, " ") ?? "";
+  // Match operationalMapping normalizeUnit and SQL
+  // private.normalize_standard_unit_key: strip periods so "gramme."
+  // / "g." collapse onto the same identities.
+  const normalized =
+    value?.trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ") ?? "";
   return unitAliases[normalized] ?? normalized;
 }
 
