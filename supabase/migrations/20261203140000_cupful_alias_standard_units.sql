@@ -12,6 +12,9 @@
 -- punctuated tip 20261202190000 through gramme tip 20261203130000)
 -- and routes both canonical helpers through it. Adds the cupful arms:
 --   cupful / cupfuls / cupsful → ml @ 236.5882365
+-- Retains MISE-005D COLLATE "C" pinning on every lower/trim so LC_CTYPE cannot
+-- change which ASCII storage labels resolve (soft additive with #1468; merge
+-- after #1468 so this later replace cannot wipe the locale pin).
 -- Retains culinary volume / British litre vocabulary from 20261202170000,
 -- count-unit each aliases from 20261202180000, compact fluid-ounce arms from
 -- 20261202200000, common mass aliases from 20261202210000, tablespoon shorts
@@ -38,16 +41,16 @@ security invoker
 set search_path = ''
 as $$
   select nullif(
-    lower(
-      trim(
+    pg_catalog.lower(
+      pg_catalog.btrim(
         regexp_replace(
           replace(coalesce(p_unit, ''), '.', ''),
           '\s+',
           ' ',
           'g'
-        )
-      )
-    ),
+        ) collate "C"
+      ) collate "C"
+    ) collate "C",
     ''
   );
 $$;
