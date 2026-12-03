@@ -474,7 +474,7 @@ function ApprovalsSection({
               <Text style={styles.cardBody}>{card.recommendedAction}</Text>
               <Text style={styles.metaLine}>{t("home.approvals.why")}: {card.whyItMatters}</Text>
               {reviewSetup ? (
-                <Text style={styles.metaLine}>{t("home.approvals.readinessBlocked")}</Text>
+                <Text style={styles.metaLine}>{t("home.approvals.readinessBlockedHint")}</Text>
               ) : null}
               <View style={styles.approvalActions}>
                 <Button
