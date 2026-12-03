@@ -120,6 +120,9 @@ const DIRECT_UNITS: Readonly<
   tsp: { multiplier: 4.92892159375, unit: "ml" },
   teaspoon: { multiplier: 4.92892159375, unit: "ml" },
   teaspoons: { multiplier: 4.92892159375, unit: "ml" },
+  // Recipe-card / prep-sheet shorts for teaspoon.
+  ts: { multiplier: 4.92892159375, unit: "ml" },
+  tspn: { multiplier: 4.92892159375, unit: "ml" },
   tbsp: { multiplier: 14.78676478125, unit: "ml" },
   tablespoon: { multiplier: 14.78676478125, unit: "ml" },
   tablespoons: { multiplier: 14.78676478125, unit: "ml" },
@@ -131,6 +134,9 @@ const DIRECT_UNITS: Readonly<
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** Teaspoon short aliases that normalize onto the US tsp → ml standard. */
+export const TEASPOON_SHORT_ALIAS_STANDARD_UNITS = ["ts", "tspn"] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
