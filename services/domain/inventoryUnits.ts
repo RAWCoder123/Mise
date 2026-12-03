@@ -23,6 +23,12 @@ const unitAliases: Readonly<Record<string, string>> = {
   liters: "l",
   litre: "l",
   litres: "l",
+  // Cup identity (Cambridge/Oxford-labeled cupful amount words collapse here).
+  cup: "cup",
+  cups: "cup",
+  cupful: "cup",
+  cupfuls: "cup",
+  cupsful: "cup",
   ea: "each",
   each: "each",
   unit: "each",
@@ -36,7 +42,11 @@ const unitAliases: Readonly<Record<string, string>> = {
 };
 
 export function canonicalInventoryUnit(value: string | null | undefined) {
-  const normalized = value?.trim().toLowerCase().replace(/\s+/g, " ") ?? "";
+  // Match operationalMapping normalizeUnit and SQL
+  // private.normalize_standard_unit_key: strip periods so "cupful."
+  // / "cupsful." collapse onto the same identities.
+  const normalized =
+    value?.trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ") ?? "";
   return unitAliases[normalized] ?? normalized;
 }
 
