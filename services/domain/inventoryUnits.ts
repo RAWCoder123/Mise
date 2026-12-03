@@ -23,6 +23,11 @@ const unitAliases: Readonly<Record<string, string>> = {
   liters: "l",
   litre: "l",
   litres: "l",
+  // MISE-004C-labeled pint/quart abbreviations → culinary identities.
+  pt: "pint",
+  pts: "pint",
+  qt: "quart",
+  qts: "quart",
   ea: "each",
   each: "each",
   unit: "each",
@@ -36,7 +41,11 @@ const unitAliases: Readonly<Record<string, string>> = {
 };
 
 export function canonicalInventoryUnit(value: string | null | undefined) {
-  const normalized = value?.trim().toLowerCase().replace(/\s+/g, " ") ?? "";
+  // Match operationalMapping normalizeUnit and SQL
+  // private.normalize_standard_unit_key: strip periods so "pt." / "qt."
+  // collapse onto the same identities as "pt" / "qt".
+  const normalized =
+    value?.trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ") ?? "";
   return unitAliases[normalized] ?? normalized;
 }
 
