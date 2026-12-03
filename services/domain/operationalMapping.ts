@@ -129,8 +129,21 @@ const DIRECT_UNITS: Readonly<
   each: { multiplier: 1, unit: "each" },
   ea: { multiplier: 1, unit: "each" },
   count: { multiplier: 1, unit: "each" },
-  unit: { multiplier: 1, unit: "each" }
+  unit: { multiplier: 1, unit: "each" },
+  // MISE-004C-labeled compact count abbreviations (1:1 each).
+  ct: { multiplier: 1, unit: "each" },
+  cnt: { multiplier: 1, unit: "each" },
+  // MISE-004C-labeled dozen counting words (1 dozen = 12 each).
+  dozen: { multiplier: 12, unit: "each" },
+  doz: { multiplier: 12, unit: "each" },
+  dz: { multiplier: 12, unit: "each" }
 };
+
+/** MISE-004C count abbreviations that normalize onto each (1:1). */
+export const COUNT_ABBREVIATION_EACH_UNITS = ["ct", "cnt"] as const;
+
+/** MISE-004C dozen counting words that convert to each at factor 12. */
+export const DOZEN_EACH_STANDARD_UNITS = ["dozen", "doz", "dz"] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
