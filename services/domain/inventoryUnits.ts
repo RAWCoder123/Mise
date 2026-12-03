@@ -23,6 +23,12 @@ const unitAliases: Readonly<Record<string, string>> = {
   liters: "l",
   litre: "l",
   litres: "l",
+  // European hectoliter identities (wholesale beverage catalogs).
+  hl: "hl",
+  hectoliter: "hl",
+  hectoliters: "hl",
+  hectolitre: "hl",
+  hectolitres: "hl",
   ea: "each",
   each: "each",
   unit: "each",
@@ -36,7 +42,11 @@ const unitAliases: Readonly<Record<string, string>> = {
 };
 
 export function canonicalInventoryUnit(value: string | null | undefined) {
-  const normalized = value?.trim().toLowerCase().replace(/\s+/g, " ") ?? "";
+  // Match operationalMapping normalizeUnit and SQL
+  // private.normalize_standard_unit_key: strip periods so "hl." collapses
+  // onto the same identity as "hl".
+  const normalized =
+    value?.trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ") ?? "";
   return unitAliases[normalized] ?? normalized;
 }
 
