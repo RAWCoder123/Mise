@@ -107,6 +107,10 @@ const DIRECT_UNITS: Readonly<
   oz: { multiplier: 28.349523125, unit: "g" },
   ounce: { multiplier: 28.349523125, unit: "g" },
   ounces: { multiplier: 28.349523125, unit: "g" },
+  // MISE-004C-labeled plural ounce abbreviation (invoice / inventory sheets).
+  ozs: { multiplier: 28.349523125, unit: "g" },
+  // MISE-004C-labeled milligram plural abbreviation (1 mgs = 0.001 g).
+  mgs: { multiplier: 0.001, unit: "g" },
   lb: { multiplier: 453.59237, unit: "g" },
   lbs: { multiplier: 453.59237, unit: "g" },
   pound: { multiplier: 453.59237, unit: "g" },
@@ -117,6 +121,9 @@ const DIRECT_UNITS: Readonly<
   l: { multiplier: 1000, unit: "ml" },
   liter: { multiplier: 1000, unit: "ml" },
   liters: { multiplier: 1000, unit: "ml" },
+  // MISE-004C-labeled liter abbreviations (invoice / inventory sheets).
+  lt: { multiplier: 1000, unit: "ml" },
+  ltr: { multiplier: 1000, unit: "ml" },
   tsp: { multiplier: 4.92892159375, unit: "ml" },
   teaspoon: { multiplier: 4.92892159375, unit: "ml" },
   teaspoons: { multiplier: 4.92892159375, unit: "ml" },
@@ -131,6 +138,9 @@ const DIRECT_UNITS: Readonly<
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** MISE-004C compact mass/volume abbreviations that normalize onto g/ml standards. */
+export const MGS_OZS_LT_LTR_STANDARD_UNITS = ["mgs", "ozs", "lt", "ltr"] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
