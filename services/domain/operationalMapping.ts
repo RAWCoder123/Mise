@@ -114,6 +114,17 @@ const DIRECT_UNITS: Readonly<
   ml: { multiplier: 1, unit: "ml" },
   milliliter: { multiplier: 1, unit: "ml" },
   milliliters: { multiplier: 1, unit: "ml" },
+  // European SI intermediate volumes (beverage / EU catalog labels).
+  cl: { multiplier: 10, unit: "ml" },
+  centiliter: { multiplier: 10, unit: "ml" },
+  centiliters: { multiplier: 10, unit: "ml" },
+  centilitre: { multiplier: 10, unit: "ml" },
+  centilitres: { multiplier: 10, unit: "ml" },
+  dl: { multiplier: 100, unit: "ml" },
+  deciliter: { multiplier: 100, unit: "ml" },
+  deciliters: { multiplier: 100, unit: "ml" },
+  decilitre: { multiplier: 100, unit: "ml" },
+  decilitres: { multiplier: 100, unit: "ml" },
   l: { multiplier: 1000, unit: "ml" },
   liter: { multiplier: 1000, unit: "ml" },
   liters: { multiplier: 1000, unit: "ml" },
@@ -131,6 +142,20 @@ const DIRECT_UNITS: Readonly<
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** European volume aliases that normalize onto the cl/dl → ml standards. */
+export const EUROPEAN_VOLUME_STANDARD_UNITS = [
+  "cl",
+  "centiliter",
+  "centiliters",
+  "centilitre",
+  "centilitres",
+  "dl",
+  "deciliter",
+  "deciliters",
+  "decilitre",
+  "decilitres"
+] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
