@@ -52,6 +52,11 @@ test("todayPilotReadinessGate fails closed when readiness is missing or failed",
     assert.deepEqual(gate.actions, []);
     assert.equal(gate.primaryRoute, "/settings/pos");
   }
+
+  const managerUnavailable = todayPilotReadinessGate(null, true, {
+    canManageConnections: false
+  });
+  assert.equal(managerUnavailable.primaryRoute, "/inventory");
 });
 
 test("todayPilotReadinessGate hides the banner when the operating loop is ready", () => {
@@ -91,14 +96,49 @@ test("todayPilotReadinessGate surfaces reconnect, mapping, and recipient repair 
     "email_delivery"
   ]);
   assert.deepEqual(
-    gate.actions.map((action) => [action.areaId, action.route, action.labelKey]),
+    gate.actions.map((action) => [action.areaId, action.route, action.labelKey, action.actionable]),
     [
-      ["pos_sales", "/settings/pos", "today.readiness.action.pos"],
-      ["recipe_coverage", "/settings/recipes", "today.readiness.action.recipes"],
-      ["email_delivery", "/settings/gmail", "today.readiness.action.gmail"]
+      ["pos_sales", "/settings/pos", "today.readiness.action.pos", true],
+      ["recipe_coverage", "/settings/recipes", "today.readiness.action.recipes", true],
+      ["email_delivery", "/settings/gmail", "today.readiness.action.gmail", true]
     ]
   );
   assert.equal(gate.primaryRoute, "/settings/pos");
+});
+
+test("todayPilotReadinessGate keeps POS and Gmail as owner handoffs for managers", () => {
+  const gate = todayPilotReadinessGate(
+    readiness({
+      status: "blocked",
+      canRecommend: false,
+      canDraft: false,
+      canSend: false,
+      areas: [
+        area("pos_sales", "attention"),
+        area("inventory_counts", "ready"),
+        area("recipe_coverage", "blocked"),
+        area("supplier_routing", "ready"),
+        area("email_delivery", "external")
+      ]
+    }),
+    false,
+    { canManageConnections: false }
+  );
+
+  assert.deepEqual(gate.attentionAreaIds, [
+    "pos_sales",
+    "recipe_coverage",
+    "email_delivery"
+  ]);
+  assert.deepEqual(
+    gate.actions.map((action) => [action.areaId, action.route, action.labelKey, action.actionable]),
+    [
+      ["pos_sales", null, "today.readiness.action.posOwner", false],
+      ["recipe_coverage", "/settings/recipes", "today.readiness.action.recipes", true],
+      ["email_delivery", null, "today.readiness.action.gmailOwner", false]
+    ]
+  );
+  assert.equal(gate.primaryRoute, "/settings/recipes");
 });
 
 test("todayPilotReadinessGate uses attention when no area is blocked or external", () => {

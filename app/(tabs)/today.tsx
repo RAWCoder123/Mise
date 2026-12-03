@@ -44,7 +44,7 @@ import {
   todayPilotReadinessGate,
   type TodayPilotReadinessGate
 } from "../../services/presentation/todayPilotReadiness";
-import { canManageRestaurantData } from "../../services/tenantAccess";
+import { canDeleteRestaurantData, canManageRestaurantData } from "../../services/tenantAccess";
 import { captureMiseError } from "../../services/telemetry";
 
 type TaskFilter = OperatingPlanBucket;
@@ -174,6 +174,7 @@ export default function TodayScreen() {
   }, [load]);
 
   const canManageBrief = canManageRestaurantData(memberships, restaurant?.id);
+  const canManageConnections = canDeleteRestaurantData(memberships, restaurant?.id);
   const hubLoadState = resolveRestaurantScopedHubLoadState({
     restaurantId: restaurant?.id,
     loadedRestaurantId,
@@ -271,7 +272,9 @@ export default function TodayScreen() {
   const visibleReadiness = loadedRestaurantId === restaurant?.id ? pilotReadiness : null;
   const visibleReadinessLoadError =
     loadedRestaurantId === restaurant?.id ? readinessLoadError : false;
-  const readinessGate = todayPilotReadinessGate(visibleReadiness, visibleReadinessLoadError);
+  const readinessGate = todayPilotReadinessGate(visibleReadiness, visibleReadinessLoadError, {
+    canManageConnections
+  });
   const groupedFloorNotes = useMemo(() => {
     const buckets: Record<"now" | "up_next" | "later", OperatorTask[]> = {
       now: [],
@@ -572,17 +575,28 @@ function TodayPilotReadinessNotice({
           accessibilityLabel={t("today.readiness.actionsAccessibility")}
           style={styles.readinessActions}
         >
-          {gate.actions.map((action) => (
-            <Pressable
-              key={action.areaId}
-              accessibilityRole="button"
-              accessibilityLabel={t(action.labelKey)}
-              onPress={() => router.push(action.route as never)}
-              style={({ pressed }) => [styles.readinessActionChip, pressed && styles.readinessActionChipPressed]}
-            >
-              <Text style={styles.readinessActionLabel}>{t(action.labelKey)}</Text>
-            </Pressable>
-          ))}
+          {gate.actions.map((action) =>
+            action.actionable && action.route ? (
+              <Pressable
+                key={action.areaId}
+                accessibilityRole="button"
+                accessibilityLabel={t(action.labelKey)}
+                onPress={() => router.push(action.route as never)}
+                style={({ pressed }) => [styles.readinessActionChip, pressed && styles.readinessActionChipPressed]}
+              >
+                <Text style={styles.readinessActionLabel}>{t(action.labelKey)}</Text>
+              </Pressable>
+            ) : (
+              <View
+                key={action.areaId}
+                accessibilityRole="text"
+                accessibilityLabel={t(action.labelKey)}
+                style={[styles.readinessActionChip, styles.readinessActionChipHandoff]}
+              >
+                <Text style={styles.readinessActionLabel}>{t(action.labelKey)}</Text>
+              </View>
+            )
+          )}
         </View>
       ) : null}
     </View>
@@ -632,6 +646,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 8
+  },
+  readinessActionChipHandoff: {
+    opacity: 0.85,
+    borderStyle: "dashed"
   },
   readinessActionChip: {
     minHeight: 44,
