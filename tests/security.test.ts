@@ -945,6 +945,10 @@ test("inventory count sessions are service-owned with ledger approve path", () =
     "supabase/migrations/20260810140000_inventory_count_sessions_ledger.sql",
     "utf8"
   );
+  const pgTap = readFileSync(
+    "supabase/tests/database/inventory_count_sessions.test.sql",
+    "utf8"
+  );
   const validation = readFileSync("services/miseValidation.ts", "utf8");
   const tenantAccess = readFileSync("services/tenantAccess.ts", "utf8");
 
@@ -970,6 +974,16 @@ test("inventory count sessions are service-owned with ledger approve path", () =
   assert.match(migration, /grant\s+execute\s+on\s+function\s+public\.service_approve_inventory_count_session[\s\S]*service_role/i);
   assert.match(migration, /grant select on public\.inventory_count_sessions to authenticated/i);
   assert.doesNotMatch(migration, /grant insert on table public\.inventory_count_sessions to authenticated/i);
+  // Privilege proofs must use portable has_function_privilege. Counting call
+  // sites from source (not a prior run) keeps plan() honest if helpers are added.
+  assert.doesNotMatch(pgTap, /function_privs_are\s*\(/i);
+  assert.match(pgTap, /has_function_privilege\(\s*'service_role'/i);
+  assert.match(pgTap, /has_function_privilege\(\s*'authenticated'/i);
+  const pgTapAssertionCalls = [
+    ...pgTap.matchAll(/^\s*select\s+(?:has_table|policies_are|is)\s*\(/gim)
+  ].length;
+  assert.equal(pgTapAssertionCalls, 8);
+  assert.match(pgTap, new RegExp(`select\\s+plan\\(\\s*${pgTapAssertionCalls}\\s*\\)`, "i"));
   assert.match(validation, /requireInventoryCountLineNote/);
   assert.match(tenantAccess, /canDraftInventoryCount/);
   assert.match(tenantAccess, /canApproveInventoryCount/);
