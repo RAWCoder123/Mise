@@ -101,6 +101,13 @@ const DIRECT_UNITS: Readonly<
   g: { multiplier: 1, unit: "g" },
   gram: { multiplier: 1, unit: "g" },
   grams: { multiplier: 1, unit: "g" },
+  // Spice / additive milligram aliases (1 mg = 0.001 g), including tip #1440.
+  mg: { multiplier: 0.001, unit: "g" },
+  milligram: { multiplier: 0.001, unit: "g" },
+  milligrams: { multiplier: 0.001, unit: "g" },
+  // Cambridge/Collins-labeled British milligramme spellings.
+  milligramme: { multiplier: 0.001, unit: "g" },
+  milligrammes: { multiplier: 0.001, unit: "g" },
   kg: { multiplier: 1000, unit: "g" },
   kilogram: { multiplier: 1000, unit: "g" },
   kilograms: { multiplier: 1000, unit: "g" },
@@ -131,6 +138,12 @@ const DIRECT_UNITS: Readonly<
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** Cambridge/Collins-labeled British milligramme spellings that normalize onto the mg → g standard. */
+export const MILLIGRAMME_BRITISH_ALIAS_STANDARD_UNITS = [
+  "milligramme",
+  "milligrammes"
+] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
