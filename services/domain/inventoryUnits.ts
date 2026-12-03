@@ -10,6 +10,10 @@ const unitAliases: Readonly<Record<string, string>> = {
   kgs: "kg",
   kilogram: "kg",
   kilograms: "kg",
+  // Cambridge/Collins-labeled British kilogramme spellings collapse onto kg
+  // for recipe identity (same family as kilogram / kilograms).
+  kilogramme: "kg",
+  kilogrammes: "kg",
   g: "g",
   gram: "g",
   grams: "g",
@@ -36,7 +40,11 @@ const unitAliases: Readonly<Record<string, string>> = {
 };
 
 export function canonicalInventoryUnit(value: string | null | undefined) {
-  const normalized = value?.trim().toLowerCase().replace(/\s+/g, " ") ?? "";
+  // Match operationalMapping normalizeUnit and SQL
+  // private.normalize_standard_unit_key: strip periods so "kilogramme."
+  // / "kg." collapse onto the same identities.
+  const normalized =
+    value?.trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ") ?? "";
   return unitAliases[normalized] ?? normalized;
 }
 
