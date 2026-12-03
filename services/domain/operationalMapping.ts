@@ -126,11 +126,24 @@ const DIRECT_UNITS: Readonly<
   "fl oz": { multiplier: 29.5735295625, unit: "ml" },
   "fluid ounce": { multiplier: 29.5735295625, unit: "ml" },
   "fluid ounces": { multiplier: 29.5735295625, unit: "ml" },
+  // MISE-004C-labeled pint/quart abbreviations (invoice / inventory sheets).
+  pt: { multiplier: 473.176473, unit: "ml" },
+  pts: { multiplier: 473.176473, unit: "ml" },
+  qt: { multiplier: 946.352946, unit: "ml" },
+  qts: { multiplier: 946.352946, unit: "ml" },
   each: { multiplier: 1, unit: "each" },
   ea: { multiplier: 1, unit: "each" },
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** Pint/quart abbreviations that normalize onto the pint/quart → ml standards. */
+export const PINT_QUART_ABBREVIATION_STANDARD_UNITS = [
+  "pt",
+  "pts",
+  "qt",
+  "qts"
+] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
