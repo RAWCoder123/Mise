@@ -104,6 +104,9 @@ const DIRECT_UNITS: Readonly<
   kg: { multiplier: 1000, unit: "g" },
   kilogram: { multiplier: 1000, unit: "g" },
   kilograms: { multiplier: 1000, unit: "g" },
+  // Cambridge/Collins-labeled British kilogramme spellings.
+  kilogramme: { multiplier: 1000, unit: "g" },
+  kilogrammes: { multiplier: 1000, unit: "g" },
   oz: { multiplier: 28.349523125, unit: "g" },
   ounce: { multiplier: 28.349523125, unit: "g" },
   ounces: { multiplier: 28.349523125, unit: "g" },
@@ -131,6 +134,12 @@ const DIRECT_UNITS: Readonly<
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** Cambridge/Collins-labeled British kilogramme spellings that normalize onto the kg → g standard. */
+export const KILOGRAMME_BRITISH_ALIAS_STANDARD_UNITS = [
+  "kilogramme",
+  "kilogrammes"
+] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
