@@ -123,6 +123,13 @@ const DIRECT_UNITS: Readonly<
   tbsp: { multiplier: 14.78676478125, unit: "ml" },
   tablespoon: { multiplier: 14.78676478125, unit: "ml" },
   tablespoons: { multiplier: 14.78676478125, unit: "ml" },
+  // Cambridge-labeled recipe-card / prep-sheet spelling for tablespoon.
+  tbspn: { multiplier: 14.78676478125, unit: "ml" },
+  // Cambridge-labeled plural abbreviation and full tablespoonful amount spellings.
+  tbsps: { multiplier: 14.78676478125, unit: "ml" },
+  tablespoonful: { multiplier: 14.78676478125, unit: "ml" },
+  tablespoonfuls: { multiplier: 14.78676478125, unit: "ml" },
+  tablespoonsful: { multiplier: 14.78676478125, unit: "ml" },
   "fl oz": { multiplier: 29.5735295625, unit: "ml" },
   "fluid ounce": { multiplier: 29.5735295625, unit: "ml" },
   "fluid ounces": { multiplier: 29.5735295625, unit: "ml" },
@@ -131,6 +138,14 @@ const DIRECT_UNITS: Readonly<
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** Cambridge-labeled tablespoonful spellings and tbsps plural that normalize onto the US tbsp → ml standard. */
+export const TABLESPOONFUL_TBSPS_ALIAS_STANDARD_UNITS = [
+  "tbsps",
+  "tablespoonful",
+  "tablespoonfuls",
+  "tablespoonsful"
+] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
