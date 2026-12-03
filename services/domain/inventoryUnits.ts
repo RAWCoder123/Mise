@@ -10,6 +10,14 @@ const unitAliases: Readonly<Record<string, string>> = {
   kgs: "kg",
   kilogram: "kg",
   kilograms: "kg",
+  // Cambridge/Collins-labeled tonne / metric ton spellings collapse onto tonne
+  // for recipe identity (same family as metric ton / metric tonne).
+  tonne: "tonne",
+  tonnes: "tonne",
+  "metric ton": "tonne",
+  "metric tons": "tonne",
+  "metric tonne": "tonne",
+  "metric tonnes": "tonne",
   g: "g",
   gram: "g",
   grams: "g",
@@ -36,7 +44,11 @@ const unitAliases: Readonly<Record<string, string>> = {
 };
 
 export function canonicalInventoryUnit(value: string | null | undefined) {
-  const normalized = value?.trim().toLowerCase().replace(/\s+/g, " ") ?? "";
+  // Match operationalMapping normalizeUnit and SQL
+  // private.normalize_standard_unit_key: strip periods so "tonne." /
+  // "metric ton." collapse onto the same identities.
+  const normalized =
+    value?.trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ") ?? "";
   return unitAliases[normalized] ?? normalized;
 }
 
