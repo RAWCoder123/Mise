@@ -36,13 +36,18 @@ test("Today consumes pilot readiness fail-closed and surfaces repair routes", ()
   const gate = readFileSync("services/presentation/todayPilotReadiness.ts", "utf8");
   assert.match(today, /fetchPilotReadiness\(restaurantId\)/);
   assert.match(today, /todayPilotReadinessGate\(/);
+  assert.match(today, /canManageConnections/);
+  assert.match(today, /canDeleteRestaurantData/);
   assert.match(today, /setPilotReadiness\(null\)/);
   assert.match(today, /Fail closed: never leave a prior restaurant's readiness/);
   assert.match(today, /today\.readiness\.unavailableTitle/);
   assert.match(today, /gate\.actions\.map/);
+  assert.match(today, /action\.actionable && action\.route/);
   assert.match(gate, /pos_sales: "\/settings\/pos"/);
   assert.match(gate, /recipe_coverage: "\/settings\/recipes"/);
   assert.match(gate, /email_delivery: "\/settings\/gmail"/);
+  assert.match(gate, /today\.readiness\.action\.posOwner/);
+  assert.match(gate, /canManageConnections/);
 });
 
 test("POS readiness failures remain visible and retryable instead of failing open", () => {
