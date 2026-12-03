@@ -120,6 +120,14 @@ const DIRECT_UNITS: Readonly<
   tsp: { multiplier: 4.92892159375, unit: "ml" },
   teaspoon: { multiplier: 4.92892159375, unit: "ml" },
   teaspoons: { multiplier: 4.92892159375, unit: "ml" },
+  // Recipe-card / prep-sheet shorts for teaspoon (tip #1441).
+  ts: { multiplier: 4.92892159375, unit: "ml" },
+  tspn: { multiplier: 4.92892159375, unit: "ml" },
+  // Oxford/Longman-labeled plural abbreviation and Cambridge-labeled teaspoonful spellings.
+  tsps: { multiplier: 4.92892159375, unit: "ml" },
+  teaspoonful: { multiplier: 4.92892159375, unit: "ml" },
+  teaspoonfuls: { multiplier: 4.92892159375, unit: "ml" },
+  teaspoonsful: { multiplier: 4.92892159375, unit: "ml" },
   tbsp: { multiplier: 14.78676478125, unit: "ml" },
   tablespoon: { multiplier: 14.78676478125, unit: "ml" },
   tablespoons: { multiplier: 14.78676478125, unit: "ml" },
@@ -131,6 +139,14 @@ const DIRECT_UNITS: Readonly<
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** Cambridge-labeled teaspoonful spellings and Oxford/Longman tsps plural that normalize onto the US tsp → ml standard. */
+export const TEASPOONFUL_TSPS_ALIAS_STANDARD_UNITS = [
+  "tsps",
+  "teaspoonful",
+  "teaspoonfuls",
+  "teaspoonsful"
+] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
