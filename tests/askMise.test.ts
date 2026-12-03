@@ -203,8 +203,10 @@ test("classifyAskMiseIntent maps operational questions", () => {
   assert.equal(classifyAskMiseIntent("What are my top priorities today?"), "priorities");
   assert.equal(classifyAskMiseIntent("Give me a quick briefing"), "briefing");
   assert.equal(classifyAskMiseIntent("What should we prep around?"), "prep");
+  assert.equal(classifyAskMiseIntent("¿Qué preparación de cocina necesitamos?"), "prep");
   assert.equal(classifyAskMiseIntent("Anything overstocked or at waste risk?"), "waste");
   assert.equal(classifyAskMiseIntent("Are we ready to recommend and send?"), "readiness");
+  assert.equal(classifyAskMiseIntent("¿Estamos listos para recomendar?"), "readiness");
   assert.equal(classifyAskMiseIntent("How is recipe coverage looking?"), "mapping");
   assert.equal(classifyAskMiseIntent("Are supplier recipients ready?"), "recipients");
   assert.equal(classifyAskMiseIntent("hello there"), "general");
@@ -407,6 +409,56 @@ test("answerAskMise reports missing supplier recipients from readiness metrics",
   assert.equal(reply.intent, "recipients");
   assert.match(reply.answer, /ask\.answer\.recipients\.missing/);
   assert.match(reply.answer, /ask\.answer\.recipients\.next/);
+});
+
+test("answerAskMise does not call recipients ready when supplier routing is blocked", () => {
+  const readiness = readyPilotReadiness({
+    inventoryItems: [
+      {
+        id: "inventory-1",
+        restaurant_id: restaurantId,
+        item_name: "Chicken",
+        category: "Protein",
+        unit: "lb",
+        current_quantity: 20,
+        par_level: 30,
+        reorder_threshold: 10,
+        estimated_unit_cost: 0,
+        supplier_id: "",
+        supplier_name: "",
+        last_updated: now,
+        canonical_unit: "g",
+        canonical_quantity_per_unit: 453.592,
+        canonical_unit_verification_status: "verified",
+        canonical_unit_verified_at: now,
+        canonical_unit_verified_by: "manager-1"
+      }
+    ]
+  });
+  assert.equal(readiness.canSend, false);
+  assert.notEqual(
+    readiness.areas.find((area) => area.id === "supplier_routing")?.status,
+    "ready"
+  );
+
+  const reply = answerAskMise({
+    question: "Are supplier recipients ready?",
+    restaurant: {
+      name: "Demo Kitchen",
+      cuisine_type: "American",
+      service_style: "fast_casual",
+      timezone: "America/New_York",
+      currency: "USD"
+    },
+    summary: summary(),
+    insights: [],
+    pilotReadiness: readiness,
+    helpers
+  });
+
+  assert.equal(reply.intent, "recipients");
+  assert.match(reply.answer, /ask\.answer\.recipients\.incomplete/);
+  assert.doesNotMatch(reply.answer, /ask\.answer\.recipients\.ready/);
 });
 
 test("Ask Mise screen loads pilot readiness and fails closed when it is missing", () => {

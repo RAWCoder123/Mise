@@ -81,8 +81,9 @@ const mappingKeywords =
   /mapping|unmapped|recipe coverage|menu map|catalog.?map|mapeo|cobertura de recetas|sin mapear|映射|配方覆盖|未映射/;
 const recipientKeywords =
   /recipient|gmail|email delivery|supplier email|send.?ready|destinatario|correo|entrega por correo|收件|邮箱|邮件发送/;
+// Keep Spanish "preparación" out of readiness — that token is kitchen prep.
 const readinessKeywords =
-  /readiness|ready to (recommend|order|send|draft)|operating loop|can we (recommend|send|order)|piloto|preparaci[oó]n|listos? para|ciclo operativo|就绪|准备好|运营闭环/;
+  /readiness|ready to (recommend|order|send|draft)|operating loop|can we (recommend|send|order)|piloto|listos? para|ciclo operativo|就绪|准备好|运营闭环/;
 
 const AREA_ORDER: readonly PilotReadinessAreaId[] = [
   "pos_sales",
@@ -442,14 +443,18 @@ function answerRecipientReadiness(readiness: PilotReadiness, helpers: AskMiseHel
   );
   const configured = helpers.formatNumber(email.metrics.configuredRecipients ?? 0);
 
-  if (email.status === "ready" && missingRecipients === 0) {
+  if (routing.status === "ready" && email.status === "ready" && missingRecipients === 0) {
     return t("ask.answer.recipients.ready", { count: configured });
   }
 
   const incompleteIds: PilotReadinessAreaId[] = [];
   if (routing.status !== "ready") incompleteIds.push("supplier_routing");
-  if (email.status !== "ready") incompleteIds.push("email_delivery");
-  const evidence = firstBlockers(readiness, incompleteIds.length > 0 ? incompleteIds : ["email_delivery"], 3);
+  if (email.status !== "ready" || missingRecipients > 0) incompleteIds.push("email_delivery");
+  const evidence = firstBlockers(
+    readiness,
+    incompleteIds.length > 0 ? incompleteIds : ["supplier_routing", "email_delivery"],
+    3
+  );
 
   return [
     missingRecipients > 0
