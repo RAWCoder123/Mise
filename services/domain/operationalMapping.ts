@@ -104,6 +104,13 @@ const DIRECT_UNITS: Readonly<
   kg: { multiplier: 1000, unit: "g" },
   kilogram: { multiplier: 1000, unit: "g" },
   kilograms: { multiplier: 1000, unit: "g" },
+  // Cambridge/Collins-labeled tonne / metric ton spellings (1000 kg).
+  tonne: { multiplier: 1_000_000, unit: "g" },
+  tonnes: { multiplier: 1_000_000, unit: "g" },
+  "metric ton": { multiplier: 1_000_000, unit: "g" },
+  "metric tons": { multiplier: 1_000_000, unit: "g" },
+  "metric tonne": { multiplier: 1_000_000, unit: "g" },
+  "metric tonnes": { multiplier: 1_000_000, unit: "g" },
   oz: { multiplier: 28.349523125, unit: "g" },
   ounce: { multiplier: 28.349523125, unit: "g" },
   ounces: { multiplier: 28.349523125, unit: "g" },
@@ -131,6 +138,16 @@ const DIRECT_UNITS: Readonly<
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** Cambridge/Collins-labeled tonne / metric ton spellings that normalize onto the tonne → g standard. */
+export const TONNE_METRIC_TON_ALIAS_STANDARD_UNITS = [
+  "tonne",
+  "tonnes",
+  "metric ton",
+  "metric tons",
+  "metric tonne",
+  "metric tonnes"
+] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
