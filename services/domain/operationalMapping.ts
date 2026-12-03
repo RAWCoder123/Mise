@@ -117,6 +117,12 @@ const DIRECT_UNITS: Readonly<
   l: { multiplier: 1000, unit: "ml" },
   liter: { multiplier: 1000, unit: "ml" },
   liters: { multiplier: 1000, unit: "ml" },
+  // European hectoliter (wholesale beverage / keg catalogs).
+  hl: { multiplier: 100000, unit: "ml" },
+  hectoliter: { multiplier: 100000, unit: "ml" },
+  hectoliters: { multiplier: 100000, unit: "ml" },
+  hectolitre: { multiplier: 100000, unit: "ml" },
+  hectolitres: { multiplier: 100000, unit: "ml" },
   tsp: { multiplier: 4.92892159375, unit: "ml" },
   teaspoon: { multiplier: 4.92892159375, unit: "ml" },
   teaspoons: { multiplier: 4.92892159375, unit: "ml" },
@@ -131,6 +137,15 @@ const DIRECT_UNITS: Readonly<
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** European hectoliter aliases that normalize onto the hl → ml standard. */
+export const HECTOLITER_STANDARD_UNITS = [
+  "hl",
+  "hectoliter",
+  "hectoliters",
+  "hectolitre",
+  "hectolitres"
+] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
