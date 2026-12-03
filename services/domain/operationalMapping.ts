@@ -347,8 +347,15 @@ function percentage(value: number, total: number) {
   return total > 0 ? Math.round((value / total) * 10_000) / 100 : 0;
 }
 
+function asciiLowerCLocale(value: string) {
+  // Only A-Z, matching `lower(... collate "C")` / MISE-005D. Never use
+  // toLowerCase or toLocaleLowerCase — those follow Unicode locale rules and
+  // diverge from the SQL helpers under Turkish and similar ctypes.
+  return value.replace(/[A-Z]/g, (character) => character.toLowerCase());
+}
+
 function normalizeUnit(value: string) {
-  return value.trim().toLocaleLowerCase().replace(/\./g, "").replace(/\s+/g, " ");
+  return asciiLowerCLocale(value.trim()).replace(/\./g, "").replace(/\s+/g, " ");
 }
 
 function failedQuantity(blocker: MappingBlocker): OperationalQuantityResult {
