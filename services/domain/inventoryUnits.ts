@@ -41,12 +41,19 @@ const unitAliases: Readonly<Record<string, string>> = {
   heads: "head"
 };
 
+function asciiLowerCLocale(value: string) {
+  // Only A-Z, matching `lower(... collate "C")` / MISE-005D.
+  return value.replace(/[A-Z]/g, (character) => character.toLowerCase());
+}
+
 export function canonicalInventoryUnit(value: string | null | undefined) {
   // Match operationalMapping normalizeUnit and SQL
   // private.normalize_standard_unit_key: strip periods so "cupful."
-  // / "cupsful." collapse onto the same identities.
+  // / "cupsful." collapse onto the same identities. Locale-pinned like MISE-005D.
   const normalized =
-    value?.trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, " ") ?? "";
+    asciiLowerCLocale(value?.trim() ?? "")
+      .replace(/\./g, "")
+      .replace(/\s+/g, " ") || "";
   return unitAliases[normalized] ?? normalized;
 }
 

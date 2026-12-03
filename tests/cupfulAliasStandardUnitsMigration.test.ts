@@ -85,6 +85,16 @@ test("migration normalizes keys, retains prior vocabulary, and backfills draft r
     /create or replace function private\.normalize_standard_unit_key\(p_unit text\)/
   );
   assert.match(migration, /replace\(coalesce\(p_unit, ''\), '\.', ''\)/);
+  // MISE-005D soft additive: every lower/trim in the normalizer stays COLLATE "C".
+  assert.match(migration, /collate "C"/i);
+  assert.match(
+    migration,
+    /pg_catalog\.lower\([\s\S]*collate "C"[\s\S]*\) collate "C"/i
+  );
+  assert.doesNotMatch(
+    migration,
+    /select nullif\(\s*lower\(\s*trim\(/i
+  );
   assert.match(
     migration,
     /create or replace function private\.canonical_unit_for_standard_unit\(p_unit text\)/
@@ -239,6 +249,25 @@ test("TypeScript normalizes cupful aliases onto the cup ml standard", () => {
   assert.match(inventoryUnits, /cupsful:\s*"cup"/);
   assert.match(inventoryUnits, /cup:\s*"cup"/);
   assert.match(inventoryUnits, /cups:\s*"cup"/);
+  assert.match(inventoryUnits, /function asciiLowerCLocale/);
+  assert.match(operationalMapping, /function asciiLowerCLocale/);
+  // Runtime path must not call locale-sensitive lowercasing (comments may name it).
+  assert.doesNotMatch(
+    operationalMapping,
+    /normalizeUnit\([\s\S]*?toLocaleLowerCase\(/
+  );
+  assert.doesNotMatch(
+    inventoryUnits,
+    /canonicalInventoryUnit\([\s\S]*?toLocaleLowerCase\(/
+  );
+  assert.doesNotMatch(
+    operationalMapping,
+    /return value\.trim\(\)\.toLocaleLowerCase/
+  );
+  assert.doesNotMatch(
+    inventoryUnits,
+    /value\?\.trim\(\)\.toLowerCase\(\)/
+  );
 
   // Pack/container words stay fail-closed.
   assert.equal(normalizeOperationalQuantity({ quantity: 1, unit: "case" }).ok, false);
