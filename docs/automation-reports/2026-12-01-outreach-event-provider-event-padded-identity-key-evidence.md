@@ -1,8 +1,9 @@
 # Fail closed blank or padded outreach event provider_event_id identity keys
 
-Date: 2026-12-01  
-Branch: `cursor/mise-outreach-event-provider-event-padded-identity-key-evidence-main`  
-Base: `origin/main` @ `78da7376`
+Date: 2026-12-04  
+Branch: `cursor/mise-outreach-event-provider-event-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1405
 
 ## Gap
 
