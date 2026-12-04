@@ -1,8 +1,9 @@
 # Operational issue padded identity key evidence
 
-Date: 2026-11-30  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/operational-issue-padded-identity-key-evidence-main`
+Date: 2026-12-04  
+Branch: `cursor/operational-issue-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1391
 
 ## Gap
 
@@ -31,9 +32,9 @@ hosted row. Replay then conflicts with the hosted store.
 Orthogonal to restaurant-memory padded identity #1390, supplier-confirmation
 padded identity #1389, action-outcome #1388, mise-action #1387, inventory
 #1382, restaurant-task #1383, supplier-delivery #1384, finding-decision #1385,
-activity-event #1386, and soft-null actor/time tips #1263–#1381. Does not
-rewrite the purchase_recommendations sync trigger that inserts
-`operational_issues`.
+activity-event #1386, operational-issue related-entity #1424/#1474, and soft-null
+actor/time tips #1263–#1381. Does not rewrite the purchase_recommendations sync
+trigger that inserts `operational_issues`.
 
 Soft contested merge: none expected with length-only bounds. Soft additive with
 #456 (ASCII COLLATE C pin on the same column) — this tip adds an unpadded CHECK
@@ -44,9 +45,6 @@ Soft contested merge: none expected with length-only bounds. Soft additive with
 - `npm run typecheck` — passed
 - focused padded identity key suite — 7/7 passed
   (`operationalIssuePaddedIdentityKeyEvidence`)
-- `npm test` — 690 pass-set / 683 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — Docker unavailable in this environment; pgTAP plan=8
-  committed from assertion call sites
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=8 committed from
+  assertion call sites
