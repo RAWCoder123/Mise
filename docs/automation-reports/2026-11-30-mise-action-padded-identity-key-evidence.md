@@ -1,8 +1,9 @@
 # Mise action padded identity key evidence
 
-Date: 2026-11-30  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-action-padded-identity-key-evidence-main`
+Date: 2026-12-04  
+Branch: `cursor/mise-action-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1387
 
 ## Gap
 
@@ -32,9 +33,10 @@ unpadded hosted row. Replay then conflicts with the hosted store.
 
 ## Alone-OK
 
-Orthogonal to inventory padded identity #1382, restaurant-task padded identity
-#1383, supplier-delivery padded identity #1384, finding-decision padded
-identity #1385, activity-event padded identity #1386, and soft-null actor/time
+Orthogonal to action-outcome padded identity #1388/#1503, activity-event
+padded identity #1386, finding-decision padded identity #1385, inventory
+padded identity #1382, restaurant-task padded identity #1383, supplier-delivery
+padded identity #1384, operational-issue #1391/#1499, and soft-null actor/time
 tips #1263–#1381. Does not rewrite `decide_mise_action`,
 `service_record_mise_action_failure`, or supplier-order triggers that insert
 `mise_actions`.
@@ -49,9 +51,6 @@ touch on `createPreparedAction` that previously trimmed explicit identity keys
 - `npm run typecheck` — passed
 - focused padded identity key suite — 13/13 passed
   (`miseActionPaddedIdentityKeyEvidence` + `miseActions`)
-- `npm test` — 691 pass-set / 684 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — Docker unavailable in this environment; pgTAP plan=8
-  committed from assertion call sites
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=8 committed from
+  assertion call sites
