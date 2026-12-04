@@ -1,8 +1,9 @@
 # POS catalog mapping padded identity key evidence
 
-Date: 2026-12-01  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-pos-catalog-mapping-padded-identity-key-evidence-main`
+Date: 2026-12-04  
+Branch: `cursor/mise-pos-catalog-mapping-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1395
 
 ## Gap
 
@@ -47,9 +48,6 @@ soft-null tips on adjacent POS tables.
 
 - `npm run typecheck` — passed
 - focused padded identity key suite — 9/9 passed
-- `npm test` — 692 / 685 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
+- `npm run security:static` + `security:backend` — passed
 - `npm run supabase:test` — Docker unavailable; plan=12 committed from
   assertion call sites
