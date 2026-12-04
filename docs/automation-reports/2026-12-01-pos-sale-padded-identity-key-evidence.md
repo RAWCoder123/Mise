@@ -1,8 +1,9 @@
 # POS sale padded identity key evidence
 
-Date: 2026-12-01  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-pos-sale-padded-identity-key-evidence-main`
+Date: 2026-12-04  
+Branch: `cursor/mise-pos-sale-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1397
 
 ## Gap
 
@@ -50,9 +51,6 @@ adjacent POS tables.
 
 - `npm run typecheck` — passed
 - focused padded identity key suite — 8/8 passed
-- `npm test` — 691 / 684 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
+- `npm run security:static` + `security:backend` — passed
 - `npm run supabase:test` — Docker unavailable; plan=14 committed from
   assertion call sites
