@@ -1,8 +1,9 @@
 # Supplier email delivery RFC message id padded identity key evidence
 
-Date: 2026-12-01  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-supplier-email-delivery-rfc-message-padded-identity-key-evidence-main`
+Date: 2026-12-04  
+Branch: `cursor/mise-supplier-email-delivery-rfc-message-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1401
 
 ## Gap
 
@@ -25,6 +26,5 @@ Orthogonal to #1400 (`provider_message_id` on the same table) and #1382–#1399.
 
 - `npm run typecheck` passed
 - focused suite 4/4 passed
-- `npm test`: 687 / 680 pass / 0 fail / 7 cancelled
-- `npm run security:static` + `security:backend` + `design:static` passed
+- `npm run security:static` + `security:backend` passed
 - Docker unavailable for `supabase:test`; plan derived from assertion call sites
