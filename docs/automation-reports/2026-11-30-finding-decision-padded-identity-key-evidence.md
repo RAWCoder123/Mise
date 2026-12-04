@@ -1,8 +1,9 @@
 # Finding decision padded identity key evidence
 
-Date: 2026-11-30  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-finding-decision-padded-identity-key-evidence-main`
+Date: 2026-12-04  
+Branch: `cursor/mise-finding-decision-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1385
 
 ## Gap
 
@@ -35,8 +36,10 @@ with the hosted trim store.
 
 ## Alone-OK
 
-Orthogonal to inventory padded identity #1382, restaurant-task padded identity
-#1383, supplier-delivery padded identity #1384, and soft-null actor/time tips
+Orthogonal to mise-action padded identity #1387, activity-event padded
+identity #1386, inventory padded identity #1382, restaurant-task padded
+identity #1383, supplier-delivery padded identity #1384, action-outcome
+#1388/#1503, operational-issue #1391/#1499, and soft-null actor/time tips
 #1263–#1381. Does not rewrite `record_operational_finding_decision`.
 
 Soft contested merge: none expected with length-only bounds (those reject
@@ -49,8 +52,6 @@ keys (now fail-closed when padded).
 - `npm run typecheck` — passed
 - focused padded identity key suite — 15/15 passed
   (`findingDecisionPaddedIdentityKeyEvidence` + `operationalFindingDecisions`)
-- `npm test` — 690 pass-set / 683 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — Docker unavailable in this environment
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=10 committed from
+  assertion call sites
