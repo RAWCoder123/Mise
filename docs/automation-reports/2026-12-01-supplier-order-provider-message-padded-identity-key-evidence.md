@@ -1,8 +1,9 @@
 # Supplier order provider_message_id padded identity key evidence
 
-Date: 2026-12-01  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-supplier-order-provider-message-padded-identity-key-evidence-main`
+Date: 2026-12-04  
+Branch: `cursor/mise-supplier-order-provider-message-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1399
 
 ## Gap
 
@@ -39,15 +40,13 @@ Orthogonal to POS sale / inventory / purchase-line padded identity tips
 `provider_message_id` ASCII-C pin #445. Does not rewrite Gmail claim/finalize
 RPCs or the Edge send path. Soft contested merge: none expected with length /
 cntrl CHECKs on the same column (separate trigger/function/constraint names).
-Soft additive follow-up: `private.supplier_email_deliveries.provider_message_id`.
+Soft additive follow-up: `private.supplier_email_deliveries.provider_message_id`
+(ready cut #1491 / draft #1400).
 
 ## Verification
 
 - `npm run typecheck` — passed
 - focused padded identity key suite — 4/4 passed
-- `npm test` — 687 / 680 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
+- `npm run security:static` + `security:backend` — passed
 - `npm run supabase:test` — Docker unavailable; plan=11 committed from
   assertion call sites
