@@ -1,8 +1,9 @@
 # Purchase decision padded identity key evidence
 
-Date: 2026-12-01  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-purchase-decision-padded-identity-key-evidence-main`
+Date: 2026-12-04  
+Branch: `cursor/mise-purchase-decision-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1393
 
 ## Gap
 
@@ -33,9 +34,9 @@ unpadded hosted row. Replay then conflicts with the hosted store.
 Orthogonal to recalculation padded identity #1392, operational-issue #1391,
 restaurant-memory #1390, supplier-confirmation #1389, action-outcome #1388,
 mise-action #1387, activity-event #1386, finding-decision #1385,
-supplier-delivery #1384, restaurant-task #1383, inventory #1382, and soft-null
-actor/time tips #1263–#1381 / #1293. Does not rewrite
-`private.record_purchase_decision_base_event`,
+supplier-delivery #1384, restaurant-task #1383, inventory #1382, POS location
+padded identity #1394/#1496, and soft-null actor/time tips #1263–#1381 / #1293.
+Does not rewrite `private.record_purchase_decision_base_event`,
 `private.record_purchase_decision_compensation`, or the public decision RPCs.
 
 Soft contested merge: none expected with length-only bounds. Soft additive with
@@ -47,9 +48,6 @@ Soft contested merge: none expected with length-only bounds. Soft additive with
 - `npm run typecheck` — passed
 - focused padded identity key suite — 7/7 passed
   (`purchaseDecisionPaddedIdentityKeyEvidence`)
-- `npm test` — 690 pass-set / 683 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — Docker unavailable in this environment; pgTAP plan=8
-  committed from assertion call sites
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=8 committed from
+  assertion call sites
