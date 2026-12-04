@@ -170,7 +170,8 @@ test("delivery lines + outcome complete the inventory→order→receive path", (
       lineCount: built.lines.length
     },
     measuredAt: receivedAt,
-    lesson: "The supplier order was received as expected."
+    lesson: "The supplier order was received as expected.",
+    idempotencyKey: "supplier_delivery_outcome:delivery-1"
   });
 
   assert.equal(action.status, "executed");
