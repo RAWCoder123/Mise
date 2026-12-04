@@ -1,8 +1,9 @@
 # Fail closed blank or padded outreach message provider_message_id identity keys
 
-Date: 2026-12-01  
-Branch: `cursor/mise-outreach-message-provider-message-padded-identity-key-evidence-main`  
-Base: `origin/main` @ `78da7376`
+Date: 2026-12-04  
+Branch: `cursor/mise-outreach-message-provider-message-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1403
 
 ## Gap
 
