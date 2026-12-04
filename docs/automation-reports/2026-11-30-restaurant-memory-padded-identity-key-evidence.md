@@ -1,8 +1,9 @@
 # Restaurant memory padded identity key evidence
 
-Date: 2026-11-30  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/restaurant-memory-padded-identity-key-evidence-main`
+Date: 2026-12-04  
+Branch: `cursor/restaurant-memory-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1390
 
 ## Gap
 
@@ -35,8 +36,8 @@ rejects leading/trailing whitespace.
 Orthogonal to supplier-confirmation padded identity #1389, action-outcome
 padded identity #1388, mise-action #1387, inventory #1382, restaurant-task
 #1383, supplier-delivery #1384, finding-decision #1385, activity-event #1386,
-and soft-null actor/time tips #1263–#1381. Does not rewrite hosted memory
-writers or `record_supplier_delivery`.
+operational-issue #1391/#1499, and soft-null actor/time tips #1263–#1381. Does
+not rewrite hosted memory writers or `record_supplier_delivery`.
 
 Soft contested merge: none expected with length-only bounds. Soft additive with
 #570 (cntrl COLLATE C pin on the same column) — this tip adds an unpadded CHECK
@@ -49,9 +50,6 @@ memory keys intentionally keep mid-string spaces).
 - `npm run typecheck` — passed
 - focused padded identity key suite — 7/7 passed
   (`restaurantMemoryPaddedIdentityKeyEvidence`)
-- `npm test` — 690 pass-set / 683 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — Docker unavailable in this environment; pgTAP plan=8
-  committed from assertion call sites
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=8 committed from
+  assertion call sites
