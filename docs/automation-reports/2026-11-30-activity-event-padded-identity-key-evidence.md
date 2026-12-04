@@ -1,8 +1,9 @@
 # Activity event padded identity key evidence
 
-Date: 2026-11-30  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-activity-event-padded-identity-key-evidence-main`
+Date: 2026-12-04  
+Branch: `cursor/mise-activity-event-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1386
 
 ## Gap
 
@@ -33,10 +34,12 @@ trimmed RPC row. Replay then conflicts with the hosted trim store.
 
 ## Alone-OK
 
-Orthogonal to inventory padded identity #1382, restaurant-task padded identity
-#1383, supplier-delivery padded identity #1384, finding-decision padded
-identity #1385, and soft-null actor/time tips #1263–#1381. Does not rewrite
-`private.append_activity_event` or `public.service_append_activity_event`.
+Orthogonal to mise-action padded identity #1387, finding-decision padded
+identity #1385, inventory padded identity #1382, restaurant-task padded
+identity #1383, supplier-delivery padded identity #1384, action-outcome
+#1388/#1503, operational-issue #1391/#1499, and soft-null actor/time tips
+#1263–#1381. Does not rewrite `private.append_activity_event` or
+`public.service_append_activity_event`.
 
 Soft contested merge: none expected with length-only bounds (those reject
 oversized / blank-after-trim strings; this tip rejects padded shape). Soft
@@ -50,9 +53,6 @@ characters, not padding shape.
 - `npm run typecheck` — passed
 - focused padded identity key suite — 15/15 passed
   (`activityEventPaddedIdentityKeyEvidence` + `activityEvents`)
-- `npm test` — 690 pass-set / 683 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — Docker unavailable in this environment; pgTAP plan=8
-  committed from assertion call sites
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=8 committed from
+  assertion call sites
