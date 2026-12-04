@@ -1,8 +1,9 @@
 # Action outcome padded identity key evidence
 
-Date: 2026-11-30  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/action-outcome-padded-identity-key-evidence-main`
+Date: 2026-12-04  
+Branch: `cursor/action-outcome-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1388
 
 ## Gap
 
@@ -35,11 +36,13 @@ unpadded hosted row. Replay then conflicts with the hosted store.
 
 ## Alone-OK
 
-Orthogonal to mise-action padded identity #1387, inventory padded identity
-#1382, restaurant-task padded identity #1383, supplier-delivery padded identity
-#1384, finding-decision padded identity #1385, activity-event padded identity
-#1386, and soft-null actor/time tips #1263–#1381. Does not rewrite
-`record_supplier_delivery` or other writers that insert `action_outcomes`.
+Orthogonal to restaurant-memory padded identity #1390/#1501,
+supplier-confirmation #1389/#1502, mise-action padded identity #1387, inventory
+padded identity #1382, restaurant-task padded identity #1383, supplier-delivery
+padded identity #1384, finding-decision padded identity #1385, activity-event
+padded identity #1386, operational-issue #1391/#1499, and soft-null actor/time
+tips #1263–#1381. Does not rewrite `record_supplier_delivery` or other writers
+that insert `action_outcomes`.
 
 Soft contested merge: none expected with length-only bounds (those reject
 oversized / blank-after-trim strings; this tip rejects padded shape). Soft
@@ -54,9 +57,6 @@ identity key (now required and fail-closed when padded).
 - focused padded identity key suite — 18/18 passed
   (`actionOutcomePaddedIdentityKeyEvidence` + `miseActions` +
   `restaurantMemory` + `inventoryToOrderWorkflow`)
-- `npm test` — 690 pass-set / 683 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — Docker unavailable in this environment; pgTAP plan=8
-  committed from assertion call sites
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=8 committed from
+  assertion call sites
