@@ -1,8 +1,9 @@
 # Recalculation padded identity key evidence
 
-Date: 2026-11-30  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-recalculation-padded-identity-key-evidence-main`
+Date: 2026-12-04  
+Branch: `cursor/mise-recalculation-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1392
 
 ## Gap
 
@@ -35,8 +36,9 @@ trimmed RPC row. Replay then conflicts with the hosted trim store, and a padded
 Orthogonal to operational-issue padded identity #1391, restaurant-memory #1390,
 supplier-confirmation #1389, action-outcome #1388, mise-action #1387,
 activity-event #1386, finding-decision #1385, supplier-delivery #1384,
-restaurant-task #1383, inventory #1382, and soft-null actor/time tips
-#1263–#1381. Does not rewrite `record_recalculation_run`.
+restaurant-task #1383, inventory #1382, purchase-decision padded identity
+#1393/#1497, and soft-null actor/time tips #1263–#1381. Does not rewrite
+`record_recalculation_run`.
 
 Soft contested merge: none expected with length-only bounds. Soft additive with
 #452 (ASCII COLLATE C pin on the same key columns) — this tip adds unpadded
@@ -48,9 +50,6 @@ charset pin.
 - `npm run typecheck` — passed
 - focused padded identity key suite — 7/7 passed
   (`recalculationPaddedIdentityKeyEvidence`)
-- `npm test` — 690 pass-set / 683 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — Docker unavailable in this environment; pgTAP plan=10
-  committed from assertion call sites
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=10 committed from
+  assertion call sites
