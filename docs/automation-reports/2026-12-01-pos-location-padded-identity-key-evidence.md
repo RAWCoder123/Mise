@@ -1,8 +1,9 @@
 # POS location padded identity key evidence
 
-Date: 2026-12-01  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-pos-location-padded-identity-key-evidence-main`
+Date: 2026-12-04  
+Branch: `cursor/mise-pos-location-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1394
 
 ## Gap
 
@@ -32,18 +33,16 @@ can then miss the forged twin or collide on replay.
 ## Alone-OK
 
 Orthogonal to inventory through purchase-decision padded identity tips
-#1382–#1393, POS catalog verified_at/by soft-null tips #1361/#1362/#1374/#1375,
-and Square location authorize/pause #1113. Does not rewrite Square OAuth
-completion or catalog sync writers. Soft contested merge: none expected with
-length-only or verifier soft-null tips on adjacent POS tables.
+#1382–#1393, POS catalog mapping padded identity #1395/#1495, POS catalog
+verified_at/by soft-null tips #1361/#1362/#1374/#1375, and Square location
+authorize/pause #1113. Does not rewrite Square OAuth completion or catalog sync
+writers. Soft contested merge: none expected with length-only or verifier
+soft-null tips on adjacent POS tables.
 
 ## Verification
 
 - `npm run typecheck` — passed
 - focused padded identity key suite — 7/7 passed
-- `npm test` — 690 / 683 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
+- `npm run security:static` + `security:backend` — passed
 - `npm run supabase:test` — Docker unavailable; plan=8 committed from
   assertion call sites
