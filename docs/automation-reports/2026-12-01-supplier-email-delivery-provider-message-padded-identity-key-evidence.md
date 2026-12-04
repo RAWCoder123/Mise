@@ -1,8 +1,9 @@
 # Supplier email delivery provider_message_id padded identity key evidence
 
-Date: 2026-12-01  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-supplier-email-delivery-provider-message-padded-identity-key-evidence-main`
+Date: 2026-12-04  
+Branch: `cursor/mise-supplier-email-delivery-provider-message-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1400
 
 ## Gap
 
@@ -48,9 +49,6 @@ padding.
 
 - `npm run typecheck` — passed
 - focused padded identity key suite — 4/4 passed
-- `npm test` — 687 / 680 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
+- `npm run security:static` + `security:backend` — passed
 - `npm run supabase:test` — Docker unavailable; plan=11 committed from
   assertion call sites
