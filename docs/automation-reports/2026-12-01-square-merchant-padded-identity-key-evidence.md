@@ -1,8 +1,9 @@
 # Square merchant_id padded identity key evidence
 
-Date: 2026-12-01  
-Baseline: `origin/main` @ `78da7376`  
-PR tip: Fail closed blank or padded Square credential merchant id identity keys
+Date: 2026-12-04  
+Branch: `cursor/mise-square-merchant-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1402
 
 ## Gap
 
