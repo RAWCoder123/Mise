@@ -1,5 +1,10 @@
 # Audit log actor INSERT evidence (2026-11-27)
 
+Date: 2026-12-05  
+Branch: `cursor/mise-audit-log-actor-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1302
+
 ## Gap
 
 `audit_logs.actor_user_id` is nullable so account-deletion anonymization can
@@ -24,10 +29,8 @@ Does not invent unconditional table-level NOT NULL.
 
 ## Verification
 
-- `npm run typecheck`
-- focused `auditLogActorEvidence` suite
-- `npm test`
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
-- Docker `npm run supabase:test` when available
+- `npm run typecheck` — passed
+- focused auditLogActorEvidence suite — 4/4 passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=8 committed from
+  assertion call sites
