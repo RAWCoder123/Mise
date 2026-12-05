@@ -1,8 +1,9 @@
 # Purchase-line normalized_item_key unpadded evidence
 
-Date: 2026-11-26  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-purchase-line-normalized-item-key-unpadded-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-purchase-line-normalized-item-key-unpadded-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1286
 
 ## Gap
 
@@ -39,8 +40,8 @@ explicit unpadded contract.
 ## Alone-OK
 
 Orthogonal to purchase-line feature stack #1238/#1250–#1258, raw-description
-#1285, unit/pack #1284, document-reference #1283, cntrl locale pin #414 /
-normalized-key locale pin #477, inventory tips #1259–#1282, and ASCII-C /
+#1285, unit/pack #1284, document-reference #1283/#1518, cntrl locale pin #414 /
+normalized-key locale pin #477, inventory tips #1259–#1282/#1517, and ASCII-C /
 length-only tips. Does not rewrite `ingest_purchase_lines` or
 `append_purchase_line`. Does not weaken `purchase_lines_normalized_key_check`.
 Constraint name is separate from the existing length and match CHECKs.
@@ -49,8 +50,7 @@ Constraint name is separate from the existing length and match CHECKs.
 
 - `npm run typecheck` — passed
 - focused normalized-item-key unpadded suite — 4/4 passed
-- `npm test` — 680 passed / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — not run in this environment
+  (`purchaseLineNormalizedItemKeyUnpaddedEvidence`)
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=12 committed from
+  assertion call sites
