@@ -1,12 +1,12 @@
-# Recipe mapping unlink (rebased onto main)
+# Recipe mapping unlink (ready re-cut onto main)
 
-Date: 2026-10-06
+Date: 2026-12-05
 
 ## Problem
 
 Managers could add and edit POS recipe baselines, but a wrong mapping had no unlink path. Quantity cannot be set to zero, and `inventory_item_id` cannot be reassigned on update. Incorrect links therefore continued to poison future recipe depletion after POS sales.
 
-Open #183 / conflicted #135 targeted older baselines. This branch is a fresh cherry-pick onto current `origin/main` (`78da7376`) plus a UI race harden for confirmation vs debounced quantity save.
+Ready re-cut of draft **#671** (`cursor/mise-recipe-unlink-main-rebase`) onto current `origin/main` (`78da7376`). Supersedes open #183 / conflicted #135 / draft #671 once landed. Includes the UI race harden for confirmation vs debounced quantity save.
 
 ## Change
 
