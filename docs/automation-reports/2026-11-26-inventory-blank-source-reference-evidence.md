@@ -1,8 +1,9 @@
 # Inventory blank source_reference evidence
 
-Date: 2026-11-26  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-blank-source-reference-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-blank-source-reference-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1282
 
 ## Gap
 
@@ -32,18 +33,19 @@ write-path provenance cannot treat padding as a real reference.
 Orthogonal to source slug #1281, reason-code slug #1279, actor_user_id #1280,
 transfer location/quantity #1277/#1278, reason/source allowlists #1259–#1276,
 other-reason notes #1275, evidence length bounds #370/#1261, ASCII-C operator
-reference pin #855, and purchase-line #1238/#1250–#1258. Does not rewrite
-`record_inventory_event` or `reject_inventory_event_mutation`.
+reference pin #855, purchase-line #1238/#1250–#1258, and inventory ledger
+padded identity keys #1382/#1509 (`client_event_id` / `idempotency_key`). Does
+not rewrite `record_inventory_event` or `reject_inventory_event_mutation`.
 
 Contested merge: none expected with length-only bounds (those reject oversized
-strings; this tip rejects blank/padded shape).
+strings; this tip rejects blank/padded shape). Soft additive with restaurant
+task `source_reference` #1383/#1508 (different table).
 
 ## Verification
 
 - `npm run typecheck` — passed
 - focused blank source_reference suite — 6/6 passed
-- `npm test` — 682 passed / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — not run in this environment
+  (`inventoryBlankSourceReferenceEvidence`)
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=10 committed from
+  assertion call sites
