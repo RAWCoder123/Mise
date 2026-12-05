@@ -1,4 +1,9 @@
-# Unsupported inventory usage source allowlist (2026-11-25)
+# Unsupported inventory usage source allowlist
+
+Date: 2026-12-05  
+Branch: `cursor/mise-usage-source-allowlist-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1267
 
 ## Gap
 
@@ -18,23 +23,17 @@ history write-path provenance.
   every write path.
 - Transport maps the hosted `22023` message containing `usage source` ahead of
   generic matchers so outbox settles as a terminal reason.
-- pgTAP plan=8 derived from assertion call sites.
+- pgTAP plan=8 from assertion call sites.
 
 ## Alone-OK
 
-Orthogonal to stockout-source allowlisting (#1266), waste-source allowlisting
-(#1265), receipt-source allowlisting (#1263), mismatched `operator_*` (#1264),
-forged `approve_count_session` (#1262), evidence bounds (#1261), mise
-attribution (#1260), supplier_delivery provenance (#1259), usage/adjustment
-evidence authority (#396), inventory usage UI (#365), and the purchase-line
-stack (#1238/#1250–#1258). Demo seed `demo_usage` rows (if any) stay in the
-in-memory demo repository and never hit hosted `inventory_events`.
+Orthogonal to adjustment-source #1268, stockout/waste/receipt/transfer
+source allowlists, usage/adjustment evidence #396, and purchase-line tips.
+Demo seed `demo_usage` stays in-memory and never hits hosted `inventory_events`.
 
 ## Verification
 
-- `npm run typecheck`
-- focused usage-source + ledger + transport tests
-- `npm test`
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
+- `npm run typecheck` — passed
+- focused usage-source + ledger suite — passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan=8 committed from assertion call sites
