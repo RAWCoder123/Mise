@@ -1,8 +1,9 @@
 # Operational finding-decision actor_user_id INSERT evidence
 
-Date: 2026-11-26  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-finding-decision-actor-userid-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-finding-decision-actor-userid-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1294
 
 ## Gap
 
@@ -37,8 +38,8 @@ NOT NULL.
 
 ## Verification
 
-- `npm run typecheck`
-- focused operational-finding decision actor suite
-- `npm test`
-- `npm run security:static` / `security:backend` / `design:static`
-- `npm run supabase:test` — not run in this environment (Docker)
+- `npm run typecheck` — passed
+- focused operationalFindingDecisionActorUserIdEvidence suite — 4/4 passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=8 committed from
+  assertion call sites
