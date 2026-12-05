@@ -1,8 +1,9 @@
 # Purchase-line source document reference evidence
 
-Date: 2026-11-26  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-purchase-line-document-reference-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-purchase-line-document-reference-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1283
 
 ## Gap
 
@@ -30,17 +31,17 @@ already-on-file.
 ## Alone-OK
 
 Orthogonal to purchase-line feature stack #1238/#1250–#1258, cntrl locale pin
-#414, document-reference cntrl preflight #667, currency/source locale pins, and
-inventory blank source_reference #1282. Does not rewrite
-`ingest_purchase_lines` or `append_purchase_line`. Uses a separate unpadded
-CHECK name so it does not drop #414's cntrl-bound constraint.
+#414, document-reference cntrl preflight #667, currency/source locale pins,
+inventory blank source_reference #1282/#1517, and inventory ledger padded
+identity keys #1382/#1509. Does not rewrite `ingest_purchase_lines` or
+`append_purchase_line`. Uses a separate unpadded CHECK name so it does not
+drop #414's cntrl-bound constraint.
 
 ## Verification
 
-- `npm run typecheck`
-- focused document-reference suite
-- `npm test`
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
-- `npm run supabase:test` — not run in this environment
+- `npm run typecheck` — passed
+- focused document-reference suite — passed
+  (`purchaseLineDocumentReferenceEvidence`)
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=10 committed from
+  assertion call sites
