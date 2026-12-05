@@ -1,4 +1,9 @@
-# Inventory correction supersede-target evidence (2026-11-26)
+# Inventory correction supersede-target evidence
+
+Date: 2026-12-05  
+Branch: `cursor/mise-inventory-correction-supersede-target-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1291
 
 ## Gap
 
@@ -22,29 +27,18 @@ evidence.
 - Domain helper `validateInventoryCorrectionSupersedeTargetEvidence`
   (`supersede_target_*` codes).
 - Additive BEFORE INSERT tip only (no CHECK — cross-row identity).
-- pgTAP plan=10 proves cross-item / cross-restaurant direct rejects,
-  same-item direct + RPC accepts, orphan corrections without supersedes remain
-  accepted here, and second supersession stays fail-closed.
+- pgTAP plan=10 from assertion call sites.
 
 ## Alone-OK
 
-Orthogonal to:
-
-- orphan-supersede requirement (#394);
-- exact-reverse quantity (#395);
-- correction note / reason / source tips (#1272–#1274);
-- inventory source / actor / transfer tips (#1259–#1282);
-- purchase-line supersede identity (#1290);
-- product waste/receipt correction UIs (#345/#350).
-
-Does not rewrite `record_inventory_event`.
+Orthogonal to orphan-supersede #394, exact-reverse #395, correction
+note/reason/source tips (#1272–#1274 / #1542/#1548/#1555), inventory
+source/actor/transfer tips, purchase-line supersede identity #1290, and
+product correction UIs #345/#350. Does not rewrite `record_inventory_event`.
 
 ## Verification
 
-Baseline: `origin/main` @ `78da7376`
-
-- `npm run typecheck` passed
-- focused suite 9/9 passed
-- `npm test` 685 passed / 0 fail / 7 cancelled (pre-existing withTimeout parent cancellations)
-- `npm run security:static` / `security:backend` / `design:static` passed
-- `npm run supabase:test` not run in this environment
+- `npm run typecheck` — passed
+- focused supersede-target suite — passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan=10 committed from assertion call sites
