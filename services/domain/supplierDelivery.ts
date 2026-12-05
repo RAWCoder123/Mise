@@ -1,5 +1,6 @@
 import type { InventoryItem, PurchaseRecommendation, SupplierOrder } from "../../types/mise";
 import type { SupplierDeliveryLineInput } from "../repositories/repositoryContracts";
+import { validateClientDeliveryIdEvidence } from "./supplierDeliveryIdentityKeyEvidence";
 
 export interface DeliveryLineBuildResult {
   lines: SupplierDeliveryLineInput[];
@@ -65,4 +66,27 @@ export function buildDeliveryLinesFromOrderRecommendations(input: {
 
 export function deliveryClientIdForOrder(orderId: string, receivedAt: string): string {
   return `supplier_delivery:${orderId.trim()}:${receivedAt}`;
+}
+
+/**
+ * Resolve the durable client delivery id for a receive call.
+ * Explicit ids must already be trimmed (matches DB tip); padding invents a
+ * parallel unique identity beside the hosted trim store. Blank/whitespace-only
+ * explicit ids fall through to the deterministic order+time key.
+ */
+export function resolveSupplierDeliveryClientId(input: {
+  orderId: string;
+  receivedAt: string;
+  clientDeliveryId?: string | null;
+}): string {
+  if (typeof input.clientDeliveryId === "string" && input.clientDeliveryId.trim() !== "") {
+    const evidence = validateClientDeliveryIdEvidence({
+      clientDeliveryId: input.clientDeliveryId
+    });
+    if (evidence) {
+      throw new Error("Supplier delivery client delivery id must be non-blank and unpadded.");
+    }
+    return input.clientDeliveryId;
+  }
+  return deliveryClientIdForOrder(input.orderId, input.receivedAt);
 }

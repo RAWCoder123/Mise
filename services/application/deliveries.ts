@@ -5,7 +5,7 @@ import {
 } from "./deliveryHistoryMerge";
 import {
   buildDeliveryLinesFromOrderRecommendations,
-  deliveryClientIdForOrder
+  resolveSupplierDeliveryClientId
 } from "../domain/supplierDelivery";
 import { getMiseRepository } from "./repository";
 
@@ -85,8 +85,11 @@ export async function receiveSupplierOrderDelivery(
   }
 
   const receivedAt = options.receivedAt ?? new Date().toISOString();
-  const clientDeliveryId =
-    options.clientDeliveryId?.trim() || deliveryClientIdForOrder(normalizedOrderId, receivedAt);
+  const clientDeliveryId = resolveSupplierDeliveryClientId({
+    orderId: normalizedOrderId,
+    receivedAt,
+    clientDeliveryId: options.clientDeliveryId
+  });
 
   return repository.recordSupplierOrderDelivery(normalizedRestaurantId, {
     supplierOrderId: normalizedOrderId,
