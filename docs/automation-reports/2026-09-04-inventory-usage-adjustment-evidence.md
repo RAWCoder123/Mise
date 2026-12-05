@@ -1,12 +1,11 @@
-# Usage / adjustment ledger evidence authority (2026-09-04)
+# Usage / adjustment ledger evidence authority
 
-## Summary
+Date: 2026-12-05  
+Branch: `cursor/mise-usage-adjustment-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #396
 
-Require allowlisted `reason_code` and a non-empty `metadata.note` for inventory
-`usage` and `adjustment` ledger events at both the domain and database
-boundaries.
-
-## Why
+## Gap
 
 Hosted `record_inventory_event` already accepts `usage` and `adjustment` for
 owner/admin/manager. Projection subtracts usage and applies adjustments as
@@ -17,30 +16,25 @@ Product writers (#365 usage UI, #348 adjustment UI) already stamp allowlisted
 reasons and a required note. This closes the hosted fail-closed gap those
 stacks intentionally left to a migration.
 
-## What changed
+## Change
 
-- `services/domain/inventoryUsageAdjustmentEvidence.ts` — allowlists + note helper
-- `services/domain/inventoryLedger.ts` — reject incomplete usage/adjustment evidence
-- Additive migration `20260904140000_inventory_usage_adjustment_evidence.sql`
-  — BEFORE INSERT trigger + NOT VALID reason CHECKs (does not rewrite history;
-  does not replace `record_inventory_event`)
-- Domain, migration-pin, and dedicated pgTAP coverage
-- Existing ledger projection fixture updated to carry valid usage evidence
+- Domain: `inventoryUsageAdjustmentEvidence.ts` allowlists + note helper.
+  `acceptInventoryEvent` rejects incomplete usage/adjustment evidence.
+- Additive BEFORE INSERT trigger + NOT VALID reason CHECKs (does not rewrite
+  history; does not replace `record_inventory_event`).
+- Domain, migration-pin, and dedicated pgTAP coverage.
+- Existing ledger projection fixture updated to carry valid usage evidence.
+- pgTAP plan=8 from assertion call sites.
 
-## Non-goals
+## Alone-OK
 
-- On-hand floor preflight for usage/decreasing adjustments (depends on #383)
-- Client UI / `miseValidation` / i18n (owned by #365/#348)
-- Waste/stockout reason DB allowlists (depends on #301/#366)
-- Inventing MOQ / lead time / expiration fields
+Orthogonal to usage-source #1267, adjustment-source #1268, waste/stockout/
+transfer/correction reason allowlists, other-note #1275, and purchase-line
+tips. Does not touch client UI / `miseValidation` / i18n (#365/#348).
 
 ## Verification
 
-- `npm run typecheck`
-- focused unit/pin tests + `npm test`
-- `npm run security:static` / `npm run security:backend` when available
-- `npm run supabase:test` blocked without Docker in this environment
-
-## Classification impact
-
-Controlled pilot integrity hardening. Does not change App Store / founder blockers.
+- `npm run typecheck` — passed
+- focused usage-adjustment evidence suite — passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan=8 committed from assertion call sites
