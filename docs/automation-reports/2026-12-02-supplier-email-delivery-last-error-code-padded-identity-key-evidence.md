@@ -1,8 +1,9 @@
 # Supplier email delivery last_error_code padded identity key evidence
 
-Date: 2026-12-02  
-Baseline: `origin/main` @ `78da7376`  
-PR tip: Fail closed blank or padded supplier email delivery last_error_code identity keys
+Date: 2026-12-05  
+Branch: `cursor/mise-supplier-email-delivery-last-error-code-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1419
 
 ## Gap
 
@@ -31,14 +32,18 @@ and operator-facing failure classification (including coalesce into
 
 ## Alone-OK
 
-Orthogonal to #1382–#1418 (including supplier_email_deliveries.provider_message_id
-#1400 and supplier_email_deliveries.rfc_message_id #1401). Soft additive with
-last_error_code cntrl locale pin #649 and require-on-failed #1323.
+Orthogonal to inventory #1382/#1509, restaurant-task #1383/#1508,
+supplier-delivery #1384/#1507, finding-decision #1385/#1505, activity-event
+#1386/#1506, mise-action #1387/#1504, supplier_email provider/rfc message tips
+#1400/#1401, finding_id #1422/#1511, and activity trigger_type #1423/#1510.
+Soft additive with last_error_code cntrl locale pin #649 and require-on-failed
+#1323.
 
 ## Verification
 
-- `npm run typecheck`
-- focused suite 4/4
-- `npm test`
-- `npm run security:static` + `security:backend` + `design:static`
-- Docker unavailable for `supabase:test`; plan derived from assertion call sites
+- `npm run typecheck` — passed
+- focused suite — 4/4 passed
+  (`supplierEmailDeliveryLastErrorCodePaddedIdentityKeyEvidence`)
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=11 committed from
+  assertion call sites
