@@ -1,8 +1,9 @@
 # Inventory padded identity key evidence
 
-Date: 2026-11-30  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-inventory-padded-identity-key-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-inventory-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1382
 
 ## Gap
 
@@ -33,12 +34,14 @@ different).
 
 ## Alone-OK
 
-Orthogonal to source_reference shape #1282, source slug #1281, reason-code slug
-#1279, actor_user_id #1280, transfer location/quantity #1277/#1278, reason/source
-allowlists #1259–#1276, other-reason notes #1275, evidence length bounds
-#370/#1261, ASCII-C operator-path pins, purchase-line #1238/#1250–#1258, and
-soft-null actor/time tips #1263–#1381. Does not rewrite `record_inventory_event`
-or `reject_inventory_event_mutation`.
+Orthogonal to restaurant-task #1383/#1508, supplier-delivery #1384/#1507,
+activity-event #1386/#1506, finding-decision #1385/#1505, mise-action
+#1387/#1504, source_reference shape #1282, source slug #1281, reason-code slug
+#1279, actor_user_id #1280, transfer location/quantity #1277/#1278,
+reason/source allowlists #1259–#1276, other-reason notes #1275, evidence length
+bounds #370/#1261, ASCII-C operator-path pins, purchase-line #1238/#1250–#1258,
+and soft-null actor/time tips #1263–#1381. Does not rewrite
+`record_inventory_event` or `reject_inventory_event_mutation`.
 
 Soft contested merge: none expected with length-only bounds (those reject
 oversized / blank-after-trim strings; this tip rejects padded shape). Soft
@@ -49,8 +52,7 @@ lines; fixtures already use trimmed identity keys.
 
 - `npm run typecheck` — passed
 - focused padded identity key suite — 8/8 passed
-- `npm test` — 691 pass-set / 684 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — Docker unavailable in this environment
+  (`inventoryPaddedIdentityKeyEvidence`)
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=10 committed from
+  assertion call sites
