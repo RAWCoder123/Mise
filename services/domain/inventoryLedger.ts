@@ -1,4 +1,8 @@
 import { COUNT_CLOCK_SKEW_TOLERANCE_MS, isTemporallyValidCount } from "./inventoryCountAuthority";
+import {
+  validateClientEventIdEvidence,
+  validateIdempotencyKeyEvidence
+} from "./inventoryIdentityKeyEvidence";
 import type { CanonicalOperationalUnit } from "./operationalMapping";
 
 export type InventoryEventType =
@@ -170,6 +174,16 @@ export function projectInventoryEvents(
 function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (!input.restaurantId.trim() || !input.inventoryItemId.trim()) return "missing_scope";
   if (!input.clientEventId.trim() || !input.idempotencyKey.trim()) return "missing_idempotency";
+  // Identity keys must already be trimmed (matches DB tip). Blankness stays
+  // with missing_idempotency above; padding invents a parallel unique identity.
+  const clientEventIdEvidence = validateClientEventIdEvidence({
+    clientEventId: input.clientEventId
+  });
+  if (clientEventIdEvidence) return clientEventIdEvidence;
+  const idempotencyKeyEvidence = validateIdempotencyKeyEvidence({
+    idempotencyKey: input.idempotencyKey
+  });
+  if (idempotencyKeyEvidence) return idempotencyKeyEvidence;
   if (!input.source.trim()) return "missing_source";
   if (!Number.isFinite(new Date(input.effectiveAt).getTime())) return "invalid_effective_at";
   // A physical count observes the present, so it may not be effective in the future.
