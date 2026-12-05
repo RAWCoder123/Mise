@@ -1,8 +1,9 @@
 # Supplier delivery padded identity key evidence
 
-Date: 2026-11-30  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-supplier-delivery-padded-identity-key-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-supplier-delivery-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1384
 
 ## Gap
 
@@ -36,8 +37,10 @@ with the hosted trim store.
 ## Alone-OK
 
 Orthogonal to inventory padded identity #1382, restaurant-task padded identity
-#1383, receive discrepancy product work (#670), and soft-null actor/time tips
-#1263–#1381. Does not rewrite `record_supplier_delivery`.
+#1383, activity-event #1386/#1506, finding-decision #1385/#1505, mise-action
+#1387/#1504, action-outcome #1388/#1503, receive discrepancy product work
+(#670), and soft-null actor/time tips #1263–#1381. Does not rewrite
+`record_supplier_delivery`.
 
 Soft contested merge: none expected with length-only bounds (those reject
 oversized / blank-after-trim strings; this tip rejects padded shape). Soft
@@ -48,9 +51,7 @@ touch with deliveries application path that previously trimmed explicit
 
 - `npm run typecheck` — passed
 - focused padded identity key suite — 7/7 passed
-  (`supplierDeliveryPaddedIdentityKeyEvidence`) plus inventory→order workflow
-- `npm test` — 690 pass-set / 683 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — Docker unavailable in this environment
+  (`supplierDeliveryPaddedIdentityKeyEvidence`)
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=10 committed from
+  assertion call sites
