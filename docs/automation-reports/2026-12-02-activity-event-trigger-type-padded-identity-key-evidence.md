@@ -1,8 +1,9 @@
 # Activity event trigger_type padded identity key evidence
 
-Date: 2026-12-02  
-Baseline: `origin/main` @ `78da7376`  
-PR tip: Fail closed blank or padded activity event trigger_type identity keys
+Date: 2026-12-05  
+Branch: `cursor/mise-activity-trigger-type-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1423
 
 ## Gap
 
@@ -30,15 +31,16 @@ correlation used for audit replay and filtering.
 
 ## Alone-OK
 
-Orthogonal to #1382–#1422 (including activity_events.idempotency_key #1386 and
-trigger_reference #1412). Soft additive with trigger_type cntrl locale pin
-#568 and ASCII-C pin #1201.
+Orthogonal to inventory #1382/#1509, restaurant-task #1383/#1508,
+supplier-delivery #1384/#1507, finding-decision #1385/#1505, activity-event
+idempotency #1386/#1506, mise-action #1387/#1504, and trigger_reference #1412.
+Soft additive with trigger_type cntrl locale pin #568 and ASCII-C pin #1201.
 
 ## Verification
 
 - `npm run typecheck` — passed
-- focused suite 4/4 — passed
-- `npm test` → 687 tests / 680 pass / 0 fail / 7 cancelled
-  (pre-existing `cancelledByParent` timeout suite; unrelated to this tip)
-- `npm run security:static` + `security:backend` + `design:static` — passed
-- Docker unavailable for `supabase:test`; plan derived from assertion call sites
+- focused suite — 4/4 passed
+  (`activityEventTriggerTypePaddedIdentityKeyEvidence`)
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=11 committed from
+  assertion call sites
