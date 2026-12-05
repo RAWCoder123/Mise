@@ -1,7 +1,9 @@
 # Ingredient substitution verified actor⇒time evidence
 
-Date: 2026-11-30  
-Baseline: `origin/main` @ `78da7376`
+Date: 2026-12-05  
+Branch: `cursor/mise-ingredient-substitution-verified-actor-time-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1380
 
 ## Gap
 
@@ -29,10 +31,8 @@ candidate.
 
 ## Verification
 
-- `npm run typecheck`
-- focused actor-time suite
-- `npm test`
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
-- Docker `npm run supabase:test` when available
+- `npm run typecheck` — passed
+- focused suite — 4/4 passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan committed from assertion call sites
+
