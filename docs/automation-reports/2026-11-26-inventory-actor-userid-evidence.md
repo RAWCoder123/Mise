@@ -1,8 +1,9 @@
 # Inventory actor_user_id INSERT evidence
 
-Date: 2026-11-26  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-inventory-actor-userid-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-inventory-actor-userid-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1280
 
 ## Gap
 
@@ -37,9 +38,7 @@ anonymization semantics.
 ## Verification
 
 - `npm run typecheck` — passed
-- focused actor-userid suite — 7/7 passed
-- `npm test` — 683 passed / 0 fail / 7 cancelled (inherited)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — not run in this environment
+- focused inventoryActorUserIdEvidence suite — 7/7 passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=8 committed from
+  assertion call sites
