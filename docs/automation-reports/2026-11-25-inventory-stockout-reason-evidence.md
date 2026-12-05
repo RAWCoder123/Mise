@@ -1,8 +1,9 @@
 # Inventory stockout reason evidence authority
 
-Date: 2026-11-25  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-stockout-reason-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-stockout-reason-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1271
 
 ## Gap
 
@@ -42,8 +43,5 @@ carrying its own allowlisted reason.
 
 - `npm run typecheck` — passed
 - focused stockout-evidence suite — 8/8 passed
-- `npm test` — 684 passed / 0 fail / 7 cancelled (inherited)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — not run in this environment
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan=8 committed from assertion call sites
