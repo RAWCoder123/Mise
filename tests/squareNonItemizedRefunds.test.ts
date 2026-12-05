@@ -10,7 +10,7 @@ import {
 } from "../supabase/functions/_shared/square.ts";
 
 const migration = readFileSync(
-  "supabase/migrations/20260903010000_square_non_itemized_refund_attention.sql",
+  "supabase/migrations/20261205130000_square_non_itemized_refund_attention.sql",
   "utf8",
 );
 const syncPos = readFileSync("supabase/functions/sync-pos-sales/index.ts", "utf8");
@@ -152,6 +152,7 @@ test("sync and webhook paths persist cash-refund attention through the additive 
   assert.match(webhooks, /service_record_square_non_itemized_refund_attention/i);
   assert.match(migration, /create or replace function private\.service_record_square_non_itemized_refund_attention/i);
   assert.match(migration, /nonItemizedRefundAttention/i);
+  assert.match(migration, /grant execute on function private\.service_record_square_non_itemized_refund_attention/i);
   assert.match(migration, /grant execute on function public\.service_record_square_non_itemized_refund_attention/i);
   assert.match(migration, /to service_role/i);
   assert.doesNotMatch(migration, /grant execute[\s\S]*non_itemized_refund_attention[\s\S]*authenticated/i);

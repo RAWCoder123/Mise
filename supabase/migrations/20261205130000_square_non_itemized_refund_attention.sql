@@ -161,6 +161,9 @@ revoke all on function public.service_record_square_non_itemized_refund_attentio
   uuid, uuid, uuid, uuid, integer, numeric, text[], date, date
 ) from public, anon, authenticated, service_role;
 
+grant execute on function private.service_record_square_non_itemized_refund_attention(
+  uuid, uuid, uuid, uuid, integer, numeric, text[], date, date
+) to service_role;
 grant execute on function public.service_record_square_non_itemized_refund_attention(
   uuid, uuid, uuid, uuid, integer, numeric, text[], date, date
 ) to service_role;
