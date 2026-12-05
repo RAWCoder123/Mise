@@ -1,6 +1,8 @@
-# Purchase-line → inventory-item links (2026-11-11)
+# Purchase-line → inventory-item links (ready re-cut 2026-12-05)
 
 ## Summary
+
+Ready re-cut of draft **#1250** onto current `origin/main` @ `78da7376`.
 
 Managers can explicitly verify a purchase-line `normalized_item_key` (optionally
 supplier-scoped) against a same-tenant inventory item, then optionally apply the
@@ -22,6 +24,16 @@ auto-binding.
 - More → Invoice item links operator UI (EN/ES/zh-Hans)
 - Domain exact-match suggestions only
 - Security inventory, export dataset, tenant allowlist, route smoke
+
+## Alone-OK
+
+Additive manager-verified identity bridge on the MISE-004C ledger. Sequenced
+after purchase-line browse (#1238/#1561) and before manual record (#1251),
+supersession (#1253), demo seed (#1254), Orders/Ask spend (#1255/#1256),
+attach (#1257), and alias (#1252). Orthogonal to inventory evidence tips and
+unmatched-credit Daily Brief findings (#1258/#1560).
+
+Close #1250 when this lands.
 
 ## Explicit non-goals
 
