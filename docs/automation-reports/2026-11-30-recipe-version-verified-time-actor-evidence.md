@@ -1,8 +1,9 @@
 # Recipe version verified time⇒actor evidence
 
-Date: 2026-11-30  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-recipe-version-verified-time-actor-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-recipe-version-verified-time-actor-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1377
 
 ## Gap
 
@@ -31,10 +32,7 @@ remain allowed.
 
 ## Verification
 
-- [x] `npm run typecheck`
-- [x] focused time-actor suite 4/4
-- [x] `npm test` (687 total / 680 pass / 0 fail / 7 cancelled)
-- [x] `npm run security:static`
-- [x] `npm run security:backend`
-- [x] `npm run design:static`
-- Docker unavailable for `npm run supabase:test` in this environment
+- `npm run typecheck` — passed
+- focused time-actor suite — 4/4 passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan committed from assertion call sites
