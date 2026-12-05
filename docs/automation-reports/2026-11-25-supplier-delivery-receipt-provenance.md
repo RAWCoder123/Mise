@@ -1,8 +1,9 @@
 # Fail closed forged supplier_delivery receipt sources
 
-Date: 2026-11-25  
-Baseline: `origin/main` @ `78da7376`  
-Scout: [Scout alone-OK product gaps](bc-06d48100-1a04-5259-99fe-809145c5b02a)
+Date: 2026-12-05  
+Branch: `cursor/mise-supplier-delivery-receipt-provenance-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1259
 
 ## Gap
 
@@ -19,19 +20,17 @@ moved on-hand.
   `supplier_deliveries(restaurant_id, id)`
 - Demo `recordInventoryEvent` mirrors the existence check as a terminal reject
 - Transport maps the hosted `22023` message ahead of generic matchers
-- pgTAP covers missing/non-UUID/unknown/cross-tenant reject and linked accept
+- pgTAP plan=8 from assertion call sites
 
-## Out of scope
+## Alone-OK
 
-- Count-session provenance (#388/#393)
-- Supplier_id stamps (#1241/#1243) and receipt path labels (#1244)
-- Receive discrepancy / FEFO stacks
-- Purchase-line invents (#1238/#1250–#1258)
+Orthogonal to receipt-source allowlist #1263/#1550 (this tip further binds
+`supplier_delivery` to a same-tenant delivery row), count-session provenance,
+supplier_id stamps, FEFO, and purchase-line tips.
 
 ## Verification
 
-- `npm run typecheck`
-- Focused provenance + ledger + transport tests
-- `npm test`
-- `npm run security:static`
-- `npm run security:backend`
+- `npm run typecheck` — passed
+- focused provenance + ledger suite — passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan=8 committed from assertion call sites
