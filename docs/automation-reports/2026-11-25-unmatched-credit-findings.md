@@ -1,7 +1,7 @@
 # Unmatched invoice-credit operational findings
 
-Date: 2026-11-25  
-Baseline: `origin/main` @ `78da7376`
+Date: 2026-12-05  
+Ready re-cut of draft **#1258** onto `origin/main` @ `78da7376`.
 
 ## Gap
 
@@ -22,12 +22,19 @@ invisible.
   `fetchPurchaseLineNetByItem`. A failed read omits the input (unknown) rather
   than claiming there are no unmatched credits.
 
+## Alone-OK
+
+Orthogonal to open purchase-line browse / attach / alias / correction stacks
+(#1238, #1250–#1257) and inventory evidence ready tips (#1536–#1559). Soft
+additive on Daily Brief findings only; does not change purchase authority or
+netting rules.
+
 ## Out of scope
 
 - Purchase-line browse UI (#1238)
 - Credit attach / alias / correction / inventory link stacks (#1250–#1257)
 - Activity recovery CTAs (sequenced after browse + correction)
-- FEFO / receipt expiration (#1237)
+- FEFO / receipt expiration (#1237 / #1539)
 
 ## Verification
 
