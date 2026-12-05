@@ -5,19 +5,19 @@ next Alone-OK MISE-004C consumer tip after credit attachments in the product
 sequence (migration timestamp `20260905120000` still applies before
 `20260906120000` regardless of PR merge order).
 
-## Ready PR Allow managers to alias purchase-line item keys for unmatched credits
-
-(Number assigned when the ready PR opens.)
-
-- Branch: `cursor/mise-purchase-line-item-key-aliases-ready`
-- Cherry-pick of #1252 (`28793ee0`) + report retarget
+## #1569 Allow managers to alias purchase-line item keys for unmatched credits
+- Branch: `cursor/mise-purchase-line-item-key-aliases-ready` @ `d066b168`
+- Cherry-pick of #1252 (`28793ee0` → `305a5b25`) + report retarget
 - Additive `purchase_line_item_key_aliases` ledger; one-hop only (no fuzzy,
   stemming, clustering, or transitive chains); manager alias/revoke RPCs;
   `list_purchase_line_net_by_item` applies aliases; demo/hosted parity;
   More hub UI (EN/ES/zh-Hans); export/security allowlists;
   domain/demo/migration/pgTAP tests
+- Evidence: typecheck; focused 12/12 (assertion call sites from source:
+  15+8+34); npm test 688/0/7 cancelled; security static/backend; design static
+- Close #1252 when merged
 - Merge **after** #1568 in the ready-cut product sequence (or anytime after
-  #1562 inventory links); close #1252 when merged
+  #1562 inventory links)
 
 ## Alone-OK
 
