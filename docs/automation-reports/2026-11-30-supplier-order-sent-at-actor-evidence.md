@@ -1,8 +1,9 @@
 # Supplier order sent_at⇒sent_by evidence
 
-Date: 2026-11-30  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-supplier-order-sent-at-actor-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-supplier-order-sent-at-actor-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1371
 
 ## Gap
 
@@ -29,10 +30,8 @@ tips land. Null-time inserts and mark-sent UPDATEs remain allowed.
 
 ## Verification
 
-- `npm run typecheck`: passed
-- focused sent-at-actor suite: 4/4 passed
-- `npm test`: 687 total / 680 pass / 0 fail / 7 cancelled
-- `npm run security:static`: passed
-- `npm run security:backend`: passed
-- `npm run design:static`: passed
-- Docker unavailable for `npm run supabase:test` in this environment
+- `npm run typecheck` — passed
+- focused suite — 4/4 passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan committed from assertion call sites
+
