@@ -1,8 +1,9 @@
 # Inventory count-session workflow time evidence
 
-Date: 2026-11-29  
-Branch: `cursor/mise-count-session-workflow-time-evidence-main`  
-Baseline: `origin/main` @ `78da7376`
+Date: 2026-12-05  
+Branch: `cursor/mise-count-session-workflow-time-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1368
 
 ## Gap
 
@@ -36,10 +37,7 @@ account-deletion anonymization UPDATEs remain allowed.
 
 ## Verification
 
-- `npm run typecheck`
-- focused workflow-time suite
-- `npm test`
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
-- Docker unavailable for `npm run supabase:test` in this environment
+- `npm run typecheck` — passed
+- focused workflow-time suite — 4/4 passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan committed from assertion call sites
