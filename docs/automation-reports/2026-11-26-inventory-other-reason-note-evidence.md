@@ -1,8 +1,9 @@
-# Inventory other-reason note evidence (2026-11-26)
+# Inventory other-reason note evidence
 
-Date: 2026-11-26  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-other-reason-note-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-other-reason-note-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1275
 
 ## Gap
 
@@ -43,10 +44,7 @@ Does not touch `app/inventory/[id].tsx`, `i18n/catalog.ts`, or
 
 ## Verification
 
-- `npm run typecheck`
-- focused other-reason note suite
-- `npm test`
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
-- `npm run supabase:test` — not run in this environment
+- `npm run typecheck` — passed
+- focused other-reason note suite — 8/8 passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan=10 committed from assertion call sites
