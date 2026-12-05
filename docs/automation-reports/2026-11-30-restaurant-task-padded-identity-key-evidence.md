@@ -1,8 +1,9 @@
 # Restaurant task padded identity key evidence
 
-Date: 2026-11-30  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-restaurant-task-padded-identity-key-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-restaurant-task-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of draft #1383
 
 ## Gap
 
@@ -36,10 +37,11 @@ provenance label beside null / the trimmed reference.
 
 ## Alone-OK
 
-Orthogonal to inventory padded identity #1382, inventory source_reference
-#1282, COLLATE/ASCII-C restaurant_tasks pins (#455/#498–#505), cancel-task
-product work (#378), and soft-null actor/time tips #1263–#1381. Does not
-rewrite `create_restaurant_task`.
+Orthogonal to inventory padded identity #1382, supplier-delivery #1384/#1507,
+activity-event #1386/#1506, finding-decision #1385/#1505, mise-action
+#1387/#1504, inventory source_reference #1282, COLLATE/ASCII-C restaurant_tasks
+pins (#455/#498–#505), cancel-task product work (#378), and soft-null
+actor/time tips #1263–#1381. Does not rewrite `create_restaurant_task`.
 
 Soft contested merge: none expected with length-only bounds (those reject
 oversized / blank-after-trim strings; this tip rejects padded shape). Soft
@@ -51,8 +53,6 @@ fixture that previously padded `clientTaskId` (now fail-closed).
 - `npm run typecheck` — passed
 - focused padded identity key suite — 16/16 passed
   (`restaurantTaskPaddedIdentityKeyEvidence` + `restaurantTasks`)
-- `npm test` — 691 pass-set / 684 pass / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — Docker unavailable in this environment
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=10 committed from
+  assertion call sites
