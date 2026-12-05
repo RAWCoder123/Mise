@@ -1,8 +1,9 @@
 # Purchase-line raw_item_description unpadded evidence
 
-Date: 2026-11-26  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-purchase-line-raw-description-unpadded-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-purchase-line-raw-description-unpadded-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1285
 
 ## Gap
 
@@ -33,17 +34,18 @@ store even when the normalized key still agrees.
 ## Alone-OK
 
 Orthogonal to purchase-line feature stack #1238/#1250–#1258, document-reference
-#1283, unit/pack unpadded #1284, cntrl locale pin #414, ASCII-C pin #859, and
-inventory security tips #1259–#1282. Does not rewrite `ingest_purchase_lines` or
+#1283/#1518, unit/pack unpadded #1284/#1520, normalized_item_key #1286/#1519,
+cntrl locale pin #414, ASCII-C pin #859, and inventory security tips
+#1259–#1282/#1517. Does not rewrite `ingest_purchase_lines` or
 `append_purchase_line`. Constraint name is separate from the existing
-length/cntrl CHECKs.
+length/cntrl CHECKs. Soft-sequential with #1284/#1520 and #1286/#1519 on
+`purchaseLines.ts`.
 
 ## Verification
 
 - `npm run typecheck` — passed
 - focused raw-description unpadded suite — 4/4 passed
-- `npm test` — 687 passed / 0 fail / 0 cancelled
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — not run in this environment
+  (`purchaseLineRawDescriptionUnpaddedEvidence`)
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=10 committed from
+  assertion call sites
