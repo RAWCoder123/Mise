@@ -1,8 +1,9 @@
 # Inventory reason_code slug evidence
 
-Date: 2026-11-26  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-reason-code-slug-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-reason-code-slug-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1279
 
 ## Gap
 
@@ -47,8 +48,5 @@ taxonomies, or rewrite legacy rows.
 
 - `npm run typecheck` — passed
 - focused reason-code-slug suite — 7/7 passed
-- `npm test` — 683 passed / 0 fail / 7 cancelled (inherited)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — not run in this environment
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan=10 committed from assertion call sites
