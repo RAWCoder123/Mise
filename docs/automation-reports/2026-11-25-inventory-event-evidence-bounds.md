@@ -1,4 +1,9 @@
-# Bound inventory event evidence fields (2026-11-25)
+# Bound inventory event evidence fields
+
+Date: 2026-12-05  
+Branch: `cursor/mise-inventory-event-evidence-bounds-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1261
 
 ## Gap
 
@@ -24,12 +29,12 @@ free-text and permanently enlarge the append-only ledger—including
 Does not overlap forged Mise attribution (#1260), supplier_delivery provenance
 (#1259), count-session authority (#388/#393), correction supersede (#394/#395),
 usage/adjustment evidence (#396), or the purchase-line invent stack.
+Orthogonal to reason-code slug #1279/#ready and source slug #1281/#ready; soft
+additive with blank source_reference #1517 (shape vs length).
 
 ## Verification
 
-- `npm run typecheck`
-- focused evidence-bounds / ledger / transport tests
-- `npm test`
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
+- `npm run typecheck` — passed
+- focused evidence-bounds / ledger / transport — 17/17 passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan committed from assertion call sites
