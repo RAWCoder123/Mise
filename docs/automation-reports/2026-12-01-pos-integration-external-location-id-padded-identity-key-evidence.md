@@ -1,8 +1,9 @@
 # POS integration external_location_id padded identity key evidence
 
-Date: 2026-12-01  
-Baseline: `origin/main` @ `78da7376`  
-PR tip: Fail closed blank or padded POS integration external_location_id identity keys
+Date: 2026-12-05  
+Branch: `cursor/mise-pos-integration-external-location-id-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1409
 
 ## Gap
 
@@ -30,13 +31,14 @@ resolution.
 ## Alone-OK
 
 Orthogonal to #1382–#1408 (including pos_locations.external_location_id #1394
-and pos_integrations.sync_cursor #1408). Soft additive with
+/#1496 and pos_integrations.sync_cursor #1408/#1479). Soft additive with
 external_location_id locale pin #466.
 
 ## Verification
 
-- `npm run typecheck`
-- focused suite 4/4
-- `npm test`
-- `npm run security:static` + `security:backend` + `design:static`
-- Docker unavailable for `supabase:test`; plan derived from assertion call sites
+- `npm run typecheck` — passed
+- focused suite — 4/4 passed
+  (`posIntegrationExternalLocationIdPaddedIdentityKeyEvidence`)
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=11 committed from
+  assertion call sites
