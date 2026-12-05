@@ -1,8 +1,9 @@
 # Restaurant memory decision time⇒actor evidence
 
-Date: 2026-11-30  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-restaurant-memory-decision-time-actor-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-restaurant-memory-decision-time-actor-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1373
 
 ## Gap
 
@@ -30,10 +31,8 @@ pgTAP assertion needs updating.
 
 ## Verification
 
-- `npm run typecheck`
-- focused time-actor suite
-- `npm test`
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
-- Docker unavailable for `npm run supabase:test` in this environment
+- `npm run typecheck` — passed
+- focused suite — 4/4 passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan committed from assertion call sites
+
