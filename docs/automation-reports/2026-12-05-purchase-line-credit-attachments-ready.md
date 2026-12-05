@@ -4,15 +4,15 @@ Prior hour ready cut: #1567 Ask Mise invoice purchase evidence. This hour
 ready-cuts the next Alone-OK MISE-004C consumer tip in sequence: draft #1257.
 
 ## #1568 Allow managers to attach unlinked invoice credits to purchase lines
-
-(Number assigned when the ready PR opens.)
-
-- Branch: `cursor/mise-purchase-line-credit-attachments-ready`
-- Cherry-pick of #1257 (`fde0559c`) + report retarget
+- Branch: `cursor/mise-purchase-line-credit-attachments-ready` @ `89648255`
+- Cherry-pick of #1257 (`fde0559c` → `84e6bff8`) + report retarget
 - Additive `purchase_line_credit_attachments` ledger; document-stated
   `credits_line_id` stays immutable; manager attach/revoke RPCs; demo/hosted
   parity; More hub UI (EN/ES/zh-Hans); export/security allowlists;
   domain/demo/migration/pgTAP tests
+- Evidence: typecheck; focused 13/13 (assertion call sites from source:
+  14+16+36); npm test 689/0/7 cancelled; security static/backend; design static
+- Close #1257 when merged
 - Merge **after** #1567 (Ask Mise invoice purchase evidence), then before #1252
 
 ## Alone-OK
