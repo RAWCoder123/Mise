@@ -1,8 +1,9 @@
 # Inventory transfer location evidence
 
-Date: 2026-11-26  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-transfer-location-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-transfer-location-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1277
 
 ## Gap
 
@@ -29,21 +30,16 @@ history station provenance.
 
 ## Alone-OK
 
-Orthogonal to transfer-source allowlist #1269 (accepts `transfer_inventory`
-source), transfer-reason #1276 (accepts `station_transfer`; this tip only
-gates location metadata), storage-transfer productization #1100/#215 (stamps
-the same from/to keys; this guard accepts that shape without creating
-`storage_locations` or FK-checking them), waste/stockout/correction reason
-tips, and purchase-line #1238/#1250–#1258. Contested merge: #1276 / #1269
-accept fixtures that mint transfer with `metadata: {}` need distinct UUID
-from/to location ids once this tip lands.
+Orthogonal to transfer-source #1269/#1553, transfer-reason #1276/#1544,
+transfer quantity_moved #1278/#1549, and storage-transfer productization
+#1100/#215 (this tip does not create `storage_locations` or FK-check them).
+Contested merge: #1544/#1553 accept fixtures with `metadata: {}` need distinct
+UUID from/to location ids once this tip lands — merge after those source/reason
+tips, or update their fixtures in the same queue.
 
 ## Verification
 
 - `npm run typecheck` — passed
-- focused transfer-location suite — 8/8 passed
-- `npm test` — 684 passed / 0 fail / 7 cancelled (inherited)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — not run in this environment
+- focused transfer-location suite — passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan=9 committed from assertion call sites
