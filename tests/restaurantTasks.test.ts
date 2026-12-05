@@ -62,7 +62,7 @@ test("normalizes a structured shared task and preserves service-window context",
 test("create normalization bounds and deduplicates task dependencies", () => {
   const input = normalizeCreateRestaurantTaskInput({
     restaurantId: " restaurant-a ",
-    clientTaskId: " client-task-1 ",
+    clientTaskId: "client-task-1",
     title: "  Confirm   chicken count  ",
     serviceWindow: "custom",
     windowStart: "2026-08-02T19:00:00Z",
@@ -71,10 +71,40 @@ test("create normalization bounds and deduplicates task dependencies", () => {
     checklist: [{ label: "Record physical count" }],
     dependencyIds: ["task-a", "task-a", "task-b"]
   });
+  assert.equal(input.clientTaskId, "client-task-1");
   assert.equal(input.title, "Confirm chicken count");
   assert.equal(input.windowStart, "2026-08-02T19:00:00.000Z");
   assert.deepEqual(input.dependencyIds, ["task-a", "task-b"]);
   assert.equal(input.requiredRole, "member");
+});
+
+test("create normalization rejects padded client task ids and source references", () => {
+  assert.throws(
+    () => normalizeCreateRestaurantTaskInput({
+      restaurantId: "restaurant-a",
+      clientTaskId: " client-task-1 ",
+      title: "Confirm chicken count"
+    }),
+    /client task id must be non-blank and unpadded/i
+  );
+  assert.throws(
+    () => normalizeCreateRestaurantTaskInput({
+      restaurantId: "restaurant-a",
+      clientTaskId: "client-task-1",
+      title: "Confirm chicken count",
+      sourceReference: "  inventory-risk:item-1  "
+    }),
+    /source reference must be non-blank and unpadded/i
+  );
+  assert.throws(
+    () => normalizeCreateRestaurantTaskInput({
+      restaurantId: "restaurant-a",
+      clientTaskId: "client-task-1",
+      title: "Confirm chicken count",
+      sourceReference: "   "
+    }),
+    /source reference must be non-blank and unpadded/i
+  );
 });
 
 test("custom service windows require a valid bounded interval", () => {
