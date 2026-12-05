@@ -1,8 +1,9 @@
 # Finding decision finding_id padded identity key evidence
 
-Date: 2026-12-02  
-Baseline: `origin/main` @ `78da7376`  
-PR tip: Fail closed blank or padded finding-decision finding_id identity keys
+Date: 2026-12-05  
+Branch: `cursor/mise-finding-decision-finding-id-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1422
 
 ## Gap
 
@@ -29,14 +30,17 @@ audit replay, filtering, and manager-feedback matching.
 
 ## Alone-OK
 
-Orthogonal to #1382–#1421 (including finding-decision client/idempotency
-padded identity #1385). Soft additive with finding_id locale/shape pin #442.
+Orthogonal to inventory #1382/#1509, restaurant-task #1383/#1508,
+supplier-delivery #1384/#1507, finding-decision client/idempotency
+#1385/#1505, activity-event #1386/#1506, mise-action #1387/#1504, and
+activity trigger_type #1423/#1510. Soft additive with finding_id locale/shape
+pin #442.
 
 ## Verification
 
 - `npm run typecheck` — passed
-- focused suite 4/4 — passed
-- `npm test` → 687 tests / 680 pass / 0 fail / 7 cancelled
-  (pre-existing `cancelledByParent` timeout suite; unrelated to this tip)
-- `npm run security:static` + `security:backend` + `design:static` — passed
-- Docker unavailable for `supabase:test`; plan derived from assertion call sites
+- focused suite — 4/4 passed
+  (`findingDecisionFindingIdPaddedIdentityKeyEvidence`)
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=11 committed from
+  assertion call sites
