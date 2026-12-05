@@ -1,8 +1,9 @@
 # Inventory waste reason evidence authority
 
-Date: 2026-11-25  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-waste-reason-evidence-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-waste-reason-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1270
 
 ## Gap
 
@@ -37,8 +38,5 @@ stacks, and purchase-line #1238/#1250–#1258. Does not touch
 
 - `npm run typecheck` — passed
 - focused waste-evidence + deliveryHistory suite — 12/12 passed
-- `npm test` — 684 passed / 0 fail / 7 cancelled (inherited)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — not run in this environment
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan=8 committed from assertion call sites
