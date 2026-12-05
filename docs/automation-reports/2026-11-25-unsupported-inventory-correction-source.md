@@ -1,8 +1,9 @@
 # Unsupported inventory correction source allowlist
 
-Date: 2026-11-25  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-correction-source-allowlist-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-correction-source-allowlist-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1272
 
 ## Gap
 
@@ -22,29 +23,20 @@ Activity / history write-path provenance.
 - Transport maps hosted `22023` “correction source” ahead of the generic
   evidence matcher so the device outbox settles terminally.
 - Existing ledger correction fixtures stamp `operator_correction`.
-- Dedicated pgTAP plan=8 (assert call sites counted from source).
+- Dedicated pgTAP plan=8 from assertion call sites.
 
 ## Alone-OK
 
-Orthogonal to:
-
-- orphan supersede (#394) and exact-reverse (#395)
-- product correction writers (#345/#350)
-- operator_* / event_type match (#1264)
-- other event-type source allowlists (#1259–#1269)
-- purchase-line stack (#1238/#1250–#1258)
-
-Does not touch UI, i18n, or `miseValidation`.
+Orthogonal to other event-type source allowlists (#1263–#1269 / #1546–#1554),
+operator_* / event match #1264/#1554, product correction writers #345/#350,
+and purchase-line tips. Does not touch UI, i18n, or `miseValidation`.
 
 ## Verification
 
-- `npm run typecheck`
-- focused `tests/unsupportedInventoryCorrectionSource.test.ts` + ledger suite
-- `npm test`
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
-- `npm run supabase:test` not run in this environment (no Docker)
+- `npm run typecheck` — passed
+- focused correction-source + ledger suite — passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan=8 committed from assertion call sites
 
 ## Classification
 
