@@ -1,8 +1,9 @@
 # Purchase-line unit/pack unpadded evidence
 
-Date: 2026-11-26  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-purchase-line-unit-pack-unpadded-main`
+Date: 2026-12-05  
+Branch: `cursor/mise-purchase-line-unit-pack-unpadded-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1284
 
 ## Gap
 
@@ -35,17 +36,17 @@ similarly splits pack-unit dimension checks and provenance.
 ## Alone-OK
 
 Orthogonal to purchase-line feature stack #1238/#1250–#1258, document-reference
-#1283, cntrl locale pin #414, inventory blank source_reference #1282, and
-ASCII-C / length-only tips. Does not rewrite `ingest_purchase_lines` or
+#1283/#1518, normalized_item_key #1286/#1519, raw-description #1285, cntrl
+locale pin #414, inventory blank source_reference #1282/#1517, and ASCII-C /
+length-only tips. Does not rewrite `ingest_purchase_lines` or
 `append_purchase_line`. Constraint names are separate from the existing
-length/cntrl CHECKs.
+length/cntrl CHECKs. Soft-sequential with #1286/#1519 on `purchaseLines.ts`.
 
 ## Verification
 
 - `npm run typecheck` — passed
 - focused unit/pack unpadded suite — 5/5 passed
-- `npm test` — 681 passed / 0 fail / 7 cancelled (inherited withTimeout)
-- `npm run security:static` — passed
-- `npm run security:backend` — passed
-- `npm run design:static` — passed
-- `npm run supabase:test` — not run in this environment
+  (`purchaseLineUnitPackUnpaddedEvidence`)
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=12 committed from
+  assertion call sites
