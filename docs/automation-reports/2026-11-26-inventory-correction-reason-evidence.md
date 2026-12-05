@@ -1,4 +1,9 @@
-# 2026-11-26 — Inventory correction reason evidence
+# Inventory correction reason evidence
+
+Date: 2026-12-05  
+Branch: `cursor/mise-correction-reason-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1274
 
 ## Gap
 
@@ -31,9 +36,7 @@ exact-reverse #395, waste/stockout reason tips #1270/#1271, and purchase-line
 
 ## Verification
 
-- `npm run typecheck`
-- focused correction-reason + ledger suite
-- `npm test`
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
+- `npm run typecheck` — passed
+- focused correction-reason suite — 8/8 passed
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; pgTAP plan=8 committed from assertion call sites
