@@ -1,8 +1,9 @@
 # Activity event error_code padded identity key evidence
 
-Date: 2026-12-02  
-Baseline: `origin/main` @ `78da7376`  
-PR tip: Fail closed blank or padded activity event error_code identity keys
+Date: 2026-12-05  
+Branch: `cursor/mise-activity-error-code-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1417
 
 ## Gap
 
@@ -28,16 +29,19 @@ failure classification.
 
 ## Alone-OK
 
-Orthogonal to #1382–#1416 (including activity_events.idempotency_key #1386,
-activity_events.trigger_reference #1412, activity_events.related_entity_id
-#1414, activity_events.sequence_id #1415, and
-activity_events.related_entity_type #1416). Soft additive with
-activity_events.error_code cntrl locale pin #575.
+Orthogonal to inventory #1382/#1509, restaurant-task #1383/#1508,
+supplier-delivery #1384/#1507, finding-decision #1385/#1505, activity-event
+#1386/#1506, mise-action #1387/#1504, activity trigger_reference #1412/#1481,
+activity related_entity/sequence tips #1414–#1416/#1477–#1479, mise action
+error_code #1418, finding_id #1422/#1511, and activity trigger_type
+#1423/#1510. Soft additive with activity_events.error_code cntrl locale pin
+#575.
 
 ## Verification
 
-- `npm run typecheck`
-- focused suite 4/4
-- `npm test`
-- `npm run security:static` + `security:backend` + `design:static`
-- Docker unavailable for `supabase:test`; plan derived from assertion call sites
+- `npm run typecheck` — passed
+- focused suite — 4/4 passed
+  (`activityEventErrorCodePaddedIdentityKeyEvidence`)
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=11 committed from
+  assertion call sites
