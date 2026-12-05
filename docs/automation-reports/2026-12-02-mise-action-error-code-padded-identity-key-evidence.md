@@ -1,8 +1,9 @@
 # Mise action error_code padded identity key evidence
 
-Date: 2026-12-02  
-Baseline: `origin/main` @ `78da7376`  
-PR tip: Fail closed blank or padded mise action error_code identity keys
+Date: 2026-12-05  
+Branch: `cursor/mise-actions-error-code-padded-identity-key-evidence-ready`  
+Base: `origin/main` @ `78da7376`  
+Ready re-cut of #1418
 
 ## Gap
 
@@ -28,15 +29,18 @@ operator-facing failure classification.
 
 ## Alone-OK
 
-Orthogonal to #1382–#1417 (including mise_actions.idempotency_key #1387,
-mise_actions.trigger_reference #1410, mise_actions.rollback_reference #1411,
-and activity_events.error_code #1417). Soft additive with mise_actions.error_code
+Orthogonal to inventory #1382/#1509, restaurant-task #1383/#1508,
+supplier-delivery #1384/#1507, finding-decision #1385/#1505, activity-event
+#1386/#1506, mise-action #1387/#1504, activity error_code #1417, finding_id
+#1422/#1511, activity trigger_type #1423/#1510, and supplier email
+last_error_code #1419/#1512. Soft additive with mise_actions.error_code
 COLLATE C pins #441 / #449 and failure evidence #1305.
 
 ## Verification
 
-- `npm run typecheck`
-- focused suite 4/4
-- `npm test`
-- `npm run security:static` + `security:backend` + `design:static`
-- Docker unavailable for `supabase:test`; plan derived from assertion call sites
+- `npm run typecheck` — passed
+- focused suite — 4/4 passed
+  (`miseActionErrorCodePaddedIdentityKeyEvidence`)
+- `npm run security:static` + `security:backend` — passed
+- `npm run supabase:test` — Docker unavailable; plan=11 committed from
+  assertion call sites
