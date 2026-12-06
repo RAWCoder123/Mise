@@ -1,4 +1,6 @@
-# Delivery history receipt source labels (2026-11-10)
+# Delivery history receipt source labels (ready re-cut 2026-12-06)
+
+Ready re-cut of draft **#1244** onto `origin/main` @ `78da7376`.
 
 ## Defect
 
@@ -18,8 +20,10 @@ already carries `supplierName`.
 
 ## Alone-OK
 
-Does not stamp `supplier_id` (#1241 / #1243), change receive quantities (#392),
-add conflict guards (#267), or invent lot expiration (#1237). Soft-read only.
+Does not stamp `supplier_id` (#1241 / #1593, #1243 / #1594), change receive
+quantities (#392), add conflict guards (#267), or invent lot expiration
+(#1237 / #1539). Soft-read only. Soft-additive with receipt attribution and
+expiration tips that also touch Log Delivery / delivery history.
 
 ## Verification
 
