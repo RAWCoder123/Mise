@@ -37,7 +37,10 @@ pattern for closeout phases and does not cover this caller.
 
 ## Verification
 
-- Focused `tests/dailyPhaseBrief.test.ts`
-- `npm run typecheck`
-- `npm run security:static` / `security:backend`
-- `npm test`
+- Focused `tests/dailyPhaseBrief.test.ts` timezone proof: pass
+  (assert call sites counted from source: 26)
+- `npm run typecheck`: pass
+- `npm run security:static` / `security:backend`: pass
+- `npm run design:static`: pass
+- `npm test`: 684 total / 677 pass / 0 fail / 7 cancelled
+  (inherited recalculationCycles)
