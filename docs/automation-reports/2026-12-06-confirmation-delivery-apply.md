@@ -1,4 +1,7 @@
-# Apply supplier confirmation delivery dates (2026-09-02)
+# Apply supplier confirmation delivery dates (2026-12-06)
+
+Ready re-cut of draft #352 (`801015c3`) onto current `origin/main`
+(`78da7376`) for merge-queue consideration. Close #352 when this merges.
 
 ## Summary
 Managers can apply an acknowledged/changed supplier confirmation's
@@ -19,13 +22,14 @@ confirmed date onto `supplier_orders`. `#294` only edits draft dates;
   parity; Orders detail CTA when a candidate exists.
 - EN / ES / zh-Hans copy.
 
-## Verification
-- `npm run typecheck`
-- `npm test` (targeted confirmation apply suites + full suite)
-- `npm run security:static`
-- `npm run design:static`
+## Alone-OK
+Orthogonal to delivery-evidence timezone fail-closed (#1572 / #1010), Orders
+sent-lane badges (#1571), purchase-line ready queue, FEFO (#1539), and contested
+receive stacks. Does not invent confirmation timestamps; only applies existing
+acknowledged/changed evidence onto sent orders.
 
 ## Notes
 - Hosted tenants need the additive migration deployed before the apply RPC works.
 - Recording confirmations remains `#336` / service-role integration path; this tip
   only applies dates from existing confirmation evidence.
+- Leaves Orders detail delivery-evidence `receivedAt` timezone inventing to #1572.
