@@ -1,4 +1,7 @@
-# Orders delivery-evidence timezone fail-closed (2026-11-01)
+# Orders delivery-evidence timezone fail-closed (2026-12-06)
+
+Ready re-cut of draft #1010 (`ef27afb6`) onto current `origin/main`
+(`78da7376`) for merge-queue consideration. Close #1010 when this merges.
 
 ## Defect
 
@@ -34,3 +37,8 @@ Owns Orders detail delivery-evidence `receivedAt` timezone fail-closed only.
 Does **not** own localized date strip inventing (#999), operating-date util
 (#1001), demo dataset rebuild (#1009), or other tipped timezone/currency
 surfaces.
+
+## Alone-OK
+
+Read-only presentation fail-closed. Does not change receive mutations, delivery
+date authority, confirmation apply (#352), or other Orders detail stacks.
