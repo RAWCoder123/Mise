@@ -62,7 +62,9 @@ export function buildSupplierSpendTrend(
   if (!normalizedRestaurantId) return [];
 
   const limit = pointLimit(options);
-  const timeZone = options.timeZone ?? "UTC";
+  // Fail closed before toDateKeyInTimeZone can invent a UTC calendar day for
+  // omitted, empty, Unicode-padded, or otherwise invalid restaurant timezones.
+  const timeZone = requireRestaurantTimeZone(options.timeZone);
 
   const unitCostByItemId = new Map<string, number>();
   inventoryItems.forEach((item) => {
@@ -206,4 +208,22 @@ export function resolveSupplierSpendTrend(input: {
       options
     )
   };
+}
+
+/**
+ * Fail closed before `toDateKeyInTimeZone` can silently invent a UTC calendar
+ * day. Emptiness uses `.trim()` only as a Boolean gate; Intl validates the raw
+ * IANA value so Unicode padding cannot invent a usable restaurant timezone.
+ * Do not default omitted zones to `"UTC"`.
+ */
+function requireRestaurantTimeZone(timeZone: string | undefined): string {
+  if (typeof timeZone !== "string" || !timeZone.trim()) {
+    throw new Error("Supplier spend trend requires a restaurant timezone.");
+  }
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date(0));
+  } catch {
+    throw new Error("Supplier spend trend requires a valid restaurant timezone.");
+  }
+  return timeZone;
 }
