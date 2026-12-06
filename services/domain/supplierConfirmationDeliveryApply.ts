@@ -63,16 +63,40 @@ export interface SupplierConfirmationDeliveryApplyCandidate {
 const APPLYABLE_STATUSES = new Set<SupplierConfirmationStatus>(["acknowledged", "changed"]);
 
 /**
+ * Restaurant-local calendar day for confirmation delivery-date apply.
+ *
+ * Fail closed before a blank-timezone UTC fallback can invent a calendar day
+ * near timezone boundaries, and before Unicode-padded or otherwise invalid IANA
+ * names can reach formatters that strip the rejected zone and invent a UTC day.
+ * Emptiness uses `.trim()` only as a Boolean gate; Intl validates the raw value.
+ * Do not Unicode-trim into a clean IANA identity.
+ */
+export function restaurantTimeZoneForConfirmationDeliveryApply(
+  timeZone: string | null | undefined
+): string {
+  if (typeof timeZone !== "string" || !timeZone.trim()) {
+    throw new Error("Confirmation delivery apply requires a restaurant timezone.");
+  }
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date(0));
+  } catch {
+    throw new Error("Confirmation delivery apply requires a valid restaurant timezone.");
+  }
+  return timeZone;
+}
+
+/**
  * Converts a confirmation timestamp into the restaurant's calendar delivery date.
- * Returns null when the timestamp or timezone cannot form a YYYY-MM-DD key.
+ * Returns null when the timestamp cannot form a YYYY-MM-DD key.
+ * Missing or invalid restaurant timezones fail closed instead of inventing UTC.
  */
 export function deliveryDateKeyFromConfirmationAt(
   expectedDeliveryAt: string,
   timeZone: string
 ): string | null {
   const stamp = expectedDeliveryAt.trim();
-  const zone = timeZone.trim() || "UTC";
   if (!stamp) return null;
+  const zone = restaurantTimeZoneForConfirmationDeliveryApply(timeZone);
   const parsed = Date.parse(stamp);
   if (!Number.isFinite(parsed)) return null;
   const key = toDateKeyInTimeZone(new Date(parsed), zone);
