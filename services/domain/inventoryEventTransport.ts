@@ -212,6 +212,9 @@ function normalizeMetadata(value: unknown): Readonly<Record<string, unknown>> {
 
 function rejectionReason(message: string) {
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
+  // More specific quantity messages must precede the generic "quantity" match so
+  // scale rejections stay terminal with a distinct reason.
+  if (message.includes("quantity scale")) return "invalid_quantity_scale";
   if (message.includes("quantity")) return "invalid_quantity";
   if (message.includes("event type")) return "unsupported_event_type";
   if (message.includes("evidence")) return "incomplete_evidence";
