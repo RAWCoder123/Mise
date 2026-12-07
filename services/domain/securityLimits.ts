@@ -12,6 +12,12 @@ export const STRUCTURED_AI_INSIGHT_MAX_BYTES = 16 * 1024;
 /** Matches operator inventory quantity ceilings and ledger insert magnitude guard. */
 export const INVENTORY_EVENT_QUANTITY_MAX = 1_000_000;
 /**
+ * Maximum fractional decimal places allowed on inventory_events.quantity.
+ * Six places matches established canonical conversion rounding (round(..., 6))
+ * while rejecting floating-point dust that pollutes append-only ledger history.
+ */
+export const LEDGER_QUANTITY_MAX_SCALE = 6;
+/**
  * Maximum age of inventory_events.effective_at relative to the accept clock.
  * Blocks epoch/year-bug timestamps and absurdly delayed backdating while still
  * allowing multi-week offline outbox sync and late delivery/waste logging.

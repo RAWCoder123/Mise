@@ -77,7 +77,7 @@ test("operator inventoryQuantity ceiling matches ledger magnitude constant", () 
 
 test("transport maps oversized quantity ahead of the generic quantity matcher", () => {
   const oversizedArm = transport.match(
-    /quantity exceeds supported limits[\s\S]{0,120}quantity_too_large[\s\S]{0,80}includes\("quantity"\)/
+    /quantity exceeds supported limits[\s\S]{0,120}quantity_too_large[\s\S]{0,120}includes\("quantity"\)/
   );
   assert.ok(
     oversizedArm,
