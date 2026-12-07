@@ -41,6 +41,7 @@ import { computeForecastConfidence } from "./forecastConfidence";
 import { computeHistorySampleDaysFact } from "./historySampleDaysFact";
 import { computeMappedTodayUsage } from "./mappedTodayUsage";
 import { computeSuggestedOrderQuantityFact } from "./suggestedOrderQuantityFact";
+import { computeWasteRiskProbability } from "./wasteRiskProbability";
 import {
   dayResolutionConsumptionIsAfterCount,
   missingInventoryCountEvidence,
@@ -554,6 +555,11 @@ export function buildInventoryPrediction(
     countAgeHours: countEvidence.countAgeHours,
     isTemporallyAuthoritative
   });
+  const wasteRiskProbability = computeWasteRiskProbability({
+    projectedQuantity,
+    averageDailyUsage,
+    contaminatedProjection
+  });
 
   return {
     averageDailyUsage,
@@ -574,6 +580,7 @@ export function buildInventoryPrediction(
     suggestedOrderQuantityFact,
     demandIntensityRatio,
     forecastConfidence,
+    wasteRiskProbability,
     suggestedAction,
     urgency,
     basis,
