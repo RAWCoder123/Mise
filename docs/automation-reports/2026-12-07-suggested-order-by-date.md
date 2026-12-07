@@ -17,6 +17,8 @@ operators see when to order, not only how much.
   rate, or no positive order quantity)
 - `InventoryPrediction.suggestedOrderByDate` + `daysUntilSuggestedOrder`
 - Inventory detail fact + localized explanation (EN / ES / zh-Hans)
+- Display uses UTC noon + `timeZone: "UTC"` so the calendar key does not shift
+  when the restaurant timezone is west of UTC (same pattern as #1599)
 - Focused domain + prediction wiring tests
 - No migration. Alone-OK on `main` beside open inventory tip stacks.
 
