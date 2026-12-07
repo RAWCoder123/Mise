@@ -14,7 +14,7 @@ import { foldPurchaseLineAccents } from "../services/domain/purchaseLines";
 
 const migration = readFileSync(
   new URL(
-    "../supabase/migrations/20261203141000_mise_005b_supplier_name_locale_pin.sql",
+    "../supabase/migrations/20261207210000_mise_005b_supplier_name_locale_pin.sql",
     import.meta.url
   ),
   "utf8"
