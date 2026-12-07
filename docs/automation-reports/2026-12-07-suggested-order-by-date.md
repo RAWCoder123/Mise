@@ -37,7 +37,8 @@ receive, purchase authority changes, migrations.
 
 ## Verification
 
-- `npm run typecheck`
-- Focused `tests/suggestedOrderByDate.test.ts`
-- `npm test`
-- `npm run security:static` / `security:backend` / `design:static`
+- `npm run typecheck` — passed
+- Focused `tests/suggestedOrderByDate.test.ts` — 4/4
+- `npm test` — 687 total / 680 pass / 0 fail / 7 cancelled (inherited)
+- `npm run security:static` / `security:backend` / `design:static` — passed
+- **13** assertion call sites counted from focused test source
