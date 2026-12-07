@@ -237,6 +237,9 @@ function rejectionReason(message: string) {
     return "missing_supplier";
   }
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
+  if (message.includes("source is too long")) return "source_too_long";
+  if (message.includes("client event id is too long")) return "client_event_id_too_long";
+  if (message.includes("idempotency key is too long")) return "idempotency_key_too_long";
   if (message.includes("approved count session")) return "count_requires_session";
   // Match ahead of the generic future/past phrasing so count-specific and
   // broadened ledger clock guards stay distinct for operator-facing reasons.
