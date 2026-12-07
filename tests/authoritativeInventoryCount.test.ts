@@ -992,8 +992,10 @@ test("the ledger refuses to append future-dated count evidence", () => {
 
   // Non-count ledger rows share the same clock-skew guard: future receipts must
   // not project into on-hand ahead of the server clock.
-  // Use an ordinary operator source — receipts outside {operator_receipt,
-  // supplier_delivery} are rejected by the receipt-source allowlist first.
+  // Use an ordinary operator source — approve_count_session on a receipt is forged
+  // provenance (and tip receipts outside {operator_receipt, supplier_delivery}
+  // are rejected by the receipt-source allowlist).
+
   const futureReceipt = acceptInventoryEvent({
     existingEvents: [],
     candidate: {

@@ -219,6 +219,12 @@ function rejectionReason(message: string) {
   // Match before the generic "evidence" substring so forged Mise attribution
   // settles as a terminal outbox reason.
   if (message.includes("mise attribution")) return "forged_mise_attribution_source";
+  // Match before the generic "evidence" substring so forged count-session
+  // provenance settles as a terminal outbox reason. Ahead of tip receipt/
+  // generic evidence matchers; those messages do not contain this phrase.
+  if (message.includes("count-session provenance")) {
+    return "forged_approve_count_session_source";
+  }
   // Match before tip "receipt source" — the forged-provenance hosted message
   // also contains that substring ("Supplier delivery receipt source requires…").
   // Tip order-path supplier-attribution messages also begin with "supplier

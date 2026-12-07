@@ -220,6 +220,20 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (input.source.trim().toLowerCase().startsWith("mise")) {
     return "forged_mise_attribution_source";
   }
+  // Privileged count-session provenance. Only audited session approval may stamp
+  // approve_count_session, and only on count rows. A manager JWT minting that
+  // label on receipt/waste/usage/adjustment/transfer/stockout/correction would
+  // move on-hand while Activity shows "via approve_count_session". Demo and
+  // service_role session approval still accept count + this source; the hosted
+  // BEFORE INSERT trigger rejects the label whenever auth.uid() is present.
+  // Evaluated before tip length/allowlist guards so forged count-session
+  // provenance settles distinctly from unsupported_*_source.
+  if (
+    input.source.trim().toLowerCase() === INVENTORY_COUNT_SESSION_SOURCE &&
+    input.eventType !== "count"
+  ) {
+    return "forged_approve_count_session_source";
+  }
   // Mirror inventory_events CHECKs: length(trim(...)) between 1 and N.
   // Never truncate identity fields — that would forge a different idempotency key.
   if (input.source.trim().length > INVENTORY_EVENT_SOURCE_MAX_CHARACTERS) {
