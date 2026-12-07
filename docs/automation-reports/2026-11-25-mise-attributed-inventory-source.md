@@ -1,7 +1,8 @@
 # Fail closed forged Mise-attributed inventory sources
 
-Date: 2026-11-25  
-Baseline: `origin/main` @ `78da7376`
+Date: 2026-12-07  
+Baseline: `origin/main` @ `78da7376`  
+Ready-cut of draft **#1260**
 
 ## Gap
 
@@ -21,11 +22,15 @@ on-hand while making Activity look system-authored.
 - Transport maps the hosted `22023` message ahead of generic matchers
 - pgTAP covers forged reject, case-insensitive reject, operator accept, actor
   type, and unauthenticated fixture seed allow
+- Forward-dated additive migration to
+  `20261207220000_reject_forged_mise_attributed_inventory_sources.sql`
+  (after MISE-005B ready-cut `20261207210000`)
 
 ## Out of scope
 
 - Count-session provenance (#388/#393)
-- Supplier delivery receipt provenance (#1259)
+- Supplier delivery receipt provenance (#1259 / ready #1558)
+- Forged `approve_count_session` sources (#1262)
 - Purchase-line invents (#1238/#1250–#1258)
 - Usage/adjustment reason allowlists (#396)
 
@@ -36,3 +41,4 @@ on-hand while making Activity look system-authored.
 - `npm test`
 - `npm run security:static`
 - `npm run security:backend`
+- `npm run design:static`

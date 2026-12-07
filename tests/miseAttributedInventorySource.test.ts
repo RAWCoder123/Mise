@@ -9,7 +9,7 @@ import {
 } from "../services/domain/inventoryLedger";
 
 const migrationPath =
-  "supabase/migrations/20261125130000_reject_forged_mise_attributed_inventory_sources.sql";
+  "supabase/migrations/20261207220000_reject_forged_mise_attributed_inventory_sources.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/mise_attributed_inventory_source.test.sql",
