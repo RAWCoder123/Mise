@@ -264,6 +264,11 @@ function rejectionReason(message: string) {
   if (message.includes("waste reason code is not allowed")) {
     return "invalid_waste_reason";
   }
+  // Ahead of the generic quantity matcher so magnitude bounds stay distinct from
+  // sign / null quantity failures.
+  if (message.includes("quantity exceeds supported limits")) {
+    return "quantity_too_large";
+  }
   if (message.includes("quantity")) return "invalid_quantity";
   if (message.includes("event type")) return "unsupported_event_type";
   if (message.includes("evidence")) return "incomplete_evidence";
