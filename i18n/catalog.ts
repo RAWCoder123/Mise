@@ -602,6 +602,9 @@ const en = {
   "inventory.detail.stockoutProbability.value": "{percent}%",
   "inventory.detail.stockoutProbability.explanation":
     "At the current demand rate, there is about {percent}% chance projected on-hand reaches zero within the next two service days.",
+  "inventory.detail.stockoutDate": "stockout by",
+  "inventory.detail.stockoutDate.explanation":
+    "At the current demand rate, projected on-hand reaches zero around {date}.",
   "inventory.detail.recommendation": "Mise recommendation",
   "inventory.detail.addToOrder": "Add to Order",
   "inventory.detail.addAccessibility": "Add {item} to supplier orders",
@@ -3018,6 +3021,9 @@ const es = {
   "inventory.detail.stockoutProbability.value": "{percent}%",
   "inventory.detail.stockoutProbability.explanation":
     "Con la demanda actual, hay cerca de un {percent}% de probabilidad de que el inventario proyectado llegue a cero en los próximos dos días de servicio.",
+  "inventory.detail.stockoutDate": "quiebre alrededor del",
+  "inventory.detail.stockoutDate.explanation":
+    "Con la demanda actual, el inventario proyectado llega a cero alrededor del {date}.",
   "inventory.detail.recommendation": "Recomendación de Mise",
   "inventory.detail.addToOrder": "Agregar al pedido",
   "inventory.detail.addAccessibility": "Agregar {item} a los pedidos de proveedores",
@@ -5430,6 +5436,8 @@ const zhHans = {
   "inventory.detail.stockoutProbability.value": "{percent}%",
   "inventory.detail.stockoutProbability.explanation":
     "按当前需求速度，预计库存在未来两个营业日内降至零的可能性约为 {percent}%。",
+  "inventory.detail.stockoutDate": "预计缺货日",
+  "inventory.detail.stockoutDate.explanation": "按当前需求速度，预计库存将在 {date} 左右降至零。",
   "inventory.detail.recommendation": "Mise 建议",
   "inventory.detail.addToOrder": "加入订单",
   "inventory.detail.addAccessibility": "将 {item} 加入供应商订单",

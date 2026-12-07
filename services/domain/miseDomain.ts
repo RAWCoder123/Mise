@@ -40,6 +40,7 @@ import { computeExpectedNearTermUsage } from "./expectedNearTermUsage";
 import { computeForecastConfidence } from "./forecastConfidence";
 import { computeHistorySampleDaysFact } from "./historySampleDaysFact";
 import { computeMappedTodayUsage } from "./mappedTodayUsage";
+import { computeProjectedStockoutDate } from "./projectedStockoutDate";
 import { computeStockoutProbability } from "./stockoutProbability";
 import { computeSuggestedOrderQuantityFact } from "./suggestedOrderQuantityFact";
 import { computeWasteRiskProbability } from "./wasteRiskProbability";
@@ -566,6 +567,12 @@ export function buildInventoryPrediction(
     averageDailyUsage,
     contaminatedProjection
   });
+  const stockout = computeProjectedStockoutDate({
+    operatingDate,
+    projectedQuantity,
+    averageDailyUsage,
+    contaminatedProjection
+  });
 
   return {
     averageDailyUsage,
@@ -588,6 +595,8 @@ export function buildInventoryPrediction(
     forecastConfidence,
     wasteRiskProbability,
     stockoutProbability,
+    projectedStockoutDate: stockout.projectedStockoutDate,
+    daysUntilStockout: stockout.daysUntilStockout,
     suggestedAction,
     urgency,
     basis,

@@ -71,7 +71,7 @@ function firstSearchParam(value: string | string[] | undefined): string | undefi
 }
 
 export default function InventoryDetailScreen() {
-  const { formatNumber, parseNumber, t } = useLocale();
+  const { formatDate, formatNumber, parseNumber, t } = useLocale();
   const params = useLocalSearchParams<{ id: string; operation?: string | string[] }>();
   const id = firstSearchParam(params.id);
   const navigation = useNavigation();
@@ -957,6 +957,18 @@ export default function InventoryDetailScreen() {
                 </Text>
                 <Text style={styles.factLabel}>{t("inventory.detail.stockoutProbability")}</Text>
               </View>
+              <View style={styles.fact}>
+                <Text style={styles.factValue}>
+                  {prediction.projectedStockoutDate
+                    ? formatDate(`${prediction.projectedStockoutDate}T12:00:00.000Z`, {
+                        month: "short",
+                        day: "numeric",
+                        timeZone: "UTC"
+                      })
+                    : "—"}
+                </Text>
+                <Text style={styles.factLabel}>{t("inventory.detail.stockoutDate")}</Text>
+              </View>
             </View>
             <View style={styles.recommendationBox}>
               <Text style={styles.kicker}>{t("inventory.detail.recommendation")}</Text>
@@ -1050,6 +1062,18 @@ export default function InventoryDetailScreen() {
                   {t("inventory.detail.stockoutProbability.explanation", {
                     percent: formatNumber(prediction.stockoutProbability * 100, {
                       maximumFractionDigits: 0
+                    })
+                  })}
+                </Text>
+              ) : null}
+              {prediction.projectedStockoutDate ? (
+                <Text style={styles.copy}>
+                  {t("inventory.detail.stockoutDate.explanation", {
+                    date: formatDate(`${prediction.projectedStockoutDate}T12:00:00.000Z`, {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                      timeZone: "UTC"
                     })
                   })}
                 </Text>

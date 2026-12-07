@@ -326,6 +326,8 @@ test("buildDailyOpsReport estimates dollars at risk from outlooks", () => {
         forecastConfidence: 0.7,
         wasteRiskProbability: null,
         stockoutProbability: null,
+        projectedStockoutDate: null,
+        daysUntilStockout: null,
         suggestedAction: "Order",
         urgency: "high",
         basis: "history",
