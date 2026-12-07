@@ -277,6 +277,7 @@ function outlook(
       demandIntensityRatio: 1,
       forecastConfidence: 0.85,
       wasteRiskProbability: null,
+      stockoutProbability: null,
       suggestedAction: projectedStatus === "Watch" ? "Update count before ordering" : "Order 18 lb",
       urgency: projectedStatus === "Critical" ? "high" : projectedStatus === "Low" ? "medium" : "low",
       basis: "Restaurant history",

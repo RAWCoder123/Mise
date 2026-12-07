@@ -78,6 +78,7 @@ function prediction(overrides: Partial<InventoryPrediction> = {}): InventoryPred
     demandIntensityRatio: 1.24,
     forecastConfidence: 0.85,
     wasteRiskProbability: null,
+    stockoutProbability: null,
     suggestedAction: "Order 18 lb",
     urgency: "high",
     basis: "Mapped POS demand",

@@ -516,6 +516,12 @@ export interface InventoryPrediction {
    * waste pressure without requiring shelf-life metadata.
    */
   wasteRiskProbability: number | null;
+  /**
+   * Chance projected on-hand reaches zero within the next two service days at
+   * the current demand rate (0–1). Null when Mise must not invent a rate
+   * (no demand rate or contaminated projection).
+   */
+  stockoutProbability: number | null;
   suggestedAction: string;
   urgency: Urgency;
   basis: string;

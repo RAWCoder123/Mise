@@ -945,6 +945,18 @@ export default function InventoryDetailScreen() {
                 </Text>
                 <Text style={styles.factLabel}>{t("inventory.detail.wasteRiskProbability")}</Text>
               </View>
+              <View style={styles.fact}>
+                <Text style={styles.factValue}>
+                  {prediction.stockoutProbability === null
+                    ? "—"
+                    : t("inventory.detail.stockoutProbability.value", {
+                        percent: formatNumber(prediction.stockoutProbability * 100, {
+                          maximumFractionDigits: 0
+                        })
+                      })}
+                </Text>
+                <Text style={styles.factLabel}>{t("inventory.detail.stockoutProbability")}</Text>
+              </View>
             </View>
             <View style={styles.recommendationBox}>
               <Text style={styles.kicker}>{t("inventory.detail.recommendation")}</Text>
@@ -1028,6 +1040,15 @@ export default function InventoryDetailScreen() {
                 <Text style={styles.copy}>
                   {t("inventory.detail.wasteRiskProbability.explanation", {
                     percent: formatNumber(prediction.wasteRiskProbability * 100, {
+                      maximumFractionDigits: 0
+                    })
+                  })}
+                </Text>
+              ) : null}
+              {prediction.stockoutProbability !== null ? (
+                <Text style={styles.copy}>
+                  {t("inventory.detail.stockoutProbability.explanation", {
+                    percent: formatNumber(prediction.stockoutProbability * 100, {
                       maximumFractionDigits: 0
                     })
                   })}

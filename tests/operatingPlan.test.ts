@@ -494,6 +494,7 @@ function outlook(
       demandIntensityRatio: 1.3,
       forecastConfidence: 0.85,
       wasteRiskProbability: null,
+      stockoutProbability: null,
       suggestedAction: "Order 12 lb",
       urgency: "high",
       basis: "Mapped POS demand",
