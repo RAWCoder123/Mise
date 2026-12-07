@@ -1,4 +1,8 @@
-# Suggested inventory order-by date (2026-11-05)
+# Suggested inventory order-by date
+
+Date: 2026-12-07
+Ready PR: re-cut of draft #1123 onto origin/main
+Branch: `cursor/mise-suggested-order-by-date-ready`
 
 ## Summary
 
@@ -7,13 +11,14 @@ operating calendar day when projected on-hand would hit the reorder threshold at
 the current demand rate. Inventory detail surfaces the date beside coverage so
 operators see when to order, not only how much.
 
-## Changes
+## Behavior
 
-- Domain helper `computeSuggestedOrderByDate` (pure; null when contaminated, no
-  demand rate, or no positive order quantity)
+- Pure `computeSuggestedOrderByDate` helper (null when contaminated, no demand
+  rate, or no positive order quantity)
 - `InventoryPrediction.suggestedOrderByDate` + `daysUntilSuggestedOrder`
 - Inventory detail fact + localized explanation (EN / ES / zh-Hans)
-- Focused unit + prediction wiring tests
+- Focused domain + prediction wiring tests
+- No migration. Alone-OK on `main` beside open inventory tip stacks.
 
 ## Why
 
@@ -24,8 +29,9 @@ is missing.
 
 ## Out of scope
 
-Lead time / MOQ / safety stock / delivery-schedule policy fields (#1116–#1120),
-expiration-on-receive, purchase authority changes, migrations.
+Lead time / MOQ / safety stock / delivery-schedule policy fields (#1116–#1120 /
+ready-cuts #1598/#1602), projected stockout date (#1124 / #1599), expiration-on-
+receive, purchase authority changes, migrations.
 
 ## Verification
 
