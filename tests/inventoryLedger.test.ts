@@ -115,7 +115,7 @@ test("rejects future-dated receipts, waste, usage, adjustments, and stockouts", 
     recordedAt
   };
 
-  for (const eventType of ["receipt", "waste", "usage", "adjustment", "transfer", "stockout"] as const) {
+  for (const eventType of ["receipt", "waste", "usage", "adjustment", "transfer", "stockout", "correction"] as const) {
     const result = acceptInventoryEvent({
       existingEvents: [],
       candidate: input({
