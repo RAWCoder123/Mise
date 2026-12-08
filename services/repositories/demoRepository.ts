@@ -103,6 +103,7 @@ import {
 } from "../domain/inventoryLedger";
 import { rejectNoOpStockoutReason } from "../domain/stockoutNoOpGuard";
 import { applyOperatorReceiptSupplierAttribution } from "../domain/receiptSupplierAttribution";
+import { purchaseUnitsToCanonicalQuantity } from "../domain/supplierDeliveryCanonical";
 import { isTemporallyValidCount } from "../domain/inventoryCountAuthority";
 import {
   PurchaseAuthorityBlockedError,
@@ -891,6 +892,25 @@ function deterministicDemoEventId(restaurantId: string, clientEventId: string) {
     hash = Math.imul(hash, 16777619);
   }
   return `demo_inventory_event_${(hash >>> 0).toString(16).padStart(8, "0")}`;
+}
+
+/** Bare UUID delivery ids so tip supplier_delivery provenance accepts source_reference. */
+function createDemoSupplierDeliveryId() {
+  if (typeof globalThis.crypto?.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  if (typeof globalThis.crypto?.getRandomValues === "function") {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let index = 0; index < bytes.length; index += 1) {
+      bytes[index] = Math.floor(Math.random() * 256);
+    }
+  }
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 function deterministicDemoSetupFingerprint(input: RestaurantSetupSnapshotInput) {
@@ -4663,7 +4683,9 @@ export function createLocalDemoRepository(): MiseRepository {
           throw new Error("Only sent orders can be received");
         }
 
-        const deliveryId = createId("delivery");
+        // Tip provenance requires source_reference to be a bare UUID matching
+        // supplier_deliveries.id (hosted PK). Prefixed createId() labels fail closed.
+        const deliveryId = createDemoSupplierDeliveryId();
         const hasDiscrepancy = input.lines.some(
           (line) =>
             (line.damagedQuantity ?? 0) > 0 ||
@@ -4885,21 +4907,105 @@ export function createLocalDemoRepository(): MiseRepository {
         }
 
         for (const line of input.lines) {
+          const targetItemId = line.substitutionInventoryItemId ?? line.inventoryItemId;
           const item = state.inventoryItems.find(
-            (entry) => entry.restaurant_id === restaurantId && entry.id === line.inventoryItemId
+            (entry) => entry.restaurant_id === restaurantId && entry.id === targetItemId
           );
           if (!item) continue;
           const receivedNet = Math.max(0, line.receivedQuantity - (line.damagedQuantity ?? 0));
-          item.current_quantity = Math.round((item.current_quantity + receivedNet) * 1000) / 1000;
-          item.last_updated = input.receivedAt;
-          applyDemoReceiveLocationPutaway(
-            state,
+          if (receivedNet <= 0) continue;
+          const normalizedItem = normalizeInventoryItem(item);
+          const conversion = normalizedItem.canonical_quantity_per_unit;
+          const canLedger =
+            normalizedItem.canonical_unit_verification_status === "verified" &&
+            normalizedItem.canonical_unit === line.canonicalUnit &&
+            conversion !== null &&
+            conversion !== undefined &&
+            Number.isFinite(conversion) &&
+            conversion > 0;
+
+          if (!canLedger) {
+            // Demo-only incomplete unit setup: still bump native on-hand without a
+            // ledger row. Hosted receive requires verified conversion and rejects.
+            item.current_quantity = Math.round((item.current_quantity + receivedNet) * 1000) / 1000;
+            item.last_updated = input.receivedAt;
+            applyDemoReceiveLocationPutaway(
+              state,
+              restaurantId,
+              item,
+              line.storageLocationId ?? null,
+              receivedNet,
+              input.receivedAt
+            );
+            continue;
+          }
+
+          const ledgerQuantity = purchaseUnitsToCanonicalQuantity({
+            purchaseQuantity: receivedNet,
+            canonicalQuantityPerUnit: conversion
+          });
+          const clientEventId = `${input.clientDeliveryId}:${targetItemId}`;
+          const idempotencyKey = `supplier_delivery:${input.clientDeliveryId.slice(0, 160)}:${targetItemId}`;
+          const eventInput: InventoryEventInput = {
             restaurantId,
-            item,
-            line.storageLocationId ?? null,
-            receivedNet,
-            input.receivedAt
+            inventoryItemId: targetItemId,
+            eventType: "receipt",
+            quantity: ledgerQuantity,
+            canonicalUnit: line.canonicalUnit,
+            effectiveAt: input.receivedAt,
+            source: "supplier_delivery",
+            sourceReference: deliveryId,
+            reasonCode: null,
+            clientEventId,
+            idempotencyKey,
+            supersedesEventId: null,
+            metadata: {
+              supplierOrderId: order.id,
+              deliveryId,
+              supplierName: order.supplier_name,
+              // Tip stamp: durable order supplier identity (hosted BEFORE INSERT).
+              supplier_id: order.supplier_id,
+              sequenceId: `supplier-order:${order.id}`,
+              purchaseUnitQuantity: receivedNet,
+              canonicalQuantityPerUnit: conversion
+            }
+          };
+          const acceptance = acceptInventoryEvent({
+            existingEvents: state.inventoryEvents ?? [],
+            candidate: eventInput,
+            authority: {
+              id: deterministicDemoEventId(restaurantId, clientEventId),
+              actorUserId: DEMO_USER_ID,
+              recordedAt: input.receivedAt
+            }
+          });
+          if (acceptance.status !== "accepted" && acceptance.status !== "duplicate") {
+            throw new Error(
+              "reason" in acceptance ? acceptance.reason : "Supplier delivery receipt was rejected"
+            );
+          }
+          if (acceptance.status === "duplicate") continue;
+          const projectionApplied = inventoryEventMovesProjection(
+            state.inventoryEvents ?? [],
+            eventInput,
+            acceptance.event.recordedAt
           );
+          const recordedEvent = { ...acceptance.event, projectionApplied };
+          state.inventoryEvents = [...(state.inventoryEvents ?? []), recordedEvent];
+          if (projectionApplied) {
+            const nativeQuantity = ledgerQuantity / conversion;
+            item.current_quantity =
+              Math.round((item.current_quantity + nativeQuantity) * 1000) / 1000;
+            item.last_updated = input.receivedAt;
+            applyDemoReceiveLocationPutaway(
+              state,
+              restaurantId,
+              item,
+              line.storageLocationId ?? null,
+              nativeQuantity,
+              input.receivedAt
+            );
+          }
         }
 
         appendDemoAuditLog(state, {
