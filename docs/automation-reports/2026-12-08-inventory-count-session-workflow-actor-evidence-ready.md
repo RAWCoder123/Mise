@@ -37,6 +37,9 @@ tips #1368/#1372/#1532/#1533, inventory provenance #1618/#1619, and activity
 user-actor #1626/#1301. Soft-sequential preferred if another
 `inventory_count_sessions` BEFORE INSERT tip merges first. Contested with #1627
 after both land (#1627 attributed cancelled fixture then needs `cancelled_by`).
+Soft-seq stamp (2026-12-09): attributed approved accept fixture now also
+stamps `submitted_by` / `submitted_at` so stacking #1320/#1321 does not
+regress this suite.
 
 ## Verification
 
