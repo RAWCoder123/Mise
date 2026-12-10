@@ -4,7 +4,7 @@ Date: 2026-11-06
 Ready-cut: 2026-12-10  
 Branch: `cursor/mise-suggested-order-quantity-fact-ready`  
 Draft tip: #1129 (`cursor/mise-suggested-order-quantity-fact-main`)  
-Ready PR: (filled after open)
+Ready PR: #1691
 
 ## Summary
 
