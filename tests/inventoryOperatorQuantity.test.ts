@@ -127,6 +127,29 @@ test("requireInventoryOperation keeps canonical quantity and stamps purchase-uni
   });
 });
 
+test("requireInventoryOperation keeps purchase-unit evidence with optional receipt expires_on", () => {
+  const event = requireInventoryOperation({
+    restaurantId: "restaurant-a",
+    inventoryItemId: "chicken",
+    eventType: "receipt",
+    quantity: 907.184,
+    canonicalUnit: "g",
+    effectiveAt: "2026-11-10T18:00:00.000Z",
+    note: "Walk-in delivery",
+    expiresOn: "2026-11-20",
+    purchaseUnitQuantity: 2,
+    purchaseUnit: "lb",
+    canonicalQuantityPerUnit: 453.592
+  });
+  assert.deepEqual(event.metadata, {
+    note: "Walk-in delivery",
+    expires_on: "2026-11-20",
+    purchase_unit_quantity: 2,
+    purchase_unit: "lb",
+    canonical_quantity_per_unit: 453.592
+  });
+});
+
 test("queueInventoryPurchaseUnitOperation converts lb to grams before outbox write", async () => {
   const restore = setDeviceInventoryOutboxRepositoryForTesting(
     createInventoryOutboxRepository(memoryStorage())
@@ -149,11 +172,29 @@ test("queueInventoryPurchaseUnitOperation converts lb to grams before outbox wri
       purchase_unit: "lb",
       canonical_quantity_per_unit: 453.592
     });
+
+    const receipt = await queueInventoryPurchaseUnitOperation({
+      restaurantId: "restaurant-a",
+      inventoryItemId: "chicken",
+      eventType: "receipt",
+      purchaseQuantity: 1,
+      item: verifiedItem,
+      effectiveAt: "2026-11-10T18:00:00.000Z",
+      note: "Case drop",
+      expiresOn: "2026-11-22"
+    });
+    assert.equal(receipt.event.quantity, 453.592);
+    assert.deepEqual(receipt.event.metadata, {
+      note: "Case drop",
+      expires_on: "2026-11-22",
+      purchase_unit_quantity: 1,
+      purchase_unit: "lb",
+      canonical_quantity_per_unit: 453.592
+    });
   } finally {
     restore();
   }
 });
-
 test("count purchase zero converts to canonical zero and stockout skips purchase metadata", async () => {
   const restore = setDeviceInventoryOutboxRepositoryForTesting(
     createInventoryOutboxRepository(memoryStorage())

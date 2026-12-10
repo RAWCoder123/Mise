@@ -21,8 +21,14 @@ now match that contract.
 
 - Supplier-order Mark Received canonical posting (#392)
 - Display-only conversion factor tip (#335)
-- Receipt expiration dating (#1237)
 - Usage/adjustment ledger paths
+
+## Soft-seq note
+
+Ready cut stacks on receipt expiration dating (#1237 / #1539) because both
+touch Log Delivery, Inventory detail, catalog copy, and
+`requireInventoryOperation`. Purchase-unit evidence and optional `expires_on`
+share one metadata builder.
 
 ## Verification
 
