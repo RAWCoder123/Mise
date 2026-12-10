@@ -441,10 +441,21 @@ export interface InventoryPrediction {
   projectedQuantity: number;
   projectedStatus: InventoryStatus;
   daysCoverage: number | null;
+  /**
+   * Expected ingredient usage over the next seven service days at the current
+   * demand rate. Null when contaminated or Mise has no usable demand rate.
+   */
+  expectedNearTermUsage: number | null;
   coverageLabel: string;
   demandTrend: DemandTrend;
   trendLabel: string;
   suggestedOrderQuantity: number;
+  /**
+   * Scannable order quantity when Mise is recommending a buy (Critical/Low).
+   * Null when contaminated or when no order is warranted, so the detail fact
+   * never invents a purchase size beside coverage.
+   */
+  suggestedOrderQuantityFact: number | null;
   suggestedAction: string;
   urgency: Urgency;
   basis: string;

@@ -264,10 +264,13 @@ function outlook(
       projectedQuantity: projectedStatus === "Critical" ? 0 : 3,
       projectedStatus,
       daysCoverage: projectedStatus === "Critical" ? 0 : 1,
+      expectedNearTermUsage: 21,
       coverageLabel: projectedStatus === "Critical" ? "May run out today" : "Count needs review",
       demandTrend: "normal",
       trendLabel: "Normal demand",
       suggestedOrderQuantity: 18,
+      suggestedOrderQuantityFact:
+        projectedStatus === "Critical" || projectedStatus === "Low" ? 18 : null,
       suggestedAction: projectedStatus === "Watch" ? "Update count before ordering" : "Order 18 lb",
       urgency: projectedStatus === "Critical" ? "high" : projectedStatus === "Low" ? "medium" : "low",
       basis: "Restaurant history",
