@@ -1,8 +1,10 @@
 # Expected near-term ingredient usage on inventory predictions
 
 Date: 2026-11-06  
-Branch: `cursor/mise-expected-near-term-usage-main`  
-PR: (pending)
+Ready-cut: 2026-12-10  
+Branch: `cursor/mise-expected-near-term-usage-ready`  
+Draft tip: #1128 (`cursor/mise-expected-near-term-usage-main`)  
+PR: (pending ready cut)
 
 ## Summary
 
