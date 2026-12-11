@@ -1,7 +1,7 @@
-# Forecast confidence on inventory predictions
+# Forecast confidence fact (2026-12-11 ready cut)
 
-Date: 2026-11-06  
-Branch: `cursor/mise-forecast-confidence-main`
+Ready PR branch: `cursor/mise-forecast-confidence-ready`
+Draft tip: https://github.com/RAWCoder123/Mise/pull/1126
 
 ## Summary
 
@@ -10,6 +10,15 @@ could not see a structured confidence level beside coverage. This tip adds a
 deterministic 0–1 `forecastConfidence` derived from demand-history evidence and
 verified-count freshness, surfaces it on Inventory detail in EN / ES / zh-Hans,
 and keeps contaminated projections null rather than inventing a score.
+
+## Soft-seq
+
+Stacked on ready **#1695** (history sample days, which already includes #1694
+mapped today usage, #1693 baseline daily usage, #1692 demand intensity, #1691
+suggested order quantity, and #1690 expected near-term usage) because all seven
+tips share Inventory detail, catalog copy, prediction types, and
+`buildInventoryPrediction`. This branch includes #1695 then applies draft
+**#1126** with all facts reconciled.
 
 ## Behavior
 
@@ -21,16 +30,27 @@ and keeps contaminated projections null rather than inventing a score.
 - Inventory detail shows a percent fact and a localized explanation when the
   score is present.
 
+## Ownership
+
+Owns only the scannable forecast-confidence fact and its inventory-detail
+presentation. Leaves Home `recommendationConfidence` reuse, purchase authority,
+and storage/transfer alone.
+
 ## Non-goals
 
 - No migration.
 - Does not change purchase authority, supplier send, or Home approval confidence.
 - Does not invent lead time, MOQ, shelf life, order-by date, stockout date, or
   stockout probability (those remain in open tips #1116–#1125).
+- Storage/transfer (#1100) and contested receive stacks.
 
 ## Verification
 
 - `npm run typecheck`
-- Focused `tests/forecastConfidence.test.ts`
+- Focused prediction-fact suites including `tests/forecastConfidence.test.ts`
 - `npm test`
 - `npm run security:static` / `security:backend` / `design:static`
+
+## Classification
+
+Controlled pilot-ready explainability tip. Not App Store submission-ready.
