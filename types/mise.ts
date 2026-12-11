@@ -435,16 +435,45 @@ export interface AttentionCard {
 
 export interface InventoryPrediction {
   averageDailyUsage: number;
+  /**
+   * Usual mapped daily demand from restaurant history or labeled demo fallback.
+   * Distinct from blended `averageDailyUsage`, which may pull toward today.
+   * Null when contaminated or Mise has no positive baseline to report.
+   */
+  baselineDailyUsage: number | null;
   historySampleDays: number;
   historySource: "restaurant_history" | "demo_fallback" | "current_day" | "none";
+  /**
+   * Total recipe-mapped POS demand for the operating day, before the count-window
+   * split. Distinct from `todayDepletion`, which is zero when a same-day verified
+   * count already absorbed that demand into the counted baseline.
+   */
+  mappedTodayUsage: number;
   todayDepletion: number;
   projectedQuantity: number;
   projectedStatus: InventoryStatus;
   daysCoverage: number | null;
+  /**
+   * Expected ingredient usage over the next seven service days at the current
+   * demand rate. Null when contaminated or Mise has no usable demand rate.
+   */
+  expectedNearTermUsage: number | null;
   coverageLabel: string;
   demandTrend: DemandTrend;
   trendLabel: string;
   suggestedOrderQuantity: number;
+  /**
+   * Scannable order quantity when Mise is recommending a buy (Critical/Low).
+   * Null when contaminated or when no order is warranted, so the detail fact
+   * never invents a purchase size beside coverage.
+   */
+  suggestedOrderQuantityFact: number | null;
+  /**
+   * Today's mapped POS demand divided by the historical baseline rate.
+   * `1` matches usual demand; null when contaminated or no positive baseline
+   * exists so Mise must not invent intensity from a single day alone.
+   */
+  demandIntensityRatio: number | null;
   suggestedAction: string;
   urgency: Urgency;
   basis: string;

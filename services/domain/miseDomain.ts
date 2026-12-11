@@ -34,6 +34,11 @@ import { formatQuantity, nextDateKeyInTimeZone, toDateKeyInTimeZone } from "../.
 import { getInventoryStatus, getInventoryStatusForQuantity } from "../../utils/inventory";
 import { ORDER_MESSAGE_MAX_BYTES, truncateUtf8 } from "./securityLimits";
 import { inventoryUnitsAreCompatible } from "./inventoryUnits";
+import { computeBaselineDailyUsage } from "./baselineDailyUsage";
+import { computeDemandIntensityRatio } from "./demandIntensityRatio";
+import { computeExpectedNearTermUsage } from "./expectedNearTermUsage";
+import { computeMappedTodayUsage } from "./mappedTodayUsage";
+import { computeSuggestedOrderQuantityFact } from "./suggestedOrderQuantityFact";
 import {
   dayResolutionConsumptionIsAfterCount,
   missingInventoryCountEvidence,
@@ -513,19 +518,45 @@ export function buildInventoryPrediction(
       : "Recommendation is based on current par level until enough sales history builds up.";
   const whyItMatters = getWhyItMatters(safeItem, daysCoverage, demandTrend, recentUsage, projectedQuantity);
   const recommendationCopy = getRecommendationCopy(safeItem, suggestedOrderQuantity, coverageLabel, demandTrend, projectedStatus, recentUsage);
+  const baselineDailyUsage = computeBaselineDailyUsage({
+    contaminatedProjection,
+    baselineUsage
+  });
+  const expectedNearTermUsage = computeExpectedNearTermUsage({
+    averageDailyUsage,
+    contaminatedProjection
+  });
+  const suggestedOrderQuantityFact = computeSuggestedOrderQuantityFact({
+    contaminatedProjection,
+    projectedStatus,
+    suggestedOrderQuantity
+  });
+  const demandIntensityRatio = computeDemandIntensityRatio({
+    contaminatedProjection,
+    todayMappedUsage: mappedTodayUsage,
+    baselineUsage
+  });
+  const structuredMappedTodayUsage = computeMappedTodayUsage({
+    mappedTodayUsage
+  });
 
   return {
     averageDailyUsage,
+    baselineDailyUsage,
     historySampleDays,
     historySource,
+    mappedTodayUsage: structuredMappedTodayUsage,
     todayDepletion: recentUsage,
     projectedQuantity,
     projectedStatus,
     daysCoverage,
+    expectedNearTermUsage,
     coverageLabel,
     demandTrend,
     trendLabel,
     suggestedOrderQuantity,
+    suggestedOrderQuantityFact,
+    demandIntensityRatio,
     suggestedAction,
     urgency,
     basis,
