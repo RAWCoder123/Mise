@@ -9,6 +9,11 @@ import {
 } from "../services/domain/wasteReasonCodes";
 import { requireInventoryOperation } from "../services/miseValidation";
 
+/** Wall-clock fixtures must stay inside the tip 90-day ledger lookback. */
+function recentEffectiveAt(hoursAgo = 1) {
+  return new Date(Date.now() - hoursAgo * 60 * 60 * 1000).toISOString();
+}
+
 test("waste reason allowlist covers the operator categories", () => {
   assert.deepEqual([...WASTE_REASON_CODES], [
     "spoilage",
@@ -40,7 +45,7 @@ test("waste inventory operations accept allowlisted reason codes only", () => {
     eventType: "waste",
     quantity: 250,
     canonicalUnit: "g",
-    effectiveAt: "2026-07-26T10:00:00.000Z"
+    effectiveAt: recentEffectiveAt()
   } as const;
 
   assert.equal(
@@ -59,7 +64,7 @@ test("waste inventory operations accept allowlisted reason codes only", () => {
       eventType: "receipt",
       quantity: 250,
       canonicalUnit: "g",
-      effectiveAt: "2026-07-26T10:00:00.000Z",
+      effectiveAt: recentEffectiveAt(2),
       reasonCode: "delivery"
     }).reasonCode,
     "delivery"
