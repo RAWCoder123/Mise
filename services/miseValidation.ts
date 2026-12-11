@@ -48,6 +48,7 @@ import {
   RESTAURANT_PROFILE_ARRAY_ITEM_MAX_CHARACTERS,
   RESTAURANT_PROFILE_ARRAY_MAX_ITEMS,
   RESTAURANT_PROFILE_NOTES_MAX_CHARACTERS,
+  INVENTORY_EVENT_EFFECTIVE_AT_MAX_LOOKBACK_MS,
   SUPPLIER_NOTE_MAX_CHARACTERS,
   utf8ByteLength
 } from "./domain/securityLimits";
@@ -81,9 +82,13 @@ export const operatingLimits = {
   recommendationQuantity: 1_000_000
 } as const;
 
+/**
+ * Operator detail-screen mutations. Physical counts are intentionally excluded:
+ * authoritative on-hand counts must come from audited count-session approval
+ * (`approve_count_session`), not a silent `operator_count` replace.
+ */
 const operatorInventoryEventTypes = new Set<InventoryEventType>([
   "receipt",
-  "count",
   "waste",
   "stockout"
 ]);
@@ -98,6 +103,7 @@ export interface InventoryOperationClientInput {
   sourceReference?: unknown;
   reasonCode?: unknown;
   note?: unknown;
+  storageLocationId?: unknown;
 }
 
 export type ValidatedInventoryOperation = Omit<
@@ -129,6 +135,14 @@ export function requireInventoryOperation(
   const sourceReference = optionalBoundedText(input.sourceReference, "reference", 200);
   const reasonCode = optionalBoundedText(input.reasonCode, "reason", 80);
   const note = optionalBoundedText(input.note, "note", 500);
+  const storageLocationId = optionalBoundedText(
+    input.storageLocationId,
+    "storage location",
+    80
+  );
+  if (storageLocationId && eventType !== "waste" && eventType !== "receipt") {
+    throw new Error("Storage location is only supported for waste and receive events.");
+  }
   return {
     restaurantId,
     inventoryItemId,
@@ -140,7 +154,10 @@ export function requireInventoryOperation(
     sourceReference,
     reasonCode,
     supersedesEventId: null,
-    metadata: note ? { note } : {}
+    metadata: {
+      ...(note ? { note } : {}),
+      ...(storageLocationId ? { storage_location_id: storageLocationId } : {})
+    }
   };
 }
 
@@ -148,7 +165,7 @@ function requireOperatorInventoryEventType(value: unknown) {
   if (typeof value !== "string" || !operatorInventoryEventTypes.has(value as InventoryEventType)) {
     throw new Error("Choose a supported inventory operation.");
   }
-  return value as "receipt" | "count" | "waste" | "stockout";
+  return value as "receipt" | "waste" | "stockout";
 }
 
 function requireCanonicalUnit(value: unknown) {
@@ -166,7 +183,12 @@ function requireInventoryTimestamp(value: unknown) {
   ) {
     throw new Error("Enter a valid inventory time.");
   }
-  return new Date(value).toISOString();
+  const effectiveAt = new Date(value).toISOString();
+  const effectiveMs = Date.parse(effectiveAt);
+  if (effectiveMs < Date.now() - INVENTORY_EVENT_EFFECTIVE_AT_MAX_LOOKBACK_MS) {
+    throw new Error("Enter a more recent inventory time.");
+  }
+  return effectiveAt;
 }
 
 function requireInventoryQuantity(value: unknown) {
@@ -1175,6 +1197,36 @@ function requireIanaTimezone(value: unknown) {
 
 export function normalizeRecipeBaselineQuantity(value: unknown) {
   return asBoundedNonNegativeNumber(value, operatingLimits.recipeQuantityPerSale);
+}
+
+export function requireStorageLocationName(value: unknown) {
+  if (typeof value !== "string") {
+    throw new Error("Storage location name is required.");
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    throw new Error("Storage location name is required.");
+  }
+  if (trimmed.length > 80) {
+    throw new Error("Storage location name is limited to 80 characters.");
+  }
+  if (trimmed.toLowerCase() === "main") {
+    throw new Error('"Main" is reserved and created automatically.');
+  }
+  return trimmed;
+}
+
+export function requireInventoryTransferQuantity(value: unknown) {
+  const parsed = asNumber(value, Number.NaN);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error("Transfer quantity must be greater than zero.");
+  }
+  if (parsed > operatingLimits.inventoryQuantity) {
+    throw new Error(
+      `Transfer quantity must be no more than ${operatingLimits.inventoryQuantity.toLocaleString()}.`
+    );
+  }
+  return parsed;
 }
 
 export function normalizeInventoryItemPatch(patch: InventoryItemPatch): InventoryItemPatch {

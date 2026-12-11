@@ -945,8 +945,13 @@ test("inventory count sessions are service-owned with ledger approve path", () =
     "supabase/migrations/20260810140000_inventory_count_sessions_ledger.sql",
     "utf8"
   );
+  const countSourceAuthority = readFileSync(
+    "supabase/migrations/20261105220000_inventory_count_session_source_authority.sql",
+    "utf8"
+  );
   const validation = readFileSync("services/miseValidation.ts", "utf8");
   const tenantAccess = readFileSync("services/tenantAccess.ts", "utf8");
+  const ledger = readFileSync("services/domain/inventoryLedger.ts", "utf8");
 
   assert.match(inventoryWorkflow, /beginInventoryCountSession/);
   assert.match(inventoryWorkflow, /approveInventoryCountSession[\s\S]*planCountSessionApprovals/);
@@ -970,6 +975,12 @@ test("inventory count sessions are service-owned with ledger approve path", () =
   assert.match(migration, /grant\s+execute\s+on\s+function\s+public\.service_approve_inventory_count_session[\s\S]*service_role/i);
   assert.match(migration, /grant select on public\.inventory_count_sessions to authenticated/i);
   assert.doesNotMatch(migration, /grant insert on table public\.inventory_count_sessions to authenticated/i);
+  assert.match(countSourceAuthority, /enforce_inventory_count_session_source/);
+  assert.match(
+    countSourceAuthority,
+    /if p_event_type = 'count' then[\s\S]*approved count session/
+  );
+  assert.match(ledger, /count_requires_session/);
   assert.match(validation, /requireInventoryCountLineNote/);
   assert.match(tenantAccess, /canDraftInventoryCount/);
   assert.match(tenantAccess, /canApproveInventoryCount/);
@@ -980,4 +991,48 @@ test("inventory count sessions are service-owned with ledger approve path", () =
   assert.match(staffActionsBlock, /"submit_count_session"/);
   assert.doesNotMatch(staffActionsBlock, /approve_count_session/);
   assert.doesNotMatch(staffActionsBlock, /cancel_count_session/);
+});
+
+test("storage locations and transfers stay select-only with guarded RPCs", () => {
+  const migration = readFileSync(
+    "supabase/migrations/20261105010000_storage_locations_and_transfer.sql",
+    "utf8"
+  );
+  const putawayMigration = readFileSync(
+    "supabase/migrations/20261105020000_receive_putaway_waste_station_attribution.sql",
+    "utf8"
+  );
+  const securityBackend = readFileSync("scripts/security-backend.mjs", "utf8");
+  const securityStatic = readFileSync("scripts/security-static.mjs", "utf8");
+  const tenantAccess = readFileSync("services/tenantAccess.ts", "utf8");
+
+  assert.match(migration, /create table if not exists public\.storage_locations/i);
+  assert.match(migration, /create table if not exists public\.inventory_location_balances/i);
+  assert.match(migration, /revoke all on table public\.storage_locations from public, anon, authenticated/i);
+  assert.match(migration, /grant select on public\.storage_locations to authenticated/i);
+  assert.match(migration, /revoke all on table public\.inventory_location_balances from public, anon, authenticated/i);
+  assert.match(migration, /grant select on public\.inventory_location_balances to authenticated/i);
+  assert.match(migration, /create or replace function public\.transfer_inventory/i);
+  assert.match(migration, /array\['owner', 'admin', 'manager', 'staff'\]/);
+  assert.match(migration, /grant execute on function public\.transfer_inventory[\s\S]*to authenticated/i);
+  assert.doesNotMatch(
+    migration,
+    /grant execute on function public\.transfer_inventory[\s\S]*to service_role/i
+  );
+  assert.match(migration, /when new\.event_type = 'transfer' then prior_quantity/);
+  assert.match(migration, /Transfer ledger events must use quantity 0/);
+  assert.match(migration, /inventory_transfer_recorded/);
+  assert.match(
+    migration,
+    /'purchase_lines_recorded',\s*'purchase_line_confidence_downgraded',\s*'inventory_transfer_recorded'/
+  );
+  assert.match(putawayMigration, /apply_inventory_receive_putaway/);
+  assert.match(putawayMigration, /apply_inventory_waste_station_deduction/);
+  assert.match(putawayMigration, /storageLocationId/);
+  assert.match(securityBackend, /"storage_locations"/);
+  assert.match(securityBackend, /"inventory_location_balances"/);
+  assert.match(securityBackend, /"purchase_lines"/);
+  assert.match(securityStatic, /"storage_locations"/);
+  assert.match(tenantAccess, /canTransferInventory/);
+  assert.match(tenantAccess, /canManageStorageLocations/);
 });
