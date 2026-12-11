@@ -4,7 +4,7 @@ Date: 2026-11-06
 Ready-cut: 2026-12-11  
 Branch: `cursor/mise-baseline-daily-usage-ready`  
 Draft tip: #1131 (`cursor/mise-baseline-daily-usage-main`)  
-Ready PR: (opened by automation)
+Ready PR: #1693
 
 ## Summary
 
