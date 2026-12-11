@@ -92,6 +92,13 @@ test("known database validation and conflict errors settle without blind retries
   assert.deepEqual(
     inventoryEventRejectionFromRpcError({
       code: "22023",
+      message: "On-hand is already zero; stockout would not change inventory"
+    }),
+    { status: "rejected", reason: "noop_stockout" }
+  );
+  assert.deepEqual(
+    inventoryEventRejectionFromRpcError({
+      code: "22023",
       message:
         "Inventory ledger events other than count, stockout, and transfer cannot have a zero quantity"
     }),
