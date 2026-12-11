@@ -1,6 +1,7 @@
-# Mapped today usage (2026-11-06)
+# Mapped today usage (2026-12-11 ready cut)
 
-PR: https://github.com/RAWCoder123/Mise/pull/1132
+Ready PR branch: `cursor/mise-mapped-today-usage-ready`
+Draft tip: https://github.com/RAWCoder123/Mise/pull/1132
 
 ## Summary
 
@@ -20,6 +21,14 @@ Distinct from presentation-only absorbed-POS copy (#318): this tip adds a
 domain-level structured quantity operators can read beside coverage and the
 blended per-day rate.
 
+## Soft-seq
+
+Stacked on ready **#1693** (baseline daily usage, which already includes #1692
+demand intensity, #1691 suggested order quantity, and #1690 expected near-term
+usage) because all five tips share Inventory detail, catalog copy, prediction
+types, and `buildInventoryPrediction`. This branch includes #1693 then applies
+draft **#1132** with all facts reconciled.
+
 ## Changes
 
 - `services/domain/mappedTodayUsage.ts` — deterministic hundredths rounding
@@ -29,14 +38,14 @@ blended per-day rate.
 
 ## Out of scope
 
-- Demand intensity / baseline / order-by / stockout / waste / forecast facts
-  (#1123–#1131)
+- History sample days fact (#1133)
 - Depletion rail / hero POS labels owned by #318
 - Purchase authority, migrations, Home recommendationConfidence reuse
+- Storage/transfer (#1100) and contested receive stacks
 
 ## Verification
 
 - `npm run typecheck`
-- Focused `tests/mappedTodayUsage.test.ts`
+- Focused `tests/mappedTodayUsage.test.ts` plus stacked prediction-fact suites
 - `npm test`
 - `npm run security:static` / `npm run security:backend` / `npm run design:static`
