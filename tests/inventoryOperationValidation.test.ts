@@ -3,7 +3,24 @@ import test from "node:test";
 
 import { requireInventoryOperation } from "../services/miseValidation";
 
+/** Wall-clock fixtures must stay inside the 90-day ledger lookback. */
+function recentEffectiveAt(hoursAgo = 1) {
+  return new Date(Date.now() - hoursAgo * 60 * 60 * 1000).toISOString();
+}
+
 test("receiving input becomes bounded canonical ledger evidence", () => {
+  // Build an offset timestamp still inside the 90-day lookback, then assert the
+  // validator normalizes it to the equivalent UTC instant.
+  const localMs = Date.now() - 2 * 60 * 60 * 1000;
+  const local = new Date(localMs);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const offsetInput =
+    `${local.getFullYear()}-${pad(local.getMonth() + 1)}-${pad(local.getDate())}` +
+    `T${pad(local.getHours())}:${pad(local.getMinutes())}:${pad(local.getSeconds())}` +
+    `${local.getTimezoneOffset() <= 0 ? "+" : "-"}` +
+    `${pad(Math.floor(Math.abs(local.getTimezoneOffset()) / 60))}:` +
+    `${pad(Math.abs(local.getTimezoneOffset()) % 60)}`;
+  const expectedUtc = new Date(offsetInput).toISOString();
   assert.deepEqual(
     requireInventoryOperation({
       restaurantId: " restaurant-a ",
@@ -11,7 +28,7 @@ test("receiving input becomes bounded canonical ledger evidence", () => {
       eventType: "receipt",
       quantity: "1250",
       canonicalUnit: "g",
-      effectiveAt: "2026-07-26T10:00:00-04:00",
+      effectiveAt: offsetInput,
       sourceReference: " invoice-42 ",
       reasonCode: " delivery ",
       note: " Chilled on arrival "
@@ -22,7 +39,7 @@ test("receiving input becomes bounded canonical ledger evidence", () => {
       eventType: "receipt",
       quantity: 1250,
       canonicalUnit: "g",
-      effectiveAt: "2026-07-26T14:00:00.000Z",
+      effectiveAt: expectedUtc,
       source: "operator_receipt",
       sourceReference: "invoice-42",
       reasonCode: "delivery",
@@ -37,7 +54,7 @@ test("counts may be zero while receipts and waste require positive quantities", 
     restaurantId: "restaurant-a",
     inventoryItemId: "chicken",
     canonicalUnit: "g",
-    effectiveAt: "2026-07-26T10:00:00.000Z"
+    effectiveAt: recentEffectiveAt()
   };
   assert.equal(
     requireInventoryOperation({ ...base, eventType: "count", quantity: 0 }).quantity,
@@ -58,7 +75,7 @@ test("stockouts are explicit zeroes and unsupported event types fail closed", ()
     restaurantId: "restaurant-a",
     inventoryItemId: "chicken",
     canonicalUnit: "g",
-    effectiveAt: "2026-07-26T10:00:00.000Z"
+    effectiveAt: recentEffectiveAt()
   };
   assert.equal(
     requireInventoryOperation({ ...base, eventType: "stockout", quantity: 0 }).eventType,
@@ -81,7 +98,7 @@ test("invalid units, times, anomalous quantities, and unbounded evidence are rej
     eventType: "count",
     quantity: 1,
     canonicalUnit: "g",
-    effectiveAt: "2026-07-26T10:00:00.000Z"
+    effectiveAt: recentEffectiveAt()
   };
   assert.throws(() => requireInventoryOperation({ ...base, canonicalUnit: "lb" }), /grams/);
   assert.throws(() => requireInventoryOperation({ ...base, effectiveAt: "today" }), /valid inventory time/);
@@ -91,4 +108,9 @@ test("invalid units, times, anomalous quantities, and unbounded evidence are rej
   assert.throws(() => requireInventoryOperation({ ...base, quantity: false }), /valid inventory quantity/);
   assert.throws(() => requireInventoryOperation({ ...base, note: "x".repeat(501) }), /shorter note/);
   assert.throws(() => requireInventoryOperation({ ...base, sourceReference: "x".repeat(201) }), /shorter reference/);
+  const farPast = new Date(Date.now() - 91 * 24 * 60 * 60 * 1000).toISOString();
+  assert.throws(
+    () => requireInventoryOperation({ ...base, effectiveAt: farPast }),
+    /more recent inventory time/
+  );
 });

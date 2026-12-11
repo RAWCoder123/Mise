@@ -106,6 +106,118 @@ test("requires corrections to supersede a same-tenant, same-item event once", ()
   assert.equal(secondCorrection.status, "conflict");
 });
 
+test("rejects zero-quantity movements while allowing zero counts, stockouts, and transfers", () => {
+  const authority = {
+    id: "event-zero",
+    actorUserId: "manager-1",
+    recordedAt: "2026-07-26T10:01:00.000Z"
+  };
+
+  for (const eventType of ["receipt", "waste", "usage", "adjustment", "correction"] as const) {
+    const result = acceptInventoryEvent({
+      existingEvents: [],
+      candidate: input({
+        eventType,
+        quantity: 0,
+        clientEventId: `zero-${eventType}`,
+        idempotencyKey: `zero-${eventType}`
+      }),
+      authority
+    });
+    assert.equal(result.status, "rejected", eventType);
+    assert.equal(
+      "reason" in result ? result.reason : null,
+      "zero_quantity_not_allowed",
+      eventType
+    );
+  }
+
+  const zeroCount = acceptInventoryEvent({
+    existingEvents: [],
+    candidate: input({
+      eventType: "count",
+      quantity: 0,
+      clientEventId: "zero-count",
+      idempotencyKey: "zero-count"
+    }),
+    authority
+  });
+  assert.equal(zeroCount.status, "accepted");
+
+  const stockout = acceptInventoryEvent({
+    existingEvents: [],
+    candidate: input({
+      eventType: "stockout",
+      quantity: 0,
+      clientEventId: "zero-stockout",
+      idempotencyKey: "zero-stockout"
+    }),
+    authority
+  });
+  assert.equal(stockout.status, "accepted");
+
+  // Station transfers intentionally leave restaurant on-hand unchanged.
+  const transfer = acceptInventoryEvent({
+    existingEvents: [],
+    candidate: input({
+      eventType: "transfer",
+      quantity: 0,
+      clientEventId: "zero-transfer",
+      idempotencyKey: "zero-transfer",
+      source: "transfer_inventory",
+      reasonCode: "transfer"
+    }),
+    authority
+  });
+  assert.equal(transfer.status, "accepted");
+});
+
+test("rejects inventory events effective more than 90 days before the accept clock", () => {
+  const recordedAt = "2026-09-03T12:00:00.000Z";
+  const authority = {
+    id: "event-far-past",
+    actorUserId: "manager-1",
+    recordedAt
+  };
+  const tooOldAt = "2026-06-04T11:59:59.000Z"; // 91 days earlier
+  for (const eventType of [
+    "receipt",
+    "waste",
+    "usage",
+    "adjustment",
+    "transfer",
+    "stockout",
+    "count",
+    "correction"
+  ] as const) {
+    const result = acceptInventoryEvent({
+      existingEvents: [],
+      candidate: input({
+        eventType,
+        quantity: eventType === "stockout" ? 0 : 100,
+        effectiveAt: tooOldAt,
+        clientEventId: `far-past-${eventType}`,
+        idempotencyKey: `far-past-${eventType}`
+      }),
+      authority
+    });
+    assert.equal(result.status, "rejected", eventType);
+    assert.equal("reason" in result ? result.reason : null, "effective_at_too_old", eventType);
+  }
+
+  const withinLookback = acceptInventoryEvent({
+    existingEvents: [],
+    candidate: input({
+      eventType: "receipt",
+      effectiveAt: "2026-06-05T12:00:00.000Z", // exactly 90 days earlier
+      clientEventId: "lookback-edge-receipt",
+      idempotencyKey: "lookback-edge-receipt"
+    }),
+    authority
+  });
+  assert.equal(withinLookback.status, "accepted");
+});
+
 test("projects counts, receipts, usage, waste, and corrections in server sequence", () => {
   const count = accepted(
     [],
