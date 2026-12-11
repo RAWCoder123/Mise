@@ -412,7 +412,8 @@ function requireInventoryPatch(value: unknown) {
     "par_level",
     "reorder_threshold",
     "lead_time_days",
-    "minimum_order_quantity"
+    "minimum_order_quantity",
+    "shelf_life_days"
   ]);
   if (Object.keys(patch).length === 0 || Object.keys(patch).some((key) => !allowed.has(key))) {
     throw new HttpError(400, "patch contains unsupported fields.");
@@ -423,6 +424,9 @@ function requireInventoryPatch(value: unknown) {
   }
   if (patch.lead_time_days !== undefined) {
     normalized.lead_time_days = requireBoundedInteger(patch.lead_time_days, "lead_time_days", 0, 365);
+  }
+  if (patch.shelf_life_days !== undefined) {
+    normalized.shelf_life_days = requireBoundedInteger(patch.shelf_life_days, "shelf_life_days", 0, 3650);
   }
   return normalized;
 }

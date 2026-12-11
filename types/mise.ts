@@ -123,6 +123,11 @@ export interface InventoryItem {
   lead_time_days?: number;
   /** Minimum purchasable quantity in inventory units. 0 means no MOQ. */
   minimum_order_quantity?: number;
+  /**
+   * Expected usable shelf life in whole days after receipt.
+   * 0 means unknown or not configured.
+   */
+  shelf_life_days?: number;
   estimated_unit_cost: number;
   supplier_id: string;
   /** Display snapshot. Hosted reads overlay the supplier's current name. */
@@ -792,6 +797,7 @@ export type InventoryItemPatch = Partial<
     | "reorder_threshold"
     | "lead_time_days"
     | "minimum_order_quantity"
+    | "shelf_life_days"
   >
 >;
 

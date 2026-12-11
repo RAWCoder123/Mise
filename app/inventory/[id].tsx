@@ -96,6 +96,7 @@ export default function InventoryDetailScreen() {
   const [reorderThreshold, setReorderThreshold] = useState("");
   const [leadTimeDays, setLeadTimeDays] = useState("");
   const [minimumOrderQuantity, setMinimumOrderQuantity] = useState("");
+  const [shelfLifeDays, setShelfLifeDays] = useState("");
   const [quantityError, setQuantityError] = useState<string | undefined>();
   const [settingErrors, setSettingErrors] = useState<InventorySettingErrors>({});
   const [savingSettings, setSavingSettings] = useState(false);
@@ -191,6 +192,12 @@ export default function InventoryDetailScreen() {
             useGrouping: false
           })
         );
+        setShelfLifeDays(
+          formatNumber(nextOutlook.item.shelf_life_days ?? 0, {
+            maximumFractionDigits: 0,
+            useGrouping: false
+          })
+        );
         setSettingErrors({});
       }
     } catch {
@@ -233,6 +240,7 @@ export default function InventoryDetailScreen() {
     setReorderThreshold("");
     setLeadTimeDays("");
     setMinimumOrderQuantity("");
+    setShelfLifeDays("");
     setQuantityError(undefined);
     setSettingErrors({});
     setSavingSettings(false);
@@ -544,7 +552,8 @@ export default function InventoryDetailScreen() {
         parseNumber,
         formatNumber,
         t
-      )
+      ),
+      shelfLifeDays: validateShelfLifeDays(shelfLifeDays, parseNumber, t)
     };
     if (Object.values(nextSettingErrors).some(Boolean)) {
       setSettingErrors(nextSettingErrors);
@@ -563,7 +572,8 @@ export default function InventoryDetailScreen() {
         par_level: parseNumber(parLevel) ?? 0,
         reorder_threshold: parseNumber(reorderThreshold) ?? 0,
         lead_time_days: Math.floor(parseNumber(leadTimeDays) ?? 0),
-        minimum_order_quantity: parseNumber(minimumOrderQuantity) ?? 0
+        minimum_order_quantity: parseNumber(minimumOrderQuantity) ?? 0,
+        shelf_life_days: Math.floor(parseNumber(shelfLifeDays) ?? 0)
       });
       if (activeRestaurantIdRef.current !== restaurantId) return;
       await load();
@@ -1359,6 +1369,16 @@ export default function InventoryDetailScreen() {
               editable={actionsEditable && !busy}
               error={settingErrors.minimumOrderQuantity}
             />
+            <Field
+              label={t("inventory.detail.shelfLifeDays")}
+              value={shelfLifeDays}
+              onChangeText={(value) => {
+                setShelfLifeDays(value);
+                setSettingErrors((current) => ({ ...current, shelfLifeDays: undefined }));
+              }}
+              editable={actionsEditable && !busy}
+              error={settingErrors.shelfLifeDays}
+            />
             {mutationAllowed ? (
               <Button
                 title={savingSettings ? t("inventory.detail.saving") : t("inventory.detail.saveSettings")}
@@ -1462,6 +1482,7 @@ interface InventorySettingErrors {
   reorderThreshold?: string;
   leadTimeDays?: string;
   minimumOrderQuantity?: string;
+  shelfLifeDays?: string;
 }
 
 
@@ -1580,6 +1601,26 @@ function validateLeadTimeDays(
   const parsed = parseNumber(value);
   if (parsed === null || !Number.isFinite(parsed) || parsed < 0 || parsed > 365 || !Number.isInteger(parsed)) {
     return t("inventory.detail.leadTimeDaysRange");
+  }
+  return undefined;
+}
+
+function validateShelfLifeDays(
+  value: string,
+  parseNumber: ReturnType<typeof useLocale>["parseNumber"],
+  t: ReturnType<typeof useLocale>["t"]
+) {
+  const label = t("inventory.detail.field.shelfLifeDays");
+  if (!value.trim()) return t("inventory.detail.fieldRequired", { field: label });
+  const parsed = parseNumber(value);
+  if (
+    parsed === null ||
+    !Number.isFinite(parsed) ||
+    parsed < 0 ||
+    parsed > 3650 ||
+    !Number.isInteger(parsed)
+  ) {
+    return t("inventory.detail.shelfLifeDaysRange");
   }
   return undefined;
 }

@@ -52,6 +52,10 @@ import {
   normalizeMinimumOrderQuantity
 } from "./inventoryOrderPolicy";
 import {
+  coverageExceedsShelfLife,
+  normalizeShelfLifeDays
+} from "./inventoryShelfLifePolicy";
+import {
   dayResolutionConsumptionIsAfterCount,
   missingInventoryCountEvidence,
   verifiedCountSupersedes,
@@ -442,7 +446,8 @@ export function buildInventoryPrediction(
     par_level: finiteNonNegative(item.par_level),
     reorder_threshold: finiteNonNegative(item.reorder_threshold),
     lead_time_days: normalizeLeadTimeDays(item.lead_time_days),
-    minimum_order_quantity: normalizeMinimumOrderQuantity(item.minimum_order_quantity)
+    minimum_order_quantity: normalizeMinimumOrderQuantity(item.minimum_order_quantity),
+    shelf_life_days: normalizeShelfLifeDays(item.shelf_life_days)
   };
   const todaySales = sales.filter(
     (sale) => sale.restaurant_id === item.restaurant_id && isToday(sale, operatingDate)
@@ -693,7 +698,6 @@ function getCoverageLabel(
   projectedQuantity: number
 ) {
   if (daysCoverage === null || averageDailyUsage <= 0) return "Mise is still learning this pattern";
-  if (projectedQuantity > item.par_level * 1.35 || daysCoverage >= 8) return "Unusually high stock";
   if (daysCoverage <= 0.75) return "May run out today";
   if (daysCoverage <= 1.5) return "May run low tomorrow";
   const leadTimeDays = normalizeLeadTimeDays(item.lead_time_days);
@@ -702,6 +706,12 @@ function getCoverageLabel(
   if (leadTimeDays > 0 && daysCoverage <= leadTimeDays) {
     return `May not cover ${leadTimeDays}-day supplier lead time`;
   }
+  // Shelf-life waste copy only after acute stockout labels, so a zero-coverage
+  // item still reads as "run out today" rather than a softer spoilage warning.
+  if (coverageExceedsShelfLife(daysCoverage, item.shelf_life_days ?? 0)) {
+    return "May spoil before use";
+  }
+  if (projectedQuantity > item.par_level * 1.35 || daysCoverage >= 8) return "Unusually high stock";
   if (daysCoverage <= 3) return `Likely enough for ${Math.max(2, Math.ceil(daysCoverage))} days`;
   if (daysCoverage >= 5) return `Likely enough for ${Math.floor(daysCoverage)} days`;
   return "Likely enough for several days";
@@ -717,6 +727,9 @@ function getSuggestedAction(
     return `Order ${formatQuantity(suggestedOrderQuantity)} ${item.unit}`;
   }
   if (status === "Watch") return "Update count before ordering";
+  if (coverageExceedsShelfLife(daysCoverage, item.shelf_life_days ?? 0)) {
+    return "Prioritize use or delay next order";
+  }
   if (daysCoverage && daysCoverage >= 8) return "Delay next order";
   return "No order needed";
 }
@@ -736,6 +749,10 @@ function getWhyItMatters(
   const leadTimeDays = normalizeLeadTimeDays(item.lead_time_days);
   if (leadTimeDays > 0 && daysCoverage <= leadTimeDays) {
     return `Coverage is at or below the ${leadTimeDays}-day supplier lead time, so waiting may create a stockout gap.`;
+  }
+  const shelfLifeDays = normalizeShelfLifeDays(item.shelf_life_days);
+  if (coverageExceedsShelfLife(daysCoverage, shelfLifeDays)) {
+    return `Projected coverage exceeds the ${shelfLifeDays}-day shelf life, so spoilage risk is rising.`;
   }
   if (trend === "rising") return `${item.item_name} may move faster than your usual ordering rhythm.`;
   if (daysCoverage >= 8) return "This may tie up cash or create waste risk before the next order cycle.";
