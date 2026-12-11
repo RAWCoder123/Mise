@@ -34,6 +34,15 @@ import { formatQuantity, nextDateKeyInTimeZone, toDateKeyInTimeZone } from "../.
 import { getInventoryStatus, getInventoryStatusForQuantity } from "../../utils/inventory";
 import { ORDER_MESSAGE_MAX_BYTES, truncateUtf8 } from "./securityLimits";
 import { inventoryUnitsAreCompatible } from "./inventoryUnits";
+import { computeBaselineDailyUsage } from "./baselineDailyUsage";
+import { computeDemandIntensityRatio } from "./demandIntensityRatio";
+import { computeExpectedNearTermUsage } from "./expectedNearTermUsage";
+import { computeForecastConfidence } from "./forecastConfidence";
+import { computeHistorySampleDaysFact } from "./historySampleDaysFact";
+import { computeMappedTodayUsage } from "./mappedTodayUsage";
+import { computeStockoutProbability } from "./stockoutProbability";
+import { computeSuggestedOrderQuantityFact } from "./suggestedOrderQuantityFact";
+import { computeWasteRiskProbability } from "./wasteRiskProbability";
 import {
   dayResolutionConsumptionIsAfterCount,
   missingInventoryCountEvidence,
@@ -513,19 +522,72 @@ export function buildInventoryPrediction(
       : "Recommendation is based on current par level until enough sales history builds up.";
   const whyItMatters = getWhyItMatters(safeItem, daysCoverage, demandTrend, recentUsage, projectedQuantity);
   const recommendationCopy = getRecommendationCopy(safeItem, suggestedOrderQuantity, coverageLabel, demandTrend, projectedStatus, recentUsage);
+  const baselineDailyUsage = computeBaselineDailyUsage({
+    contaminatedProjection,
+    baselineUsage
+  });
+  const expectedNearTermUsage = computeExpectedNearTermUsage({
+    averageDailyUsage,
+    contaminatedProjection
+  });
+  const suggestedOrderQuantityFact = computeSuggestedOrderQuantityFact({
+    contaminatedProjection,
+    projectedStatus,
+    suggestedOrderQuantity
+  });
+  const demandIntensityRatio = computeDemandIntensityRatio({
+    contaminatedProjection,
+    todayMappedUsage: mappedTodayUsage,
+    baselineUsage
+  });
+  const structuredMappedTodayUsage = computeMappedTodayUsage({
+    mappedTodayUsage
+  });
+  const historySampleDaysFact = computeHistorySampleDaysFact({
+    contaminatedProjection,
+    historySource,
+    historySampleDays
+  });
+  const isTemporallyAuthoritative = countEvidence.status === "verified" && unattributedTodayDepletion === 0;
+  const forecastConfidence = computeForecastConfidence({
+    contaminatedProjection,
+    historySource,
+    historySampleDays,
+    countAgeHours: countEvidence.countAgeHours,
+    isTemporallyAuthoritative
+  });
+  const wasteRiskProbability = computeWasteRiskProbability({
+    projectedQuantity,
+    averageDailyUsage,
+    contaminatedProjection
+  });
+  const stockoutProbability = computeStockoutProbability({
+    projectedQuantity,
+    averageDailyUsage,
+    contaminatedProjection
+  });
 
   return {
     averageDailyUsage,
+    baselineDailyUsage,
     historySampleDays,
+    historySampleDaysFact,
     historySource,
+    mappedTodayUsage: structuredMappedTodayUsage,
     todayDepletion: recentUsage,
     projectedQuantity,
     projectedStatus,
     daysCoverage,
+    expectedNearTermUsage,
     coverageLabel,
     demandTrend,
     trendLabel,
     suggestedOrderQuantity,
+    suggestedOrderQuantityFact,
+    demandIntensityRatio,
+    forecastConfidence,
+    wasteRiskProbability,
+    stockoutProbability,
     suggestedAction,
     urgency,
     basis,
@@ -542,7 +604,7 @@ export function buildInventoryPrediction(
     countAgeHours: countEvidence.countAgeHours,
     countFreshness: countEvidence.freshness,
     unattributedTodayDepletion,
-    isTemporallyAuthoritative: countEvidence.status === "verified" && unattributedTodayDepletion === 0
+    isTemporallyAuthoritative
   };
 }
 
