@@ -4,7 +4,7 @@ Date: 2026-11-06
 Ready-cut: 2026-12-11  
 Branch: `cursor/mise-demand-intensity-ratio-ready`  
 Draft tip: #1130 (`cursor/mise-demand-intensity-ratio-main`)  
-Ready PR: pending
+Ready PR: #1692
 
 ## Summary
 
