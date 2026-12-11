@@ -7,6 +7,7 @@ import {
   canManageStorageLocations as canManageStorageLocationsRole,
   canTransferInventory as canTransferInventoryRole
 } from "./domain/inventoryTransfer";
+import { canRecordInventoryWaste as canRecordInventoryWasteRole } from "./domain/inventoryWaste";
 
 const managerRoles: RestaurantRole[] = ["owner", "admin", "manager"];
 const ownerAdminRoles: RestaurantRole[] = ["owner", "admin"];
@@ -67,6 +68,14 @@ export function canApproveInventoryCount(
 ) {
   const membership = activeMembershipForRestaurant(memberships, restaurantId);
   return canApproveInventoryCountSession(membership?.role);
+}
+
+export function canRecordInventoryWaste(
+  memberships: RestaurantMembership[],
+  restaurantId: string | null | undefined
+) {
+  const membership = activeMembershipForRestaurant(memberships, restaurantId);
+  return canRecordInventoryWasteRole(membership?.role);
 }
 
 export function canTransferInventory(

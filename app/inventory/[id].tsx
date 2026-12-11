@@ -43,6 +43,7 @@ import { resolveVerifiedCanonicalConversion } from "../../services/presentation/
 import {
   canManageRestaurantData,
   canManageStorageLocations,
+  canRecordInventoryWaste,
   canTransferInventory
 } from "../../services/tenantAccess";
 import { operatingLimits } from "../../services/miseValidation";
@@ -61,9 +62,16 @@ export default function InventoryDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const navigation = useNavigation();
   const { memberships, restaurant } = useMiseSession();
+  const canManage = canManageRestaurantData(memberships, restaurant?.id);
+  const canRecordWaste = canRecordInventoryWaste(memberships, restaurant?.id);
+  const staffWasteOnly = canRecordWaste && !canManage;
+  const canTransfer = canTransferInventory(memberships, restaurant?.id);
+  const canManageLocations = canManageStorageLocations(memberships, restaurant?.id);
   const [outlook, setOutlook] = useState<InventoryOutlookItem | null>(null);
   const [queueEntries, setQueueEntries] = useState<InventoryOutboxEntry[]>([]);
-  const [operation, setOperation] = useState<InventoryOperatorAction>("receipt");
+  const [operation, setOperation] = useState<InventoryOperatorAction>(
+    staffWasteOnly ? "waste" : "receipt"
+  );
   const [quantityText, setQuantityText] = useState("");
   const [noteText, setNoteText] = useState("");
   const [parLevel, setParLevel] = useState("");
@@ -185,7 +193,7 @@ export default function InventoryDetailScreen() {
     setTransferErrors({});
     setSubmittingTransfer(false);
     setAddingLocation(false);
-    setOperation("receipt");
+    setOperation(staffWasteOnly ? "waste" : "receipt");
     setQuantityText("");
     setNoteText("");
     setParLevel("");
@@ -198,7 +206,7 @@ export default function InventoryDetailScreen() {
     setMessageIsError(false);
     setLoading(Boolean(restaurant && id));
     void load();
-  }, [id, load, restaurant?.id]);
+  }, [id, load, restaurant?.id, staffWasteOnly]);
 
   useFocusEffect(
     useCallback(() => {
@@ -206,9 +214,6 @@ export default function InventoryDetailScreen() {
     }, [load])
   );
 
-  const canManage = canManageRestaurantData(memberships, restaurant?.id);
-  const canTransfer = canTransferInventory(memberships, restaurant?.id);
-  const canManageLocations = canManageStorageLocations(memberships, restaurant?.id);
   const hubLoadState = resolveRestaurantScopedHubLoadState({
     restaurantId: restaurant?.id,
     loadedRestaurantId,
@@ -216,9 +221,16 @@ export default function InventoryDetailScreen() {
   });
   const hubReady = hubLoadState === "ready";
   const mutationAllowed = canManage && hubReady;
+  const wasteMutationAllowed = canRecordWaste && hubReady;
+  const canSubmitCurrentOperation = canManage || (canRecordWaste && operation === "waste");
   const transferAllowed = canTransfer && hubReady;
   const actionsEditable = presentRestaurantScopedHubActionsEditable({
     allowed: canManage,
+    hubReady,
+    busy: submittingOperation || savingSettings || submittingTransfer || addingLocation
+  });
+  const operationActionsEditable = presentRestaurantScopedHubActionsEditable({
+    allowed: canSubmitCurrentOperation,
     hubReady,
     busy: submittingOperation || savingSettings || submittingTransfer || addingLocation
   });
@@ -382,7 +394,7 @@ export default function InventoryDetailScreen() {
 
   async function submitOperation() {
     if (!restaurant || !item) return;
-    if (!actionsEditable) {
+    if (!operationActionsEditable || (!canManage && operation !== "waste")) {
       setMessage(t("inventory.detail.viewOnlyInventory"));
       setMessageIsError(true);
       return;
@@ -586,10 +598,18 @@ export default function InventoryDetailScreen() {
             ]}
           />
 
-          {!canManage && !canTransfer ? (
+          {!canManage ? (
             <StatusNotice
-              title={t("inventory.detail.viewOnly.title")}
-              message={t("inventory.detail.viewOnly.body")}
+              title={
+                canRecordWaste
+                  ? t("inventory.detail.limitedAccess.title")
+                  : t("inventory.detail.viewOnly.title")
+              }
+              message={
+                canRecordWaste
+                  ? t("inventory.detail.limitedAccess.body")
+                  : t("inventory.detail.viewOnly.body")
+              }
             />
           ) : null}
 
@@ -989,8 +1009,12 @@ export default function InventoryDetailScreen() {
           </Card>
 
           <Card>
-            <Text style={styles.cardTitle}>{t("inventory.ops.title")}</Text>
-            <Text style={styles.opsBody}>{t("inventory.ops.body")}</Text>
+            <Text style={styles.cardTitle}>
+              {staffWasteOnly ? t("inventory.ops.wasteTitle") : t("inventory.ops.title")}
+            </Text>
+            <Text style={styles.opsBody}>
+              {staffWasteOnly ? t("inventory.ops.wasteBody") : t("inventory.ops.body")}
+            </Text>
             {!canonicalReady ? (
               <StatusNotice
                 tone="warning"
@@ -1015,19 +1039,21 @@ export default function InventoryDetailScreen() {
                         unit: t(`inventory.ops.unit.${canonicalUnit}` as "inventory.ops.unit.g")
                       })}
                 </Text>
-                {mutationAllowed ? (
+                {mutationAllowed || wasteMutationAllowed ? (
                   <>
-                    <FilterRow
-                      accessibilityLabel={t("inventory.ops.action.accessibility")}
-                      options={operationOptions}
-                      value={operation}
-                      onValueChange={(value) => {
-                        setOperation(value);
-                        setQuantityError(undefined);
-                        if (value === "stockout") setQuantityText("0");
-                      }}
-                    />
-                    {operation === "stockout" ? (
+                    {mutationAllowed ? (
+                      <FilterRow
+                        accessibilityLabel={t("inventory.ops.action.accessibility")}
+                        options={operationOptions}
+                        value={operation}
+                        onValueChange={(value) => {
+                          setOperation(value);
+                          setQuantityError(undefined);
+                          if (value === "stockout") setQuantityText("0");
+                        }}
+                      />
+                    ) : null}
+                    {operation === "stockout" && mutationAllowed ? (
                       <StatusNotice
                         tone="caution"
                         title={t("inventory.ops.stockoutNotice.title")}
@@ -1043,11 +1069,11 @@ export default function InventoryDetailScreen() {
                           setQuantityText(value);
                           setQuantityError(undefined);
                         }}
-                        editable={actionsEditable && !busy}
+                        editable={operationActionsEditable && !busy}
                         error={quantityError}
                       />
                     )}
-                    {(operation === "waste" || operation === "receipt") &&
+                    {(operation === "waste" || (operation === "receipt" && mutationAllowed)) &&
                     storageLocations.length > 0 ? (
                       <View style={styles.opsStation}>
                         <Text style={styles.label}>
@@ -1079,16 +1105,20 @@ export default function InventoryDetailScreen() {
                       label={t("inventory.ops.note")}
                       value={noteText}
                       onChangeText={setNoteText}
-                      editable={actionsEditable && !busy}
+                      editable={operationActionsEditable && !busy}
                       keyboardType="default"
                     />
                     <Button
                       title={
-                        submittingOperation ? t("inventory.ops.submitting") : t("inventory.ops.submit")
+                        submittingOperation
+                          ? t("inventory.ops.submitting")
+                          : staffWasteOnly
+                            ? t("inventory.ops.submitWaste")
+                            : t("inventory.ops.submit")
                       }
                       accessibilityHint={t("inventory.ops.submitHint")}
                       onPress={() => void submitOperation()}
-                      disabled={!actionsEditable || busy}
+                      disabled={!operationActionsEditable || busy}
                       fullWidth
                       style={styles.saveButton}
                     />

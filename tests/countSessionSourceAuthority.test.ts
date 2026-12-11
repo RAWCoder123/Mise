@@ -11,7 +11,9 @@ test("inventory detail no longer queues direct operator counts", () => {
   assert.doesNotMatch(detail, /value:\s*"count"/);
   assert.match(detail, /router\.push\("\/inventory\/count"\)/);
   assert.match(detail, /inventory\.ops\.countSession\.cta/);
-  assert.match(detail, /setOperation\("receipt"\)/);
+  // Managers reset to receipt; staff-waste-only defaults to waste. Count stays retired.
+  assert.match(detail, /setOperation\(staffWasteOnly \? "waste" : "receipt"\)/);
+  assert.doesNotMatch(detail, /setOperation\("count"\)/);
 
   assert.match(
     validation,
