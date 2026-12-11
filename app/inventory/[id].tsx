@@ -48,6 +48,11 @@ import {
 } from "../../services/tenantAccess";
 import { operatingLimits } from "../../services/miseValidation";
 import {
+  parseInventoryOperatorAction,
+  resolveInventoryOperatorAction,
+  type InventoryOperatorAction
+} from "../../services/domain/inventoryOperatorAction";
+import {
   WASTE_REASON_CODES,
   type WasteReasonCode,
   wasteReasonMessageKey
@@ -60,23 +65,30 @@ import type {
 } from "../../types/mise";
 import { statusTone } from "../../utils/inventory";
 
-type InventoryOperatorAction = "receipt" | "waste" | "stockout";
+function firstSearchParam(value: string | string[] | undefined): string | undefined {
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
 
 export default function InventoryDetailScreen() {
   const { formatNumber, parseNumber, t } = useLocale();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; operation?: string | string[] }>();
+  const id = firstSearchParam(params.id);
   const navigation = useNavigation();
   const { memberships, restaurant } = useMiseSession();
   const canManage = canManageRestaurantData(memberships, restaurant?.id);
   const canRecordWaste = canRecordInventoryWaste(memberships, restaurant?.id);
   const staffWasteOnly = canRecordWaste && !canManage;
+  const requestedOperation = parseInventoryOperatorAction(firstSearchParam(params.operation));
+  const initialOperation = resolveInventoryOperatorAction({
+    requested: requestedOperation,
+    staffWasteOnly
+  });
   const canTransfer = canTransferInventory(memberships, restaurant?.id);
   const canManageLocations = canManageStorageLocations(memberships, restaurant?.id);
   const [outlook, setOutlook] = useState<InventoryOutlookItem | null>(null);
   const [queueEntries, setQueueEntries] = useState<InventoryOutboxEntry[]>([]);
-  const [operation, setOperation] = useState<InventoryOperatorAction>(
-    staffWasteOnly ? "waste" : "receipt"
-  );
+  const [operation, setOperation] = useState<InventoryOperatorAction>(initialOperation);
   const [quantityText, setQuantityText] = useState("");
   const [noteText, setNoteText] = useState("");
   const [wasteReason, setWasteReason] = useState<WasteReasonCode | null>(null);
@@ -199,9 +211,10 @@ export default function InventoryDetailScreen() {
     setTransferErrors({});
     setSubmittingTransfer(false);
     setAddingLocation(false);
-    setOperation(staffWasteOnly ? "waste" : "receipt");
+    setOperation(initialOperation);
     setQuantityText("");
     setNoteText("");
+    setWasteReason(null);
     setParLevel("");
     setReorderThreshold("");
     setQuantityError(undefined);
@@ -212,7 +225,7 @@ export default function InventoryDetailScreen() {
     setMessageIsError(false);
     setLoading(Boolean(restaurant && id));
     void load();
-  }, [id, load, restaurant?.id, staffWasteOnly]);
+  }, [id, initialOperation, load, restaurant?.id]);
 
   useFocusEffect(
     useCallback(() => {

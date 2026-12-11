@@ -4,15 +4,22 @@ import test from "node:test";
 
 test("inventory detail no longer queues direct operator counts", () => {
   const detail = readFileSync("app/inventory/[id].tsx", "utf8");
+  const operatorAction = readFileSync("services/domain/inventoryOperatorAction.ts", "utf8");
   const validation = readFileSync("services/miseValidation.ts", "utf8");
   const catalog = readFileSync("i18n/catalog.ts", "utf8");
 
-  assert.match(detail, /type InventoryOperatorAction = "receipt" \| "waste" \| "stockout"/);
+  assert.match(
+    operatorAction,
+    /INVENTORY_OPERATOR_ACTIONS = \["receipt", "waste", "stockout"\]/
+  );
+  assert.doesNotMatch(operatorAction, /"count"/);
+  assert.match(detail, /parseInventoryOperatorAction/);
+  assert.match(detail, /resolveInventoryOperatorAction/);
   assert.doesNotMatch(detail, /value:\s*"count"/);
   assert.match(detail, /router\.push\("\/inventory\/count"\)/);
   assert.match(detail, /inventory\.ops\.countSession\.cta/);
-  // Managers reset to receipt; staff-waste-only defaults to waste. Count stays retired.
-  assert.match(detail, /setOperation\(staffWasteOnly \? "waste" : "receipt"\)/);
+  // Deep-link reset uses resolveInventoryOperatorAction; count stays retired.
+  assert.match(detail, /setOperation\(initialOperation\)/);
   assert.doesNotMatch(detail, /setOperation\("count"\)/);
 
   assert.match(

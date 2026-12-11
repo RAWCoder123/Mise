@@ -53,7 +53,12 @@ test("inventory detail and list surface staff waste without unlocking manager op
   assert.match(detail, /inventory\.detail\.limitedAccess/);
   assert.match(detail, /inventory\.ops\.wasteTitle/);
   assert.match(detail, /inventory\.ops\.submitWaste/);
-  assert.match(detail, /staffWasteOnly \? "waste" : "receipt"/);
+  assert.match(detail, /resolveInventoryOperatorAction/);
+  assert.match(detail, /staffWasteOnly/);
+  assert.match(
+    readFileSync("services/domain/inventoryOperatorAction.ts", "utf8"),
+    /if \(input\.staffWasteOnly\) return "waste"/
+  );
   assert.doesNotMatch(detail, /mutationAllowed = canManage && hubReady[\s\S]*wasteMutationAllowed = canManage/);
 
   assert.match(list, /canRecordInventoryWaste/);
