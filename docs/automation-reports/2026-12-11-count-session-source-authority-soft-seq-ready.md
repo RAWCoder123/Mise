@@ -28,8 +28,8 @@ session provenance.
 
 ## Verification
 
-- `npm run typecheck`
-- focused count-session / ledger / transport / validation / outbox / security pins
-- `npm test`
-- `npm run security:static`
-- `npm run security:backend`
+- Ready tip @ `10f133a7` on `cursor/mise-count-session-source-authority-soft-seq-ready`
+- `npm run typecheck` — passed
+- `npm test` — 756 total / 749 pass / 0 fail / 7 cancelled (inherited withTimeout)
+- `npm run security:static` — passed
+- `npm run security:backend` — passed
