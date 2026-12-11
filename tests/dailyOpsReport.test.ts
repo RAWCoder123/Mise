@@ -44,6 +44,24 @@ function wasteSummary(): WasteAnalysisSummary {
         lastWastedAt: "2026-08-01T20:00:00.000Z"
       }
     ],
+    topReasons: [
+      {
+        reasonCode: "spoilage",
+        eventCount: 2,
+        estimatedCost: 12,
+        costComplete: true,
+        shareOfEvents: 0.667,
+        shareOfEstimatedCost: 0.649
+      },
+      {
+        reasonCode: "prep_trim",
+        eventCount: 1,
+        estimatedCost: 6.5,
+        costComplete: true,
+        shareOfEvents: 0.333,
+        shareOfEstimatedCost: 0.351
+      }
+    ],
     recentEvents: [],
     historyTruncated: false
   };
@@ -289,16 +307,23 @@ test("buildDailyOpsReport estimates dollars at risk from outlooks", () => {
       item,
       prediction: {
         averageDailyUsage: 6,
+        baselineDailyUsage: 6,
         historySampleDays: 7,
+        historySampleDaysFact: 7,
         historySource: "restaurant_history",
+        mappedTodayUsage: 6,
         todayDepletion: 6,
         projectedQuantity: 0,
         projectedStatus: "Critical",
         daysCoverage: 0,
+        expectedNearTermUsage: 42,
         coverageLabel: "Out",
         demandTrend: "normal",
         trendLabel: "Steady",
         suggestedOrderQuantity: 20,
+        suggestedOrderQuantityFact: 20,
+        demandIntensityRatio: 1,
+        forecastConfidence: 0.7,
         suggestedAction: "Order",
         urgency: "high",
         basis: "history",

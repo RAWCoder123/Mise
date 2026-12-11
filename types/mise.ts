@@ -131,6 +131,28 @@ export interface InventoryItem {
   canonical_unit_verified_by?: string | null;
 }
 
+/** Restaurant storage station (walk-in, line, dry). Main is reserved and auto-created. */
+export interface StorageLocation {
+  id: string;
+  restaurant_id: string;
+  name: string;
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Per-station quantity breakdown. Restaurant total remains inventory_items.current_quantity. */
+export interface InventoryLocationBalance {
+  id: string;
+  restaurant_id: string;
+  inventory_item_id: string;
+  storage_location_id: string;
+  quantity: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export type InventoryCountSessionStatus = "in_progress" | "submitted" | "approved" | "cancelled";
 
 export interface InventoryCountSession {
@@ -435,16 +457,58 @@ export interface AttentionCard {
 
 export interface InventoryPrediction {
   averageDailyUsage: number;
+  /**
+   * Usual mapped daily demand from restaurant history or labeled demo fallback.
+   * Distinct from blended `averageDailyUsage`, which may pull toward today.
+   * Null when contaminated or Mise has no positive baseline to report.
+   */
+  baselineDailyUsage: number | null;
   historySampleDays: number;
+  /**
+   * Scannable restaurant service-day sample count behind demand memory.
+   * Null when contaminated or when Mise has no restaurant_history samples, so
+   * the detail fact never invents history depth from demo or current-day-only
+   * demand.
+   */
+  historySampleDaysFact: number | null;
   historySource: "restaurant_history" | "demo_fallback" | "current_day" | "none";
+  /**
+   * Total recipe-mapped POS demand for the operating day, before the count-window
+   * split. Distinct from `todayDepletion`, which is zero when a same-day verified
+   * count already absorbed that demand into the counted baseline.
+   */
+  mappedTodayUsage: number;
   todayDepletion: number;
   projectedQuantity: number;
   projectedStatus: InventoryStatus;
   daysCoverage: number | null;
+  /**
+   * Expected ingredient usage over the next seven service days at the current
+   * demand rate. Null when contaminated or Mise has no usable demand rate.
+   */
+  expectedNearTermUsage: number | null;
   coverageLabel: string;
   demandTrend: DemandTrend;
   trendLabel: string;
   suggestedOrderQuantity: number;
+  /**
+   * Scannable order quantity when Mise is recommending a buy (Critical/Low).
+   * Null when contaminated or when no order is warranted, so the detail fact
+   * never invents a purchase size beside coverage.
+   */
+  suggestedOrderQuantityFact: number | null;
+  /**
+   * Today's mapped POS demand divided by the historical baseline rate.
+   * `1` matches usual demand; null when contaminated or no positive baseline
+   * exists so Mise must not invent intensity from a single day alone.
+   */
+  demandIntensityRatio: number | null;
+  /**
+   * Deterministic 0–1 confidence for this projection from demand history and
+   * verified-count freshness. Null when a contaminated projection must not
+   * invent confidence. Capped below 1 so Mise never claims certainty.
+   */
+  forecastConfidence: number | null;
   suggestedAction: string;
   urgency: Urgency;
   basis: string;
