@@ -88,9 +88,9 @@ insert into public.inventory_events (
 values (
   'e0000000-0000-4000-8000-000000000001',
   'e0000000-0000-4000-8000-000000000011',
-  'count', 500, 'g', '2026-07-26T09:00:00Z',
+  'count', 500, 'g', now() - interval '1 day',
   'd3333333-3333-4333-8333-333333333333',
-  'test_fixture', 'tenant-b-event-1', 'tenant-b-event-1'
+  'approve_count_session', 'tenant-b-event-1', 'tenant-b-event-1'
 );
 
 select is(
@@ -152,35 +152,94 @@ select is(
     select public.record_inventory_event(
       'e0000000-0000-4000-8000-000000000001',
       'e0000000-0000-4000-8000-000000000011',
-      'count', 1000, 'g', '2026-07-26T10:00:00Z', 'manual_count',
+      'receipt', 1000, 'g', now(), 'operator_receipt',
       'cross-tenant-event-1', 'cross-tenant-event-1'
     )
   $sql$),
   false,
   'a manager cannot record an event for another restaurant'
 );
+select is(
+  pg_temp.try_execute($sql$
+    select public.record_inventory_event(
+      'd0000000-0000-4000-8000-000000000001',
+      'd0000000-0000-4000-8000-000000000011',
+      'count', 1000, 'g', now(), 'manual_count',
+      'manager-event-1', 'manager-event-1'
+    )
+  $sql$),
+  false,
+  'a manager cannot record a count outside an approved count session'
+);
+select is(
+  pg_temp.try_execute($sql$
+    select public.record_inventory_event(
+      'd0000000-0000-4000-8000-000000000001',
+      'd0000000-0000-4000-8000-000000000011',
+      'count', 1000, 'g', now(), 'approve_count_session',
+      'manager-spoof-1', 'manager-spoof-1'
+    )
+  $sql$),
+  false,
+  'a manager cannot spoof approve_count_session through the ledger RPC'
+);
+reset role;
+
+-- Seed an audited count via service_role so receipt/waste projection assertions
+-- remain anchored to a session-sourced count row.
+set local role service_role;
+insert into public.inventory_events (
+  restaurant_id,
+  inventory_item_id,
+  event_type,
+  quantity,
+  canonical_unit,
+  effective_at,
+  actor_user_id,
+  source,
+  client_event_id,
+  idempotency_key,
+  metadata
+) values (
+  'd0000000-0000-4000-8000-000000000001',
+  'd0000000-0000-4000-8000-000000000011',
+  'count',
+  1000,
+  'g',
+  now() - interval '30 minutes',
+  'd1111111-1111-4111-8111-111111111111',
+  'approve_count_session',
+  'manager-event-1',
+  'manager-event-1',
+  '{}'::jsonb
+);
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'd1111111-1111-4111-8111-111111111111', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
 select ok(
   (public.record_inventory_event(
     'd0000000-0000-4000-8000-000000000001',
     'd0000000-0000-4000-8000-000000000011',
-    'count', 1000, 'g', '2026-07-26T10:00:00Z', 'manual_count',
-    'manager-event-1', 'manager-event-1'
+    'receipt', 100, 'g', now() - interval '20 minutes', 'operator_receipt',
+    'manager-event-2', 'manager-event-2'
   )).id is not null,
-  'a manager can record a scoped count'
+  'an accepted receipt is appended'
 );
 select is(
   (
     public.record_inventory_event(
       'd0000000-0000-4000-8000-000000000001',
       'd0000000-0000-4000-8000-000000000011',
-      'count', 1000, 'g', '2026-07-26T10:00:00Z', 'manual_count',
-      'manager-event-1', 'manager-event-1'
+      'receipt', 100, 'g', now() - interval '20 minutes', 'operator_receipt',
+      'manager-event-2', 'manager-event-2'
     )
   ).id,
   (
     select id from public.inventory_events
     where restaurant_id = 'd0000000-0000-4000-8000-000000000001'
-      and client_event_id = 'manager-event-1'
+      and client_event_id = 'manager-event-2'
   ),
   'an identical offline replay returns the authoritative event'
 );
@@ -189,8 +248,8 @@ select is(
     select public.record_inventory_event(
       'd0000000-0000-4000-8000-000000000001',
       'd0000000-0000-4000-8000-000000000011',
-      'count', 999, 'g', '2026-07-26T10:00:00Z', 'manual_count',
-      'manager-event-1', 'manager-event-1'
+      'receipt', 99, 'g', now() - interval '20 minutes', 'operator_receipt',
+      'manager-event-2', 'manager-event-2'
     )
   $sql$),
   false,
@@ -200,16 +259,7 @@ select ok(
   (public.record_inventory_event(
     'd0000000-0000-4000-8000-000000000001',
     'd0000000-0000-4000-8000-000000000011',
-    'receipt', 100, 'g', '2026-07-26T10:10:00Z', 'operator_receipt',
-    'manager-event-2', 'manager-event-2'
-  )).id is not null,
-  'an accepted receipt is appended'
-);
-select ok(
-  (public.record_inventory_event(
-    'd0000000-0000-4000-8000-000000000001',
-    'd0000000-0000-4000-8000-000000000011',
-    'waste', 50, 'g', '2026-07-26T10:20:00Z', 'operator_waste',
+    'waste', 50, 'g', now() - interval '10 minutes', 'operator_waste',
     'manager-event-3', 'manager-event-3'
   )).id is not null,
   'an accepted waste event is appended'
@@ -228,7 +278,7 @@ select is(
     select public.record_inventory_event(
       'd0000000-0000-4000-8000-000000000001',
       'd0000000-0000-4000-8000-000000000011',
-      'waste', 2000, 'g', '2026-07-26T10:30:00Z', 'operator_waste',
+      'waste', 2000, 'g', now() - interval '5 minutes', 'operator_waste',
       'manager-event-4', 'manager-event-4'
     )
   $sql$),

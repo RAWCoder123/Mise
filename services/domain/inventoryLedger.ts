@@ -1,5 +1,6 @@
 import { COUNT_CLOCK_SKEW_TOLERANCE_MS, isTemporallyValidCount } from "./inventoryCountAuthority";
 import type { CanonicalOperationalUnit } from "./operationalMapping";
+import { INVENTORY_EVENT_EFFECTIVE_AT_MAX_LOOKBACK_MS } from "./securityLimits";
 
 export type InventoryEventType =
   | "receipt"
@@ -167,11 +168,22 @@ export function projectInventoryEvents(
   };
 }
 
+/** Hosted count-session approval stamps this exact source on ledger count rows. */
+export const INVENTORY_COUNT_SESSION_SOURCE = "approve_count_session" as const;
+
 function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (!input.restaurantId.trim() || !input.inventoryItemId.trim()) return "missing_scope";
   if (!input.clientEventId.trim() || !input.idempotencyKey.trim()) return "missing_idempotency";
   if (!input.source.trim()) return "missing_source";
   if (!Number.isFinite(new Date(input.effectiveAt).getTime())) return "invalid_effective_at";
+  // Physical counts may only enter the ledger from audited session approval.
+  // Mirrors private.enforce_inventory_count_session_source.
+  if (
+    input.eventType === "count" &&
+    input.source.trim() !== INVENTORY_COUNT_SESSION_SOURCE
+  ) {
+    return "count_requires_session";
+  }
   // A physical count observes the present, so it may not be effective in the future.
   // Mirrors the reject_future_dated_inventory_count database trigger.
   if (
@@ -179,6 +191,11 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
     !isTemporallyValidCount(input.effectiveAt, recordedAt, COUNT_CLOCK_SKEW_TOLERANCE_MS)
   ) {
     return "future_dated_count";
+  }
+  // Far-past effective_at values (epoch bugs, absurd backdating) scramble ledger
+  // ordering and projections. Mirrors reject_far_past_inventory_event (90 days).
+  if (isFarPastEffectiveAt(input.effectiveAt, recordedAt)) {
+    return "effective_at_too_old";
   }
   if (!Number.isFinite(input.quantity)) return "invalid_quantity";
   if (
@@ -191,7 +208,31 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
     return "invalid_quantity";
   }
   if (input.eventType === "stockout" && input.quantity !== 0) return "invalid_stockout_quantity";
+  // Count may observe zero on hand; stockout is always an explicit zero.
+  // Station transfers keep restaurant on-hand unchanged and therefore use
+  // quantity 0 (see private.enforce_transfer_event_invariants). Every other
+  // ledger type must move inventory — mirrors
+  // private.reject_zero_quantity_inventory_event.
+  if (
+    input.eventType !== "count" &&
+    input.eventType !== "stockout" &&
+    input.eventType !== "transfer" &&
+    input.quantity === 0
+  ) {
+    return "zero_quantity_not_allowed";
+  }
   return null;
+}
+
+function isFarPastEffectiveAt(
+  effectiveAt: string,
+  recordedAt: string,
+  maxLookbackMs: number = INVENTORY_EVENT_EFFECTIVE_AT_MAX_LOOKBACK_MS
+) {
+  const effectiveMs = Date.parse(effectiveAt);
+  const recordedMs = Date.parse(recordedAt);
+  if (!Number.isFinite(effectiveMs) || !Number.isFinite(recordedMs)) return true;
+  return effectiveMs < recordedMs - maxLookbackMs;
 }
 
 function sameEventPayload(event: InventoryEvent, candidate: InventoryEventInput) {
