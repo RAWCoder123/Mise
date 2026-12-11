@@ -98,6 +98,7 @@ export interface InventoryOperationClientInput {
   sourceReference?: unknown;
   reasonCode?: unknown;
   note?: unknown;
+  storageLocationId?: unknown;
 }
 
 export type ValidatedInventoryOperation = Omit<
@@ -129,6 +130,14 @@ export function requireInventoryOperation(
   const sourceReference = optionalBoundedText(input.sourceReference, "reference", 200);
   const reasonCode = optionalBoundedText(input.reasonCode, "reason", 80);
   const note = optionalBoundedText(input.note, "note", 500);
+  const storageLocationId = optionalBoundedText(
+    input.storageLocationId,
+    "storage location",
+    80
+  );
+  if (storageLocationId && eventType !== "waste" && eventType !== "receipt") {
+    throw new Error("Storage location is only supported for waste and receive events.");
+  }
   return {
     restaurantId,
     inventoryItemId,
@@ -140,7 +149,10 @@ export function requireInventoryOperation(
     sourceReference,
     reasonCode,
     supersedesEventId: null,
-    metadata: note ? { note } : {}
+    metadata: {
+      ...(note ? { note } : {}),
+      ...(storageLocationId ? { storage_location_id: storageLocationId } : {})
+    }
   };
 }
 
@@ -1175,6 +1187,36 @@ function requireIanaTimezone(value: unknown) {
 
 export function normalizeRecipeBaselineQuantity(value: unknown) {
   return asBoundedNonNegativeNumber(value, operatingLimits.recipeQuantityPerSale);
+}
+
+export function requireStorageLocationName(value: unknown) {
+  if (typeof value !== "string") {
+    throw new Error("Storage location name is required.");
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    throw new Error("Storage location name is required.");
+  }
+  if (trimmed.length > 80) {
+    throw new Error("Storage location name is limited to 80 characters.");
+  }
+  if (trimmed.toLowerCase() === "main") {
+    throw new Error('"Main" is reserved and created automatically.');
+  }
+  return trimmed;
+}
+
+export function requireInventoryTransferQuantity(value: unknown) {
+  const parsed = asNumber(value, Number.NaN);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error("Transfer quantity must be greater than zero.");
+  }
+  if (parsed > operatingLimits.inventoryQuantity) {
+    throw new Error(
+      `Transfer quantity must be no more than ${operatingLimits.inventoryQuantity.toLocaleString()}.`
+    );
+  }
+  return parsed;
 }
 
 export function normalizeInventoryItemPatch(patch: InventoryItemPatch): InventoryItemPatch {
