@@ -1,6 +1,7 @@
-# History sample days fact (2026-11-06)
+# History sample days fact (2026-12-11 ready cut)
 
-PR: https://github.com/RAWCoder123/Mise/pull/1133
+Ready PR branch: `cursor/mise-history-sample-days-ready`
+Draft tip: https://github.com/RAWCoder123/Mise/pull/1133
 
 ## Summary
 
@@ -12,6 +13,14 @@ This tip adds a deterministic `historySampleDaysFact` on
 `InventoryPrediction` and surfaces it on inventory detail in EN / ES /
 zh-Hans — only when Mise has `restaurant_history` evidence and the projection
 is not contaminated.
+
+## Soft-seq
+
+Stacked on ready **#1694** (mapped today usage, which already includes #1693
+baseline daily usage, #1692 demand intensity, #1691 suggested order quantity,
+and #1690 expected near-term usage) because all six tips share Inventory
+detail, catalog copy, prediction types, and `buildInventoryPrediction`. This
+branch includes #1694 then applies draft **#1133** with all facts reconciled.
 
 ## Changes
 
@@ -26,24 +35,23 @@ is not contaminated.
 ## Ownership
 
 Owns only the scannable history-sample-days fact and its inventory-detail
-presentation. Leaves baseline daily usage (#1131), mapped today usage
-(#1132), demand intensity (#1130), forecast confidence (#1126), order-by /
-stockout / waste / near-term / order-quantity tips (#1123–#1129), Home
+presentation. Leaves forecast confidence (#1126), Home
 `recommendationConfidence` reuse, and purchase authority alone.
 
-## Alone-OK
+## Out of scope
 
-No migration. Alone-OK on main beside #1100–#1132; ordinary UI conflicts
-possible with inventory detail stacks that also extend the recent-usage fact
-grid.
+- Forecast confidence (#1126)
+- Purchase authority / supplier-send
+- Storage/transfer (#1100) and contested receive stacks
+- Home recommendationConfidence reuse
 
 ## Verification
 
-- Focused `tests/historySampleDaysFact.test.ts`
 - `npm run typecheck`
-- `npm run security:static` + `security:backend`
-- `npm run design:static`
-- `npm test`
+- Focused prediction-fact suites including `tests/historySampleDaysFact.test.ts`
+  (29/29 with stacked facts)
+- `npm test` (705 pass / 0 fail / 7 cancelled — inherited recalculationCycles timer flake)
+- `npm run security:static` / `npm run security:backend` / `npm run design:static`
 
 ## Classification
 
