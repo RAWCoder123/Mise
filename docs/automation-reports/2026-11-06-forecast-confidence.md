@@ -1,7 +1,8 @@
 # Forecast confidence fact (2026-12-11 ready cut)
 
-Ready PR branch: `cursor/mise-forecast-confidence-ready`
+Ready PR branch: `cursor/mise-forecast-confidence-soft-seq-ready`
 Draft tip: https://github.com/RAWCoder123/Mise/pull/1126
+Supersedes alone-OK ready https://github.com/RAWCoder123/Mise/pull/1600 (do not also merge #1600)
 
 ## Summary
 
