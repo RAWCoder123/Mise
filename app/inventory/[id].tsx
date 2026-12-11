@@ -24,33 +24,74 @@ import { localizeInventoryPrediction } from "../../i18n/inventoryPresentation";
 import type { InventoryOutboxEntry } from "../../services/domain/inventoryOutbox";
 import {
   addInventoryItemToOrder,
+  createStorageLocation,
   fetchInventoryItemOutlook,
+  fetchInventoryLocationBalances,
   fetchQueuedInventoryEvents,
+  fetchStorageLocations,
   flushQueuedInventoryEvents,
   queueInventoryOperation,
+  transferInventory,
   updateInventoryItem
 } from "../../services/miseService";
+import { reconcileLocationBalancesForDisplay } from "../../services/domain/inventoryTransfer";
 import {
   presentRestaurantScopedHubActionsEditable,
   resolveRestaurantScopedHubLoadState
 } from "../../services/presentation/hubLoadState";
-import { canManageRestaurantData } from "../../services/tenantAccess";
+import { resolveVerifiedCanonicalConversion } from "../../services/presentation/inventoryCanonicalConversionPresentation";
+import {
+  canManageRestaurantData,
+  canManageStorageLocations,
+  canRecordInventoryWaste,
+  canTransferInventory
+} from "../../services/tenantAccess";
 import { operatingLimits } from "../../services/miseValidation";
-import type { InventoryItem, InventoryOutlookItem } from "../../types/mise";
+import {
+  parseInventoryOperatorAction,
+  resolveInventoryOperatorAction,
+  type InventoryOperatorAction
+} from "../../services/domain/inventoryOperatorAction";
+import {
+  WASTE_REASON_CODES,
+  type WasteReasonCode,
+  wasteReasonMessageKey
+} from "../../services/domain/wasteReasonCodes";
+import type {
+  InventoryItem,
+  InventoryLocationBalance,
+  InventoryOutlookItem,
+  StorageLocation
+} from "../../types/mise";
 import { statusTone } from "../../utils/inventory";
 
-type InventoryOperatorAction = "count" | "receipt" | "waste" | "stockout";
+function firstSearchParam(value: string | string[] | undefined): string | undefined {
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
 
 export default function InventoryDetailScreen() {
   const { formatNumber, parseNumber, t } = useLocale();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; operation?: string | string[] }>();
+  const id = firstSearchParam(params.id);
   const navigation = useNavigation();
   const { memberships, restaurant } = useMiseSession();
+  const canManage = canManageRestaurantData(memberships, restaurant?.id);
+  const canRecordWaste = canRecordInventoryWaste(memberships, restaurant?.id);
+  const staffWasteOnly = canRecordWaste && !canManage;
+  const requestedOperation = parseInventoryOperatorAction(firstSearchParam(params.operation));
+  const initialOperation = resolveInventoryOperatorAction({
+    requested: requestedOperation,
+    staffWasteOnly
+  });
+  const canTransfer = canTransferInventory(memberships, restaurant?.id);
+  const canManageLocations = canManageStorageLocations(memberships, restaurant?.id);
   const [outlook, setOutlook] = useState<InventoryOutlookItem | null>(null);
   const [queueEntries, setQueueEntries] = useState<InventoryOutboxEntry[]>([]);
-  const [operation, setOperation] = useState<InventoryOperatorAction>("count");
+  const [operation, setOperation] = useState<InventoryOperatorAction>(initialOperation);
   const [quantityText, setQuantityText] = useState("");
   const [noteText, setNoteText] = useState("");
+  const [wasteReason, setWasteReason] = useState<WasteReasonCode | null>(null);
   const [parLevel, setParLevel] = useState("");
   const [reorderThreshold, setReorderThreshold] = useState("");
   const [quantityError, setQuantityError] = useState<string | undefined>();
@@ -62,6 +103,17 @@ export default function InventoryDetailScreen() {
   const [messageIsError, setMessageIsError] = useState(false);
   const [loadedRestaurantId, setLoadedRestaurantId] = useState<string | null>(null);
   const [hubLoadError, setHubLoadError] = useState(false);
+  const [storageLocations, setStorageLocations] = useState<StorageLocation[]>([]);
+  const [locationBalances, setLocationBalances] = useState<InventoryLocationBalance[]>([]);
+  const [fromStorageLocationId, setFromStorageLocationId] = useState("");
+  const [toStorageLocationId, setToStorageLocationId] = useState("");
+  const [transferQuantity, setTransferQuantity] = useState("");
+  const [transferNote, setTransferNote] = useState("");
+  const [newLocationName, setNewLocationName] = useState("");
+  const [transferErrors, setTransferErrors] = useState<TransferFieldErrors>({});
+  const [submittingTransfer, setSubmittingTransfer] = useState(false);
+  const [addingLocation, setAddingLocation] = useState(false);
+  const [operationStorageLocationId, setOperationStorageLocationId] = useState("");
   const requestIdRef = useRef(0);
   const activeRestaurantIdRef = useRef<string | null>(restaurant?.id ?? null);
   activeRestaurantIdRef.current = restaurant?.id ?? null;
@@ -81,13 +133,38 @@ export default function InventoryDetailScreen() {
     setMessageIsError(false);
     setHubLoadError(false);
     try {
-      const [nextOutlook, nextQueue] = await Promise.all([
+      const [nextOutlook, nextQueue, nextLocations, nextBalances] = await Promise.all([
         fetchInventoryItemOutlook(restaurantId, itemId),
-        fetchQueuedInventoryEvents(restaurantId)
+        fetchQueuedInventoryEvents(restaurantId),
+        fetchStorageLocations(restaurantId),
+        fetchInventoryLocationBalances(restaurantId, itemId)
       ]);
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       setOutlook(nextOutlook);
       setQueueEntries(nextQueue.filter((entry) => entry.event.inventoryItemId === itemId));
+      setStorageLocations(nextLocations);
+      setLocationBalances(nextBalances);
+      const main =
+        nextLocations.find((location) => location.name.toLowerCase() === "main") ?? nextLocations[0];
+      const secondary =
+        nextLocations.find((location) => location.id !== main?.id) ?? nextLocations[1] ?? null;
+      setFromStorageLocationId((current) =>
+        current && nextLocations.some((location) => location.id === current)
+          ? current
+          : main?.id ?? ""
+      );
+      setToStorageLocationId((current) =>
+        current &&
+        nextLocations.some((location) => location.id === current) &&
+        current !== (main?.id ?? "")
+          ? current
+          : secondary?.id ?? ""
+      );
+      setOperationStorageLocationId((current) =>
+        current && nextLocations.some((location) => location.id === current)
+          ? current
+          : main?.id ?? ""
+      );
       setLoadedRestaurantId(restaurantId);
       setHubLoadError(false);
       if (nextOutlook) {
@@ -106,6 +183,8 @@ export default function InventoryDetailScreen() {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       setOutlook(null);
       setQueueEntries([]);
+      setStorageLocations([]);
+      setLocationBalances([]);
       setHubLoadError(true);
       setMessage(t("inventory.detail.loadError"));
       setMessageIsError(true);
@@ -122,9 +201,20 @@ export default function InventoryDetailScreen() {
     setHubLoadError(false);
     setOutlook(null);
     setQueueEntries([]);
-    setOperation("count");
+    setStorageLocations([]);
+    setLocationBalances([]);
+    setFromStorageLocationId("");
+    setToStorageLocationId("");
+    setTransferQuantity("");
+    setTransferNote("");
+    setNewLocationName("");
+    setTransferErrors({});
+    setSubmittingTransfer(false);
+    setAddingLocation(false);
+    setOperation(initialOperation);
     setQuantityText("");
     setNoteText("");
+    setWasteReason(null);
     setParLevel("");
     setReorderThreshold("");
     setQuantityError(undefined);
@@ -135,7 +225,7 @@ export default function InventoryDetailScreen() {
     setMessageIsError(false);
     setLoading(Boolean(restaurant && id));
     void load();
-  }, [id, load, restaurant?.id]);
+  }, [id, initialOperation, load, restaurant?.id]);
 
   useFocusEffect(
     useCallback(() => {
@@ -143,7 +233,6 @@ export default function InventoryDetailScreen() {
     }, [load])
   );
 
-  const canManage = canManageRestaurantData(memberships, restaurant?.id);
   const hubLoadState = resolveRestaurantScopedHubLoadState({
     restaurantId: restaurant?.id,
     loadedRestaurantId,
@@ -151,28 +240,50 @@ export default function InventoryDetailScreen() {
   });
   const hubReady = hubLoadState === "ready";
   const mutationAllowed = canManage && hubReady;
+  const wasteMutationAllowed = canRecordWaste && hubReady;
+  const canSubmitCurrentOperation = canManage || (canRecordWaste && operation === "waste");
+  const transferAllowed = canTransfer && hubReady;
   const actionsEditable = presentRestaurantScopedHubActionsEditable({
     allowed: canManage,
     hubReady,
-    busy: submittingOperation || savingSettings
+    busy: submittingOperation || savingSettings || submittingTransfer || addingLocation
+  });
+  const operationActionsEditable = presentRestaurantScopedHubActionsEditable({
+    allowed: canSubmitCurrentOperation,
+    hubReady,
+    busy: submittingOperation || savingSettings || submittingTransfer || addingLocation
+  });
+  const transferEditable = presentRestaurantScopedHubActionsEditable({
+    allowed: canTransfer,
+    hubReady,
+    busy: submittingTransfer || addingLocation
   });
   const visibleOutlook = hubReady ? outlook : null;
   const visibleQueue = hubReady ? queueEntries : [];
   const item = visibleOutlook?.item ?? null;
+  const balanceView =
+    item &&
+    reconcileLocationBalancesForDisplay({
+      onHandQuantity: item.current_quantity,
+      balances: locationBalances.map((balance) => {
+        const location = storageLocations.find((entry) => entry.id === balance.storage_location_id);
+        return {
+          storageLocationId: balance.storage_location_id,
+          name: location?.name ?? balance.storage_location_id,
+          quantity: balance.quantity
+        };
+      })
+    });
   const prediction = visibleOutlook?.prediction ?? null;
   const localizedPrediction =
     item && prediction ? localizeInventoryPrediction(t, formatNumber, item, prediction) : null;
   const status = prediction?.projectedStatus ?? null;
   const canonicalReady = item ? isCanonicalUnitReady(item) : false;
   const canonicalUnit = canonicalReady ? item!.canonical_unit! : null;
+  const verifiedConversion = resolveVerifiedCanonicalConversion(item);
 
   const operationOptions = useMemo<readonly SegmentOption<InventoryOperatorAction>[]>(
     () => [
-      {
-        value: "count",
-        label: t("inventory.ops.action.count"),
-        accessibilityLabel: t("inventory.ops.action.countAccessibility")
-      },
       {
         value: "receipt",
         label: t("inventory.ops.action.receive"),
@@ -192,14 +303,128 @@ export default function InventoryDetailScreen() {
     [t]
   );
 
+  const wasteReasonOptions = useMemo<readonly SegmentOption<WasteReasonCode>[]>(
+    () =>
+      WASTE_REASON_CODES.map((code) => ({
+        value: code,
+        label: t(wasteReasonMessageKey(code)),
+        accessibilityLabel: t("inventory.ops.wasteReason.optionAccessibility", {
+          reason: t(wasteReasonMessageKey(code))
+        })
+      })),
+    [t]
+  );
+
+  async function submitTransfer() {
+    if (!restaurant || !item || !transferEditable) {
+      setMessage(t("inventory.detail.viewOnlyInventory"));
+      setMessageIsError(true);
+      return;
+    }
+    const quantityError =
+      !transferQuantity.trim()
+        ? t("inventory.detail.fieldRequired", { field: t("inventory.detail.transferQuantity", { unit: item.unit }) })
+        : validateTransferQuantity(transferQuantity, parseNumber, formatNumber, t);
+    const nextErrors: TransferFieldErrors = {
+      transferQuantity: quantityError,
+      transferFrom: !fromStorageLocationId
+        ? t("inventory.detail.fieldRequired", { field: t("inventory.detail.transferFrom") })
+        : undefined,
+      transferTo: !toStorageLocationId
+        ? t("inventory.detail.fieldRequired", { field: t("inventory.detail.transferTo") })
+        : undefined,
+      transferNote:
+        transferNote.trim().length > 240 ? t("inventory.detail.transferNoteTooLong") : undefined
+    };
+    if (
+      nextErrors.transferQuantity ||
+      nextErrors.transferFrom ||
+      nextErrors.transferTo ||
+      nextErrors.transferNote
+    ) {
+      setTransferErrors(nextErrors);
+      setMessage(t("inventory.detail.reviewTransfer"));
+      setMessageIsError(true);
+      return;
+    }
+    const restaurantId = restaurant.id;
+    setTransferErrors({});
+    setSubmittingTransfer(true);
+    setMessage(null);
+    setMessageIsError(false);
+    try {
+      await transferInventory(
+        restaurantId,
+        item.id,
+        fromStorageLocationId,
+        toStorageLocationId,
+        parseNumber(transferQuantity) ?? 0,
+        transferNote.trim() || null
+      );
+      if (activeRestaurantIdRef.current !== restaurantId) return;
+      setTransferQuantity("");
+      setTransferNote("");
+      await load();
+      if (activeRestaurantIdRef.current !== restaurantId) return;
+      setMessage(t("inventory.detail.transferRecorded"));
+      setMessageIsError(false);
+    } catch {
+      if (activeRestaurantIdRef.current !== restaurantId) return;
+      setMessage(t("inventory.detail.transferError"));
+      setMessageIsError(true);
+    } finally {
+      if (activeRestaurantIdRef.current === restaurantId) setSubmittingTransfer(false);
+    }
+  }
+
+  async function addLocation() {
+    if (!restaurant || !canManageLocations || !hubReady) {
+      setMessage(t("inventory.detail.viewOnlyInventory"));
+      setMessageIsError(true);
+      return;
+    }
+    const name = newLocationName.trim();
+    if (!name) {
+      setTransferErrors((current) => ({
+        ...current,
+        newLocation: t("inventory.detail.fieldRequired", { field: t("inventory.detail.newLocation") })
+      }));
+      setMessage(t("inventory.detail.reviewTransfer"));
+      setMessageIsError(true);
+      return;
+    }
+    const restaurantId = restaurant.id;
+    setAddingLocation(true);
+    setMessage(null);
+    setMessageIsError(false);
+    try {
+      const created = await createStorageLocation(restaurantId, name);
+      if (activeRestaurantIdRef.current !== restaurantId) return;
+      setNewLocationName("");
+      setTransferErrors((current) => ({ ...current, newLocation: undefined }));
+      await load();
+      if (activeRestaurantIdRef.current !== restaurantId) return;
+      setToStorageLocationId(created.id);
+      setMessage(t("inventory.detail.locationAdded"));
+      setMessageIsError(false);
+    } catch {
+      if (activeRestaurantIdRef.current !== restaurantId) return;
+      setMessage(t("inventory.detail.locationError"));
+      setMessageIsError(true);
+    } finally {
+      if (activeRestaurantIdRef.current === restaurantId) setAddingLocation(false);
+    }
+  }
+
   function goBackToInventory() {
+
     if (navigation.canGoBack()) navigation.goBack();
     else router.replace("/inventory");
   }
 
   async function submitOperation() {
     if (!restaurant || !item) return;
-    if (!actionsEditable) {
+    if (!operationActionsEditable || (!canManage && operation !== "waste")) {
       setMessage(t("inventory.detail.viewOnlyInventory"));
       setMessageIsError(true);
       return;
@@ -214,10 +439,15 @@ export default function InventoryDetailScreen() {
     const nextQuantityError =
       operation === "stockout"
         ? undefined
-        : validateOperationQuantity(quantityText, operation, parseNumber, formatNumber, t);
+        : validateOperationQuantity(quantityText, parseNumber, formatNumber, t);
     if (nextQuantityError || quantity === null) {
       setQuantityError(nextQuantityError ?? t("inventory.ops.quantityInvalid"));
       setMessage(t("inventory.ops.reviewQuantity"));
+      setMessageIsError(true);
+      return;
+    }
+    if (operation === "waste" && !wasteReason) {
+      setMessage(t("inventory.ops.wasteReason.required"));
       setMessageIsError(true);
       return;
     }
@@ -235,7 +465,12 @@ export default function InventoryDetailScreen() {
         quantity,
         canonicalUnit: item.canonical_unit,
         effectiveAt: new Date().toISOString(),
-        note: noteText.trim() || undefined
+        reasonCode: operation === "waste" ? wasteReason ?? undefined : undefined,
+        note: noteText.trim() || undefined,
+        storageLocationId:
+          (operation === "waste" || operation === "receipt") && operationStorageLocationId
+            ? operationStorageLocationId
+            : undefined
       });
       if (activeRestaurantIdRef.current !== restaurantId) return;
 
@@ -247,6 +482,7 @@ export default function InventoryDetailScreen() {
 
       setQuantityText(operation === "stockout" ? "0" : "");
       setNoteText("");
+      setWasteReason(null);
       setMessage(describeFlushResult(flushSummary, t));
       setMessageIsError(flushSummary.conflicted > 0 || flushSummary.rejected > 0);
     } catch (submitError) {
@@ -342,7 +578,7 @@ export default function InventoryDetailScreen() {
     }
   }
 
-  const busy = submittingOperation || savingSettings;
+  const busy = submittingOperation || savingSettings || submittingTransfer || addingLocation;
 
   return (
     <Screen
@@ -401,8 +637,16 @@ export default function InventoryDetailScreen() {
 
           {!canManage ? (
             <StatusNotice
-              title={t("inventory.detail.viewOnly.title")}
-              message={t("inventory.detail.viewOnly.body")}
+              title={
+                canRecordWaste
+                  ? t("inventory.detail.limitedAccess.title")
+                  : t("inventory.detail.viewOnly.title")
+              }
+              message={
+                canRecordWaste
+                  ? t("inventory.detail.limitedAccess.body")
+                  : t("inventory.detail.viewOnly.body")
+              }
             />
           ) : null}
 
@@ -450,6 +694,140 @@ export default function InventoryDetailScreen() {
             </View>
           </Card>
 
+          {transferAllowed ? (
+            <Card>
+              <Text style={styles.cardTitle}>{t("inventory.detail.transfer")}</Text>
+              <Text style={styles.copy}>{t("inventory.detail.transferHelp")}</Text>
+              {balanceView && balanceView.balances.length > 0 ? (
+                <View style={styles.balanceList}>
+                  <Text style={styles.kicker}>{t("inventory.detail.transferBalances")}</Text>
+                  {balanceView.balances.map((balance) => (
+                    <Text key={balance.storageLocationId} style={styles.copy}>
+                      {balance.name}:{" "}
+                      {formatNumber(balance.quantity, { maximumFractionDigits: 1 })} {item.unit}
+                    </Text>
+                  ))}
+                  {balanceView.unallocatedQuantity > 0 ? (
+                    <Text style={styles.copy}>
+                      {t("inventory.detail.transferUnallocated", {
+                        quantity: formatNumber(balanceView.unallocatedQuantity, {
+                          maximumFractionDigits: 1
+                        }),
+                        unit: item.unit
+                      })}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+              <Text style={styles.label}>{t("inventory.detail.transferFrom")}</Text>
+              <FilterRow
+                accessibilityLabel={t("inventory.detail.locationChooser")}
+                options={storageLocations.map((location) => ({
+                  value: location.id,
+                  label: location.name
+                }))}
+                value={fromStorageLocationId}
+                onValueChange={(value) => {
+                  setFromStorageLocationId(value);
+                  setTransferErrors((current) => ({ ...current, transferFrom: undefined }));
+                }}
+              />
+              {transferErrors.transferFrom ? (
+                <Text style={styles.fieldError}>{transferErrors.transferFrom}</Text>
+              ) : null}
+              <Text style={styles.label}>{t("inventory.detail.transferTo")}</Text>
+              <FilterRow
+                accessibilityLabel={t("inventory.detail.locationChooser")}
+                options={storageLocations
+                  .filter((location) => location.id !== fromStorageLocationId)
+                  .map((location) => ({
+                    value: location.id,
+                    label: location.name
+                  }))}
+                value={toStorageLocationId}
+                onValueChange={(value) => {
+                  setToStorageLocationId(value);
+                  setTransferErrors((current) => ({ ...current, transferTo: undefined }));
+                }}
+              />
+              {transferErrors.transferTo ? (
+                <Text style={styles.fieldError}>{transferErrors.transferTo}</Text>
+              ) : null}
+              <Text style={styles.label}>
+                {t("inventory.detail.transferQuantity", { unit: item.unit })}
+              </Text>
+              <TextInput
+                accessibilityLabel={t("inventory.detail.transferQuantity", { unit: item.unit })}
+                value={transferQuantity}
+                onChangeText={(value) => {
+                  setTransferQuantity(value);
+                  setTransferErrors((current) => ({ ...current, transferQuantity: undefined }));
+                }}
+                editable={transferEditable}
+                keyboardType="decimal-pad"
+                style={[styles.input, transferErrors.transferQuantity && styles.inputError]}
+              />
+              {transferErrors.transferQuantity ? (
+                <Text style={styles.fieldError}>{transferErrors.transferQuantity}</Text>
+              ) : null}
+              <Text style={styles.label}>{t("inventory.detail.transferNote")}</Text>
+              <TextInput
+                accessibilityLabel={t("inventory.detail.transferNote")}
+                value={transferNote}
+                onChangeText={(value) => {
+                  setTransferNote(value);
+                  setTransferErrors((current) => ({ ...current, transferNote: undefined }));
+                }}
+                editable={transferEditable}
+                multiline
+                style={[styles.input, styles.noteInput, transferErrors.transferNote && styles.inputError]}
+              />
+              {transferErrors.transferNote ? (
+                <Text style={styles.fieldError}>{transferErrors.transferNote}</Text>
+              ) : null}
+              <Button
+                title={
+                  submittingTransfer
+                    ? t("inventory.detail.transferring")
+                    : t("inventory.detail.transferAction")
+                }
+                onPress={() => void submitTransfer()}
+                disabled={!transferEditable || !canonicalReady}
+                fullWidth
+                style={styles.addButton}
+              />
+              {canManageLocations ? (
+                <View style={styles.locationCreate}>
+                  <Text style={styles.label}>{t("inventory.detail.newLocation")}</Text>
+                  <TextInput
+                    accessibilityLabel={t("inventory.detail.newLocation")}
+                    value={newLocationName}
+                    onChangeText={(value) => {
+                      setNewLocationName(value);
+                      setTransferErrors((current) => ({ ...current, newLocation: undefined }));
+                    }}
+                    editable={!addingLocation}
+                    style={[styles.input, transferErrors.newLocation && styles.inputError]}
+                  />
+                  {transferErrors.newLocation ? (
+                    <Text style={styles.fieldError}>{transferErrors.newLocation}</Text>
+                  ) : null}
+                  <Button
+                    title={
+                      addingLocation
+                        ? t("inventory.detail.addingLocation")
+                        : t("inventory.detail.addLocation")
+                    }
+                    variant="secondary"
+                    onPress={() => void addLocation()}
+                    disabled={addingLocation || !hubReady}
+                    fullWidth
+                  />
+                </View>
+              ) : null}
+            </Card>
+          ) : null}
+
           <Card>
             <Text style={styles.cardTitle}>{t("inventory.detail.recentUsage")}</Text>
             <View style={styles.factGrid}>
@@ -467,11 +845,173 @@ export default function InventoryDetailScreen() {
                 </Text>
                 <Text style={styles.factLabel}>{t("inventory.detail.daysCoverage")}</Text>
               </View>
+              <View style={styles.fact}>
+                <Text style={styles.factValue}>
+                  {prediction.baselineDailyUsage === null
+                    ? "—"
+                    : t("inventory.detail.baselineDailyUsage.value", {
+                        quantity: formatNumber(prediction.baselineDailyUsage, {
+                          maximumFractionDigits: 1
+                        }),
+                        unit: item.unit
+                      })}
+                </Text>
+                <Text style={styles.factLabel}>{t("inventory.detail.baselineDailyUsage")}</Text>
+              </View>
+              <View style={styles.fact}>
+                <Text style={styles.factValue}>
+                  {prediction.expectedNearTermUsage === null
+                    ? "—"
+                    : t("inventory.detail.expectedNearTermUsage.value", {
+                        quantity: formatNumber(prediction.expectedNearTermUsage, {
+                          maximumFractionDigits: 1
+                        }),
+                        unit: item.unit
+                      })}
+                </Text>
+                <Text style={styles.factLabel}>{t("inventory.detail.expectedNearTermUsage")}</Text>
+              </View>
+              <View style={styles.fact}>
+                <Text style={styles.factValue}>
+                  {prediction.suggestedOrderQuantityFact === null
+                    ? "—"
+                    : t("inventory.detail.suggestedOrderQuantity.value", {
+                        quantity: formatNumber(prediction.suggestedOrderQuantityFact, {
+                          maximumFractionDigits: 1
+                        }),
+                        unit: item.unit
+                      })}
+                </Text>
+                <Text style={styles.factLabel}>{t("inventory.detail.suggestedOrderQuantity")}</Text>
+              </View>
+              <View style={styles.fact}>
+                <Text style={styles.factValue}>
+                  {prediction.demandIntensityRatio === null
+                    ? "—"
+                    : t("inventory.detail.demandIntensity.value", {
+                        ratio: formatNumber(prediction.demandIntensityRatio, {
+                          maximumFractionDigits: 2
+                        })
+                      })}
+                </Text>
+                <Text style={styles.factLabel}>{t("inventory.detail.demandIntensity")}</Text>
+              </View>
+              <View style={styles.fact}>
+                <Text style={styles.factValue}>
+                  {prediction.mappedTodayUsage <= 0
+                    ? "—"
+                    : t("inventory.detail.mappedTodayUsage.value", {
+                        quantity: formatNumber(prediction.mappedTodayUsage, {
+                          maximumFractionDigits: 1
+                        }),
+                        unit: item.unit
+                      })}
+                </Text>
+                <Text style={styles.factLabel}>{t("inventory.detail.mappedTodayUsage")}</Text>
+              </View>
+              <View style={styles.fact}>
+                <Text style={styles.factValue}>
+                  {prediction.historySampleDaysFact === null
+                    ? "—"
+                    : t("inventory.detail.historySampleDays.value", {
+                        count: formatNumber(prediction.historySampleDaysFact, {
+                          maximumFractionDigits: 0
+                        })
+                      })}
+                </Text>
+                <Text style={styles.factLabel}>{t("inventory.detail.historySampleDays")}</Text>
+              </View>
+              <View style={styles.fact}>
+                <Text style={styles.factValue}>
+                  {prediction.forecastConfidence === null
+                    ? "—"
+                    : t("inventory.detail.forecastConfidence.value", {
+                        percent: formatNumber(prediction.forecastConfidence * 100, {
+                          maximumFractionDigits: 0
+                        })
+                      })}
+                </Text>
+                <Text style={styles.factLabel}>{t("inventory.detail.forecastConfidence")}</Text>
+              </View>
             </View>
             <View style={styles.recommendationBox}>
               <Text style={styles.kicker}>{t("inventory.detail.recommendation")}</Text>
               <Text style={styles.recommendation}>{localizedPrediction.recommendation}</Text>
               <Text style={styles.copy}>{localizedPrediction.whyItMatters}</Text>
+              {prediction.baselineDailyUsage !== null ? (
+                <Text style={styles.copy}>
+                  {t("inventory.detail.baselineDailyUsage.explanation", {
+                    quantity: formatNumber(prediction.baselineDailyUsage, {
+                      maximumFractionDigits: 1
+                    }),
+                    unit: item.unit
+                  })}
+                </Text>
+              ) : null}
+              {prediction.expectedNearTermUsage !== null ? (
+                <Text style={styles.copy}>
+                  {t("inventory.detail.expectedNearTermUsage.explanation", {
+                    quantity: formatNumber(prediction.expectedNearTermUsage, {
+                      maximumFractionDigits: 1
+                    }),
+                    unit: item.unit
+                  })}
+                </Text>
+              ) : null}
+              {prediction.suggestedOrderQuantityFact !== null ? (
+                <Text style={styles.copy}>
+                  {t("inventory.detail.suggestedOrderQuantity.explanation", {
+                    quantity: formatNumber(prediction.suggestedOrderQuantityFact, {
+                      maximumFractionDigits: 1
+                    }),
+                    unit: item.unit
+                  })}
+                </Text>
+              ) : null}
+              {prediction.demandIntensityRatio !== null ? (
+                <Text style={styles.copy}>
+                  {t("inventory.detail.demandIntensity.explanation", {
+                    ratio: formatNumber(prediction.demandIntensityRatio, {
+                      maximumFractionDigits: 2
+                    })
+                  })}
+                </Text>
+              ) : null}
+              {prediction.mappedTodayUsage > 0 ? (
+                <Text style={styles.copy}>
+                  {prediction.mappedTodayUsage > prediction.todayDepletion
+                    ? t("inventory.detail.mappedTodayUsage.explanationAbsorbed", {
+                        quantity: formatNumber(prediction.mappedTodayUsage, {
+                          maximumFractionDigits: 1
+                        }),
+                        unit: item.unit
+                      })
+                    : t("inventory.detail.mappedTodayUsage.explanation", {
+                        quantity: formatNumber(prediction.mappedTodayUsage, {
+                          maximumFractionDigits: 1
+                        }),
+                        unit: item.unit
+                      })}
+                </Text>
+              ) : null}
+              {prediction.historySampleDaysFact !== null ? (
+                <Text style={styles.copy}>
+                  {t("inventory.detail.historySampleDays.explanation", {
+                    count: formatNumber(prediction.historySampleDaysFact, {
+                      maximumFractionDigits: 0
+                    })
+                  })}
+                </Text>
+              ) : null}
+              {prediction.forecastConfidence !== null ? (
+                <Text style={styles.copy}>
+                  {t("inventory.detail.forecastConfidence.explanation", {
+                    percent: formatNumber(prediction.forecastConfidence * 100, {
+                      maximumFractionDigits: 0
+                    })
+                  })}
+                </Text>
+              ) : null}
             </View>
             {mutationAllowed ? (
               <Button
@@ -488,8 +1028,30 @@ export default function InventoryDetailScreen() {
           </Card>
 
           <Card>
-            <Text style={styles.cardTitle}>{t("inventory.ops.title")}</Text>
-            <Text style={styles.opsBody}>{t("inventory.ops.body")}</Text>
+            <Text style={styles.cardTitle}>{t("inventory.ops.countSession.title")}</Text>
+            <Text style={styles.opsBody}>{t("inventory.ops.countSession.body")}</Text>
+            {mutationAllowed ? (
+              <Button
+                title={t("inventory.ops.countSession.cta")}
+                accessibilityLabel={t("inventory.ops.countSession.ctaAccessibility")}
+                accessibilityHint={t("inventory.ops.countSession.ctaHint")}
+                variant="secondary"
+                icon={<ClipboardList size={icon.row} color={colors.text} strokeWidth={iconStroke} />}
+                onPress={() => router.push("/inventory/count")}
+                disabled={!actionsEditable || busy}
+                fullWidth
+                style={styles.saveButton}
+              />
+            ) : null}
+          </Card>
+
+          <Card>
+            <Text style={styles.cardTitle}>
+              {staffWasteOnly ? t("inventory.ops.wasteTitle") : t("inventory.ops.title")}
+            </Text>
+            <Text style={styles.opsBody}>
+              {staffWasteOnly ? t("inventory.ops.wasteBody") : t("inventory.ops.body")}
+            </Text>
             {!canonicalReady ? (
               <StatusNotice
                 tone="warning"
@@ -499,23 +1061,39 @@ export default function InventoryDetailScreen() {
             ) : (
               <>
                 <Text style={styles.canonicalMeta}>
-                  {t("inventory.ops.canonicalUnit", {
-                    unit: t(`inventory.ops.unit.${canonicalUnit}` as "inventory.ops.unit.g")
-                  })}
+                  {verifiedConversion
+                    ? t("inventory.ops.canonicalConversion", {
+                        purchaseUnit: verifiedConversion.purchaseUnit,
+                        quantity: formatNumber(verifiedConversion.quantityPerUnit, {
+                          maximumFractionDigits: 6,
+                          useGrouping: false
+                        }),
+                        unit: t(
+                          `inventory.ops.unit.${verifiedConversion.canonicalUnit}` as "inventory.ops.unit.g"
+                        )
+                      })
+                    : t("inventory.ops.canonicalUnit", {
+                        unit: t(`inventory.ops.unit.${canonicalUnit}` as "inventory.ops.unit.g")
+                      })}
                 </Text>
-                {mutationAllowed ? (
+                {mutationAllowed || wasteMutationAllowed ? (
                   <>
-                    <FilterRow
-                      accessibilityLabel={t("inventory.ops.action.accessibility")}
-                      options={operationOptions}
-                      value={operation}
-                      onValueChange={(value) => {
-                        setOperation(value);
-                        setQuantityError(undefined);
-                        if (value === "stockout") setQuantityText("0");
-                      }}
-                    />
-                    {operation === "stockout" ? (
+                    {mutationAllowed ? (
+                      <FilterRow
+                        accessibilityLabel={t("inventory.ops.action.accessibility")}
+                        options={operationOptions}
+                        value={operation}
+                        onValueChange={(value) => {
+                          setOperation(value);
+                          setQuantityError(undefined);
+                          setMessage(null);
+                          setMessageIsError(false);
+                          if (value === "stockout") setQuantityText("0");
+                          if (value !== "waste") setWasteReason(null);
+                        }}
+                      />
+                    ) : null}
+                    {operation === "stockout" && mutationAllowed ? (
                       <StatusNotice
                         tone="caution"
                         title={t("inventory.ops.stockoutNotice.title")}
@@ -531,24 +1109,74 @@ export default function InventoryDetailScreen() {
                           setQuantityText(value);
                           setQuantityError(undefined);
                         }}
-                        editable={actionsEditable && !busy}
+                        editable={operationActionsEditable && !busy}
                         error={quantityError}
                       />
                     )}
+                    {(operation === "waste" || (operation === "receipt" && mutationAllowed)) &&
+                    storageLocations.length > 0 ? (
+                      <View style={styles.opsStation}>
+                        <Text style={styles.label}>
+                          {operation === "waste"
+                            ? t("inventory.ops.wasteStation")
+                            : t("inventory.ops.receiveStation")}
+                        </Text>
+                        <Text style={styles.copy}>
+                          {operation === "waste"
+                            ? t("inventory.ops.wasteStationHelp")
+                            : t("inventory.ops.receiveStationHelp")}
+                        </Text>
+                        <FilterRow
+                          accessibilityLabel={
+                            operation === "waste"
+                              ? t("inventory.ops.wasteStation")
+                              : t("inventory.ops.receiveStation")
+                          }
+                          options={storageLocations.map((location) => ({
+                            value: location.id,
+                            label: location.name
+                          }))}
+                          value={operationStorageLocationId}
+                          onValueChange={setOperationStorageLocationId}
+                        />
+                      </View>
+                    ) : null}
+                    {operation === "waste" ? (
+                      <>
+                        <Text style={styles.opsBody}>{t("inventory.ops.wasteReason.label")}</Text>
+                        <FilterRow
+                          accessibilityLabel={t("inventory.ops.wasteReason.accessibility")}
+                          options={wasteReasonOptions}
+                          value={(wasteReason ?? ("_unset" as WasteReasonCode))}
+                          onValueChange={(value) => {
+                            setWasteReason(value);
+                            setMessage(null);
+                            setMessageIsError(false);
+                          }}
+                        />
+                        {!wasteReason ? (
+                          <Text style={styles.copy}>{t("inventory.ops.wasteReason.hint")}</Text>
+                        ) : null}
+                      </>
+                    ) : null}
                     <Field
                       label={t("inventory.ops.note")}
                       value={noteText}
                       onChangeText={setNoteText}
-                      editable={actionsEditable && !busy}
+                      editable={operationActionsEditable && !busy}
                       keyboardType="default"
                     />
                     <Button
                       title={
-                        submittingOperation ? t("inventory.ops.submitting") : t("inventory.ops.submit")
+                        submittingOperation
+                          ? t("inventory.ops.submitting")
+                          : staffWasteOnly
+                            ? t("inventory.ops.submitWaste")
+                            : t("inventory.ops.submit")
                       }
                       accessibilityHint={t("inventory.ops.submitHint")}
                       onPress={() => void submitOperation()}
-                      disabled={!actionsEditable || busy}
+                      disabled={!operationActionsEditable || busy}
                       fullWidth
                       style={styles.saveButton}
                     />
@@ -698,6 +1326,35 @@ interface InventorySettingErrors {
   reorderThreshold?: string;
 }
 
+
+type TransferFieldErrors = {
+  transferQuantity?: string;
+  transferFrom?: string;
+  transferTo?: string;
+  transferNote?: string;
+  newLocation?: string;
+};
+
+function validateTransferQuantity(
+  value: string,
+  parseNumber: ReturnType<typeof useLocale>["parseNumber"],
+  formatNumber: ReturnType<typeof useLocale>["formatNumber"],
+  t: ReturnType<typeof useLocale>["t"]
+) {
+  const parsed = parseNumber(value);
+  if (parsed === null || !Number.isFinite(parsed) || parsed <= 0) {
+    return t("inventory.ops.quantityPositive", {
+      maximum: formatNumber(operatingLimits.inventoryQuantity)
+    });
+  }
+  if (parsed > operatingLimits.inventoryQuantity) {
+    return t("inventory.ops.quantityPositive", {
+      maximum: formatNumber(operatingLimits.inventoryQuantity)
+    });
+  }
+  return undefined;
+}
+
 function isCanonicalUnitReady(item: InventoryItem) {
   return (
     item.canonical_unit_verification_status === "verified" &&
@@ -740,7 +1397,6 @@ function describeFlushResult(
 
 function validateOperationQuantity(
   value: string,
-  operation: InventoryOperatorAction,
   parseNumber: ReturnType<typeof useLocale>["parseNumber"],
   formatNumber: ReturnType<typeof useLocale>["formatNumber"],
   t: ReturnType<typeof useLocale>["t"]
@@ -750,15 +1406,6 @@ function validateOperationQuantity(
   }
   const parsed = parseNumber(value);
   if (parsed === null || !Number.isFinite(parsed)) return t("inventory.ops.quantityInvalid");
-  if (operation === "count") {
-    if (parsed < 0 || parsed > operatingLimits.inventoryQuantity) {
-      return t("inventory.detail.fieldRange", {
-        field: t("inventory.ops.quantityLabel"),
-        maximum: formatNumber(operatingLimits.inventoryQuantity)
-      });
-    }
-    return undefined;
-  }
   if (parsed <= 0 || parsed > operatingLimits.inventoryQuantity) {
     return t("inventory.ops.quantityPositive", {
       maximum: formatNumber(operatingLimits.inventoryQuantity)
@@ -857,6 +1504,22 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontWeight: "700",
     marginTop: 5
+  },
+  balanceList: {
+    gap: 4,
+    marginBottom: 8
+  },
+  opsStation: {
+    gap: 8,
+    marginBottom: 8
+  },
+  locationCreate: {
+    gap: 8,
+    marginTop: 12
+  },
+  noteInput: {
+    minHeight: 72,
+    textAlignVertical: "top"
   },
   addButton: { marginTop: 14 },
   field: { marginBottom: 14 },
