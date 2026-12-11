@@ -7,7 +7,11 @@ receive line. Demo and hosted SQL already honored per-line
 onto the whole delivery.
 
 ## Change
-Stacked on `cursor/mise-receive-waste-station-attribution` (#219 / #215).
+Soft-seq ready path: stacked on
+`cursor/mise-receive-waste-station-attribution-soft-seq-ready` (#1699), which
+already carries storage locations (#1697) and receive/waste station attribution
+(#1101 ready cut). Draft tip lineage remains #1102 → #234; do not resume the
+stale #234-on-#219 path.
 
 - Domain: `resolveDeliveryLineStorageLocationId` + per-line map on
   `buildDeliveryLinesFromOrderRecommendations`.
@@ -21,10 +25,13 @@ Stacked on `cursor/mise-receive-waste-station-attribution` (#219 / #215).
 
 ## Verification
 - `npm run typecheck`
-- `npm test` — 653 pass / 0 fail / 7 cancelled
+- Focused putaway + orders UI: 9/9
+- `npm test` — 744 pass / 0 fail
 - `npm run security:static`
 - `npm run security:backend`
 
 ## Notes
 Does not wholesale resume closed #70. Quantity editing / discrepancy checklist /
 durable order-line receive remain on their own stacks (#182/#184/#196–#198).
+Ready report: `docs/automation-reports/2026-12-11-receive-per-line-putaway-soft-seq-ready.md`.
+Supersedes draft #1102 for merge (do not also merge #1102 or #234).
