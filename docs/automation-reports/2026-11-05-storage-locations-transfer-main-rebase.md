@@ -4,6 +4,11 @@ Branch: `cursor/mise-storage-locations-transfer-main-rebase`
 Supersedes conflicting tip: #215 (`cursor/mise-storage-locations-transfer`)
 Base: `origin/main` @ `78da7376` (MISE-005A)
 
+Ready cut (2026-12-11): soft-seq onto #1696 as
+`cursor/mise-storage-locations-transfer-soft-seq-ready`. See
+`docs/automation-reports/2026-12-11-storage-locations-transfer-soft-seq-ready.md`.
+Close draft #1100 when the ready PR merges; do not also merge #215/#1100 tips.
+
 ## Completed
 
 - Rebased additive storage-station foundation onto current main after MISE-004C / MISE-005A.
