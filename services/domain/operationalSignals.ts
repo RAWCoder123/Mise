@@ -9,7 +9,7 @@ import {
 import { toDateKeyInTimeZone } from "../../utils/format.ts";
 import type { InsightPresentationDescriptor } from "../../types/presentation.ts";
 import {
-  applyMinimumOrderQuantity,
+applyMinimumOrderQuantity,
   coverageWithinLeadTime,
   normalizeLeadTimeDays,
   normalizeMinimumOrderQuantity
@@ -18,6 +18,11 @@ import {
   coverageExceedsShelfLife,
   normalizeShelfLifeDays
 } from "./inventoryShelfLifePolicy.ts";
+import {
+  effectiveReorderThreshold,
+  normalizeSafetyStock,
+  projectedAtOrBelowSafetyStock
+} from "./inventorySafetyStockPolicy.ts";
 import {
   recipeDemandKey,
   saleDemandKey,
@@ -36,10 +41,12 @@ export interface OperationalInventoryItem {
   current_quantity: number;
   par_level: number;
   reorder_threshold: number;
-  lead_time_days?: number;
+lead_time_days?: number;
   minimum_order_quantity?: number;
   /** Expected usable shelf life in whole days. 0 / omitted means not configured. */
   shelf_life_days?: number;
+  /** Minimum on-hand buffer. 0 / omitted means unused. */
+  safety_stock?: number;
   /**
    * Row mutation time. Not physical-count evidence: it moves for policy, cost, and
    * supplier edits. Planning freshness comes from `inventoryLedgerEvents` instead.
@@ -184,7 +191,8 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
         ? mappedTodayUsage
         : 0;
     const projectedQuantity = Math.max(0, finiteNonNegative(item.current_quantity) - todayUsage);
-    const threshold = finiteNonNegative(item.reorder_threshold);
+const safetyStock = normalizeSafetyStock(item.safety_stock);
+    const threshold = effectiveReorderThreshold(item.reorder_threshold, safetyStock);
     const leadTimeDays = normalizeLeadTimeDays(item.lead_time_days);
     const minimumOrderQuantity = normalizeMinimumOrderQuantity(item.minimum_order_quantity);
     const isCritical = projectedQuantity <= 0;
@@ -192,6 +200,11 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
     const coverage = baselineUsage > 0 ? projectedQuantity / baselineUsage : null;
     const leadTimeRisk =
       !isCritical && !isLow && coverageWithinLeadTime(coverage, leadTimeDays);
+    const safetyStockRisk = projectedAtOrBelowSafetyStock(
+      projectedQuantity,
+      safetyStock,
+      item.reorder_threshold
+    );
     const suggested = Math.max(1, Math.ceil(finiteNonNegative(item.par_level) - projectedQuantity));
     const recentHandled = handled.get(item.id);
     // Only a newer verified physical count releases a handled recommendation;
@@ -206,12 +219,13 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
         suggested,
         item.par_level
       );
-      const quantity = applyMinimumOrderQuantity(
+const quantity = applyMinimumOrderQuantity(
         learnedQuantity ?? suggested,
         minimumOrderQuantity
       );
-      const reason =
-        leadTimeRisk && coverage !== null
+      const reason = safetyStockRisk
+        ? `${item.item_name} is at or below its ${round(safetyStock)} ${item.unit} safety stock. Mise recommends restoring it to par.`
+        : leadTimeRisk && coverage !== null
           ? `${item.item_name} has about ${round(coverage)} service days of projected coverage, at or below its ${leadTimeDays}-day supplier lead time.`
           : coverage === null
             ? `${item.item_name} is at or below its reorder level. Mise recommends restoring it to par.`
@@ -235,12 +249,16 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
         insight_type: "inventory",
         title: isCritical
           ? `${item.item_name} may run out today`
-          : leadTimeRisk
-            ? `${item.item_name} may not cover supplier lead time`
-            : `${item.item_name} is below its normal level`,
+          : safetyStockRisk
+            ? `${item.item_name} is at or below safety stock`
+            : leadTimeRisk
+              ? `${item.item_name} may not cover supplier lead time`
+              : `${item.item_name} is below its normal level`,
         description: `${item.item_name} is projected at ${round(projectedQuantity)} ${item.unit} after mapped POS demand.`,
-        why_it_matters: leadTimeRisk
-          ? "Waiting until the reorder threshold may leave a stockout gap while the supplier delivers."
+        why_it_matters: safetyStockRisk
+          ? "The safety stock buffer is meant to absorb demand spikes and delivery delays."
+          : leadTimeRisk
+            ? "Waiting until the reorder threshold may leave a stockout gap while the supplier delivers."
           : "This can interrupt prep or force an 86 mid-service.",
         recommended_action: `Check the walk-in, then add ${quantity} ${item.unit} on the next ${item.supplier_name} ticket.`,
         severity: isCritical ? "urgent" : "warning",
@@ -253,7 +271,8 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
             unit: item.unit,
             supplierName: item.supplier_name,
             suggestedOrderQuantity: quantity,
-            status: isCritical ? "Critical" : "Low"
+            status: isCritical ? "Critical" : "Low",
+            ...(safetyStockRisk ? { safetyStock } : {})
           }
         }
       });

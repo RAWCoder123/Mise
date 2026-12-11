@@ -119,7 +119,7 @@ export interface InventoryItem {
   current_quantity: number;
   par_level: number;
   reorder_threshold: number;
-  /** Whole days until delivery. 0 means unknown or same-day. */
+/** Whole days until delivery. 0 means unknown or same-day. */
   lead_time_days?: number;
   /** Minimum purchasable quantity in inventory units. 0 means no MOQ. */
   minimum_order_quantity?: number;
@@ -128,6 +128,12 @@ export interface InventoryItem {
    * 0 means unknown or not configured.
    */
   shelf_life_days?: number;
+  /**
+   * Minimum on-hand buffer in inventory units.
+   * 0 means unused; when positive, the effective reorder trigger is
+   * max(reorder_threshold, safety_stock).
+   */
+  safety_stock?: number;
   estimated_unit_cost: number;
   supplier_id: string;
   /** Display snapshot. Hosted reads overlay the supplier's current name. */
@@ -790,7 +796,7 @@ export interface TodaySummary {
 }
 
 export type InventoryItemPatch = Partial<
-  Pick<
+Pick<
     InventoryItem,
     | "current_quantity"
     | "par_level"
@@ -798,6 +804,7 @@ export type InventoryItemPatch = Partial<
     | "lead_time_days"
     | "minimum_order_quantity"
     | "shelf_life_days"
+    | "safety_stock"
   >
 >;
 

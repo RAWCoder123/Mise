@@ -396,12 +396,13 @@ export function normalizeInventoryItem(value: InventoryItem): InventoryItem {
     current_quantity: asBoundedNonNegativeNumber(value.current_quantity, operatingLimits.inventoryQuantity),
     par_level: asBoundedNonNegativeNumber(value.par_level, operatingLimits.inventoryQuantity),
     reorder_threshold: asBoundedNonNegativeNumber(value.reorder_threshold, operatingLimits.inventoryQuantity),
-    lead_time_days: asBoundedNonNegativeInteger(value.lead_time_days, 365),
+lead_time_days: asBoundedNonNegativeInteger(value.lead_time_days, 365),
     minimum_order_quantity: asBoundedNonNegativeNumber(
       value.minimum_order_quantity,
       operatingLimits.inventoryQuantity
     ),
     shelf_life_days: asBoundedNonNegativeInteger(value.shelf_life_days, 3650),
+    safety_stock: asBoundedNonNegativeNumber(value.safety_stock, operatingLimits.inventoryQuantity),
     estimated_unit_cost: asNonNegativeNumber(value.estimated_unit_cost),
     canonical_unit: canonicalUnit,
     canonical_quantity_per_unit: canonicalQuantityPerUnit,
@@ -474,7 +475,8 @@ export function requireInventoryItemPatch(patch: InventoryItemPatch): InventoryI
   for (const [field, label] of [
     ["par_level", "Par level"],
     ["reorder_threshold", "Reorder threshold"],
-    ["minimum_order_quantity", "Minimum order quantity"]
+["minimum_order_quantity", "Minimum order quantity"],
+    ["safety_stock", "Safety stock"]
   ] as const) {
     const value = validated[field];
     if (value === undefined) continue;
@@ -1282,7 +1284,7 @@ export function normalizeInventoryItemPatch(patch: InventoryItemPatch): Inventor
       operatingLimits.inventoryQuantity
     );
   }
-  if (normalized.lead_time_days !== undefined) {
+if (normalized.lead_time_days !== undefined) {
     normalized.lead_time_days = asBoundedNonNegativeInteger(normalized.lead_time_days, 365);
   }
   if (normalized.minimum_order_quantity !== undefined) {
@@ -1293,6 +1295,12 @@ export function normalizeInventoryItemPatch(patch: InventoryItemPatch): Inventor
   }
   if (normalized.shelf_life_days !== undefined) {
     normalized.shelf_life_days = asBoundedNonNegativeInteger(normalized.shelf_life_days, 3650);
+  }
+  if (normalized.safety_stock !== undefined) {
+    normalized.safety_stock = asBoundedNonNegativeNumber(
+      normalized.safety_stock,
+      operatingLimits.inventoryQuantity
+    );
   }
   return normalized;
 }

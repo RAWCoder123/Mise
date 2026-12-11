@@ -94,9 +94,10 @@ export default function InventoryDetailScreen() {
   const [wasteReason, setWasteReason] = useState<WasteReasonCode | null>(null);
   const [parLevel, setParLevel] = useState("");
   const [reorderThreshold, setReorderThreshold] = useState("");
-  const [leadTimeDays, setLeadTimeDays] = useState("");
+const [leadTimeDays, setLeadTimeDays] = useState("");
   const [minimumOrderQuantity, setMinimumOrderQuantity] = useState("");
   const [shelfLifeDays, setShelfLifeDays] = useState("");
+  const [safetyStock, setSafetyStock] = useState("");
   const [quantityError, setQuantityError] = useState<string | undefined>();
   const [settingErrors, setSettingErrors] = useState<InventorySettingErrors>({});
   const [savingSettings, setSavingSettings] = useState(false);
@@ -180,7 +181,7 @@ export default function InventoryDetailScreen() {
             useGrouping: false
           })
         );
-        setLeadTimeDays(
+setLeadTimeDays(
           formatNumber(nextOutlook.item.lead_time_days ?? 0, {
             maximumFractionDigits: 0,
             useGrouping: false
@@ -195,6 +196,12 @@ export default function InventoryDetailScreen() {
         setShelfLifeDays(
           formatNumber(nextOutlook.item.shelf_life_days ?? 0, {
             maximumFractionDigits: 0,
+            useGrouping: false
+          })
+        );
+        setSafetyStock(
+          formatNumber(nextOutlook.item.safety_stock ?? 0, {
+            maximumFractionDigits: 2,
             useGrouping: false
           })
         );
@@ -238,9 +245,10 @@ export default function InventoryDetailScreen() {
     setWasteReason(null);
     setParLevel("");
     setReorderThreshold("");
-    setLeadTimeDays("");
+setLeadTimeDays("");
     setMinimumOrderQuantity("");
     setShelfLifeDays("");
+    setSafetyStock("");
     setQuantityError(undefined);
     setSettingErrors({});
     setSavingSettings(false);
@@ -545,7 +553,7 @@ export default function InventoryDetailScreen() {
         formatNumber,
         t
       ),
-      leadTimeDays: validateLeadTimeDays(leadTimeDays, parseNumber, t),
+leadTimeDays: validateLeadTimeDays(leadTimeDays, parseNumber, t),
       minimumOrderQuantity: validateInventoryNumber(
         minimumOrderQuantity,
         t("inventory.detail.field.minimumOrderQuantity"),
@@ -553,7 +561,14 @@ export default function InventoryDetailScreen() {
         formatNumber,
         t
       ),
-      shelfLifeDays: validateShelfLifeDays(shelfLifeDays, parseNumber, t)
+      shelfLifeDays: validateShelfLifeDays(shelfLifeDays, parseNumber, t),
+      safetyStock: validateInventoryNumber(
+        safetyStock,
+        t("inventory.detail.field.safetyStock"),
+        parseNumber,
+        formatNumber,
+        t
+      )
     };
     if (Object.values(nextSettingErrors).some(Boolean)) {
       setSettingErrors(nextSettingErrors);
@@ -571,9 +586,10 @@ export default function InventoryDetailScreen() {
       await updateInventoryItem(restaurantId, item.id, {
         par_level: parseNumber(parLevel) ?? 0,
         reorder_threshold: parseNumber(reorderThreshold) ?? 0,
-        lead_time_days: Math.floor(parseNumber(leadTimeDays) ?? 0),
+lead_time_days: Math.floor(parseNumber(leadTimeDays) ?? 0),
         minimum_order_quantity: parseNumber(minimumOrderQuantity) ?? 0,
-        shelf_life_days: Math.floor(parseNumber(shelfLifeDays) ?? 0)
+        shelf_life_days: Math.floor(parseNumber(shelfLifeDays) ?? 0),
+        safety_stock: parseNumber(safetyStock) ?? 0
       });
       if (activeRestaurantIdRef.current !== restaurantId) return;
       await load();
@@ -1350,7 +1366,7 @@ export default function InventoryDetailScreen() {
               error={settingErrors.reorderThreshold}
             />
             <Field
-              label={t("inventory.detail.leadTimeDays")}
+label={t("inventory.detail.leadTimeDays")}
               value={leadTimeDays}
               onChangeText={(value) => {
                 setLeadTimeDays(value);
@@ -1378,6 +1394,16 @@ export default function InventoryDetailScreen() {
               }}
               editable={actionsEditable && !busy}
               error={settingErrors.shelfLifeDays}
+            />
+            <Field
+              label={t("inventory.detail.safetyStock", { unit: item.unit })}
+              value={safetyStock}
+              onChangeText={(value) => {
+                setSafetyStock(value);
+                setSettingErrors((current) => ({ ...current, safetyStock: undefined }));
+              }}
+              editable={actionsEditable && !busy}
+              error={settingErrors.safetyStock}
             />
             {mutationAllowed ? (
               <Button
@@ -1480,9 +1506,10 @@ function Field({
 interface InventorySettingErrors {
   parLevel?: string;
   reorderThreshold?: string;
-  leadTimeDays?: string;
+leadTimeDays?: string;
   minimumOrderQuantity?: string;
   shelfLifeDays?: string;
+  safetyStock?: string;
 }
 
 

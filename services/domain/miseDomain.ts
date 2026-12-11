@@ -56,6 +56,11 @@ import {
   normalizeShelfLifeDays
 } from "./inventoryShelfLifePolicy";
 import {
+  effectiveReorderThreshold,
+  normalizeSafetyStock,
+  projectedAtOrBelowSafetyStock
+} from "./inventorySafetyStockPolicy";
+import {
   dayResolutionConsumptionIsAfterCount,
   missingInventoryCountEvidence,
   verifiedCountSupersedes,
@@ -445,9 +450,10 @@ export function buildInventoryPrediction(
     current_quantity: finiteNonNegative(item.current_quantity),
     par_level: finiteNonNegative(item.par_level),
     reorder_threshold: finiteNonNegative(item.reorder_threshold),
-    lead_time_days: normalizeLeadTimeDays(item.lead_time_days),
+lead_time_days: normalizeLeadTimeDays(item.lead_time_days),
     minimum_order_quantity: normalizeMinimumOrderQuantity(item.minimum_order_quantity),
-    shelf_life_days: normalizeShelfLifeDays(item.shelf_life_days)
+    shelf_life_days: normalizeShelfLifeDays(item.shelf_life_days),
+    safety_stock: normalizeSafetyStock(item.safety_stock)
   };
   const todaySales = sales.filter(
     (sale) => sale.restaurant_id === item.restaurant_id && isToday(sale, operatingDate)
@@ -700,9 +706,21 @@ function getCoverageLabel(
   if (daysCoverage === null || averageDailyUsage <= 0) return "Mise is still learning this pattern";
   if (daysCoverage <= 0.75) return "May run out today";
   if (daysCoverage <= 1.5) return "May run low tomorrow";
+// Safety-stock copy only after acute stockout labels, so a zero-coverage item
+  // still reads as "run out today" rather than a softer buffer warning.
+  if (
+    projectedAtOrBelowSafetyStock(
+      projectedQuantity,
+      item.safety_stock,
+      item.reorder_threshold
+    )
+  ) {
+    return "At or below safety stock";
+  }
   const leadTimeDays = normalizeLeadTimeDays(item.lead_time_days);
-  // Lead-time copy only after acute stockout labels, so a zero-coverage item still
-  // reads as "run out today" rather than a softer delivery-window warning.
+  // Lead-time copy only after acute stockout / safety-stock labels, so a
+  // zero-coverage item still reads as "run out today" rather than a softer
+  // delivery-window warning.
   if (leadTimeDays > 0 && daysCoverage <= leadTimeDays) {
     return `May not cover ${leadTimeDays}-day supplier lead time`;
   }
@@ -741,11 +759,23 @@ function getWhyItMatters(
   todayDepletion: number,
   projectedQuantity: number
 ) {
-  if (todayDepletion > 0 && projectedQuantity <= item.reorder_threshold) {
+  const safetyStock = normalizeSafetyStock(item.safety_stock);
+  const reorderTrigger = effectiveReorderThreshold(item.reorder_threshold, safetyStock);
+  if (todayDepletion > 0 && projectedQuantity <= reorderTrigger) {
+    if (
+      projectedAtOrBelowSafetyStock(projectedQuantity, safetyStock, item.reorder_threshold)
+    ) {
+      return "Mapped POS sales have pushed projected stock at or below the configured safety stock.";
+    }
     return "Mapped POS sales have pushed projected stock below the reorder threshold.";
   }
   if (daysCoverage === null) return "Mise needs more sales history before it can predict coverage with confidence.";
   if (daysCoverage <= 1.5) return "Current stock may not cover tomorrow's projected demand.";
+  if (
+    projectedAtOrBelowSafetyStock(projectedQuantity, safetyStock, item.reorder_threshold)
+  ) {
+    return `Projected stock is at or below the ${formatQuantity(safetyStock)} ${item.unit} safety stock buffer.`;
+  }
   const leadTimeDays = normalizeLeadTimeDays(item.lead_time_days);
   if (leadTimeDays > 0 && daysCoverage <= leadTimeDays) {
     return `Coverage is at or below the ${leadTimeDays}-day supplier lead time, so waiting may create a stockout gap.`;

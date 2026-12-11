@@ -336,7 +336,7 @@ test("inventory policy edits regenerate guidance while on-hand changes require l
   assert.match(validation, /patch\.current_quantity[\s\S]*remain auditable/i);
   assert.match(
     edgeWorkflow,
-    /new Set\(\[\s*"par_level",\s*"reorder_threshold",\s*"lead_time_days",\s*"minimum_order_quantity",\s*"shelf_life_days"\s*\]\)/i
+/new Set\(\[\s*"par_level",\s*"reorder_threshold",\s*"lead_time_days",\s*"minimum_order_quantity",\s*"shelf_life_days",\s*"safety_stock"\s*\]\)/i
   );
   assert.doesNotMatch(edgeWorkflow, /new Set\([^\n]+supplier_name/i);
   assert.match(updateWorkflow, /fetchAnchoredPlanningData[\s\S]*fetchRecommendationHistory/i);
