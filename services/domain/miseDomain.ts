@@ -34,6 +34,27 @@ import { formatQuantity, nextDateKeyInTimeZone, toDateKeyInTimeZone } from "../.
 import { getInventoryStatus, getInventoryStatusForQuantity } from "../../utils/inventory";
 import { ORDER_MESSAGE_MAX_BYTES, truncateUtf8 } from "./securityLimits";
 import { inventoryUnitsAreCompatible } from "./inventoryUnits";
+import { computeBaselineDailyUsage } from "./baselineDailyUsage";
+import { computeDemandIntensityRatio } from "./demandIntensityRatio";
+import { computeExpectedNearTermUsage } from "./expectedNearTermUsage";
+import { computeForecastConfidence } from "./forecastConfidence";
+import { computeHistorySampleDaysFact } from "./historySampleDaysFact";
+import { computeMappedTodayUsage } from "./mappedTodayUsage";
+import { computeProjectedStockoutDate } from "./projectedStockoutDate";
+import { computeStockoutProbability } from "./stockoutProbability";
+import { computeSuggestedOrderByDate } from "./suggestedOrderByDate";
+import { computeSuggestedOrderQuantityFact } from "./suggestedOrderQuantityFact";
+import { computeWasteRiskProbability } from "./wasteRiskProbability";
+import {
+  applyMinimumOrderQuantity,
+  coverageWithinLeadTime,
+  normalizeLeadTimeDays,
+  normalizeMinimumOrderQuantity
+} from "./inventoryOrderPolicy";
+import {
+  coverageExceedsShelfLife,
+  normalizeShelfLifeDays
+} from "./inventoryShelfLifePolicy";
 import {
   dayResolutionConsumptionIsAfterCount,
   missingInventoryCountEvidence,
@@ -423,7 +444,10 @@ export function buildInventoryPrediction(
     ...item,
     current_quantity: finiteNonNegative(item.current_quantity),
     par_level: finiteNonNegative(item.par_level),
-    reorder_threshold: finiteNonNegative(item.reorder_threshold)
+    reorder_threshold: finiteNonNegative(item.reorder_threshold),
+    lead_time_days: normalizeLeadTimeDays(item.lead_time_days),
+    minimum_order_quantity: normalizeMinimumOrderQuantity(item.minimum_order_quantity),
+    shelf_life_days: normalizeShelfLifeDays(item.shelf_life_days)
   };
   const todaySales = sales.filter(
     (sale) => sale.restaurant_id === item.restaurant_id && isToday(sale, operatingDate)
@@ -472,14 +496,24 @@ export function buildInventoryPrediction(
   const projectedQuantity = Math.max(0, safeItem.current_quantity - recentUsage);
   const daysCoverage = averageDailyUsage > 0 ? projectedQuantity / averageDailyUsage : null;
   const quantityStatus = getInventoryStatusForQuantity(safeItem, projectedQuantity);
-  const computedStatus = statusWithCoverageRisk(quantityStatus, daysCoverage, projectedQuantity);
+  const leadTimeRisk = coverageWithinLeadTime(daysCoverage, safeItem.lead_time_days ?? 0);
+  const coverageStatus = statusWithCoverageRisk(quantityStatus, daysCoverage, projectedQuantity);
+  // Lead-time risk elevates Good/Watch into Low so operators see an actionable reorder
+  // before coverage falls through the supplier delivery window.
+  const computedStatus: InventoryStatus =
+    leadTimeRisk && (coverageStatus === "Good" || coverageStatus === "Watch")
+      ? "Low"
+      : coverageStatus;
   // `current_quantity` was last overwritten by an invalid future-dated count, so the
   // number cannot support a confident Good/Low/Critical claim. Watch is the existing
   // "counts need a look" state, which is the only honest read until a real recount.
   const contaminatedProjection = countEvidence.status === "contaminated";
   const projectedStatus: InventoryStatus = contaminatedProjection ? "Watch" : computedStatus;
   const demandTrend = getDemandTrend(mappedTodayUsage, baselineUsage);
-  const suggestedOrderQuantity = roundOrderQuantity(safeItem.par_level - projectedQuantity);
+  const suggestedOrderQuantity = applyMinimumOrderQuantity(
+    roundOrderQuantity(safeItem.par_level - projectedQuantity),
+    safeItem.minimum_order_quantity ?? 0
+  );
   const coverageLabel = getCoverageLabel(safeItem, daysCoverage, averageDailyUsage, projectedQuantity);
   const trendLabel = getTrendLabel(demandTrend);
   const suggestedAction = getSuggestedAction(safeItem, suggestedOrderQuantity, daysCoverage, projectedStatus);
@@ -513,19 +547,90 @@ export function buildInventoryPrediction(
       : "Recommendation is based on current par level until enough sales history builds up.";
   const whyItMatters = getWhyItMatters(safeItem, daysCoverage, demandTrend, recentUsage, projectedQuantity);
   const recommendationCopy = getRecommendationCopy(safeItem, suggestedOrderQuantity, coverageLabel, demandTrend, projectedStatus, recentUsage);
+  const baselineDailyUsage = computeBaselineDailyUsage({
+    contaminatedProjection,
+    baselineUsage
+  });
+  const expectedNearTermUsage = computeExpectedNearTermUsage({
+    averageDailyUsage,
+    contaminatedProjection
+  });
+  const suggestedOrderQuantityFact = computeSuggestedOrderQuantityFact({
+    contaminatedProjection,
+    projectedStatus,
+    suggestedOrderQuantity
+  });
+  const demandIntensityRatio = computeDemandIntensityRatio({
+    contaminatedProjection,
+    todayMappedUsage: mappedTodayUsage,
+    baselineUsage
+  });
+  const structuredMappedTodayUsage = computeMappedTodayUsage({
+    mappedTodayUsage
+  });
+  const historySampleDaysFact = computeHistorySampleDaysFact({
+    contaminatedProjection,
+    historySource,
+    historySampleDays
+  });
+  const isTemporallyAuthoritative = countEvidence.status === "verified" && unattributedTodayDepletion === 0;
+  const forecastConfidence = computeForecastConfidence({
+    contaminatedProjection,
+    historySource,
+    historySampleDays,
+    countAgeHours: countEvidence.countAgeHours,
+    isTemporallyAuthoritative
+  });
+  const wasteRiskProbability = computeWasteRiskProbability({
+    projectedQuantity,
+    averageDailyUsage,
+    contaminatedProjection
+  });
+  const stockoutProbability = computeStockoutProbability({
+    projectedQuantity,
+    averageDailyUsage,
+    contaminatedProjection
+  });
+  const stockout = computeProjectedStockoutDate({
+    operatingDate,
+    projectedQuantity,
+    averageDailyUsage,
+    contaminatedProjection
+  });
+  const orderBy = computeSuggestedOrderByDate({
+    operatingDate,
+    projectedQuantity,
+    reorderThreshold: safeItem.reorder_threshold,
+    averageDailyUsage,
+    suggestedOrderQuantity,
+    contaminatedProjection
+  });
 
   return {
     averageDailyUsage,
+    baselineDailyUsage,
     historySampleDays,
+    historySampleDaysFact,
     historySource,
+    mappedTodayUsage: structuredMappedTodayUsage,
     todayDepletion: recentUsage,
     projectedQuantity,
     projectedStatus,
     daysCoverage,
+    expectedNearTermUsage,
     coverageLabel,
     demandTrend,
     trendLabel,
     suggestedOrderQuantity,
+    suggestedOrderQuantityFact,
+    demandIntensityRatio,
+    forecastConfidence,
+    wasteRiskProbability,
+    stockoutProbability,
+    projectedStockoutDate: stockout.projectedStockoutDate,
+    daysUntilStockout: stockout.daysUntilStockout,
+    suggestedOrderByDate: orderBy.suggestedOrderByDate,
+    daysUntilSuggestedOrder: orderBy.daysUntilSuggestedOrder,
     suggestedAction,
     urgency,
     basis,
@@ -542,7 +647,7 @@ export function buildInventoryPrediction(
     countAgeHours: countEvidence.countAgeHours,
     countFreshness: countEvidence.freshness,
     unattributedTodayDepletion,
-    isTemporallyAuthoritative: countEvidence.status === "verified" && unattributedTodayDepletion === 0
+    isTemporallyAuthoritative
   };
 }
 
@@ -593,9 +698,20 @@ function getCoverageLabel(
   projectedQuantity: number
 ) {
   if (daysCoverage === null || averageDailyUsage <= 0) return "Mise is still learning this pattern";
-  if (projectedQuantity > item.par_level * 1.35 || daysCoverage >= 8) return "Unusually high stock";
   if (daysCoverage <= 0.75) return "May run out today";
   if (daysCoverage <= 1.5) return "May run low tomorrow";
+  const leadTimeDays = normalizeLeadTimeDays(item.lead_time_days);
+  // Lead-time copy only after acute stockout labels, so a zero-coverage item still
+  // reads as "run out today" rather than a softer delivery-window warning.
+  if (leadTimeDays > 0 && daysCoverage <= leadTimeDays) {
+    return `May not cover ${leadTimeDays}-day supplier lead time`;
+  }
+  // Shelf-life waste copy only after acute stockout labels, so a zero-coverage
+  // item still reads as "run out today" rather than a softer spoilage warning.
+  if (coverageExceedsShelfLife(daysCoverage, item.shelf_life_days ?? 0)) {
+    return "May spoil before use";
+  }
+  if (projectedQuantity > item.par_level * 1.35 || daysCoverage >= 8) return "Unusually high stock";
   if (daysCoverage <= 3) return `Likely enough for ${Math.max(2, Math.ceil(daysCoverage))} days`;
   if (daysCoverage >= 5) return `Likely enough for ${Math.floor(daysCoverage)} days`;
   return "Likely enough for several days";
@@ -611,6 +727,9 @@ function getSuggestedAction(
     return `Order ${formatQuantity(suggestedOrderQuantity)} ${item.unit}`;
   }
   if (status === "Watch") return "Update count before ordering";
+  if (coverageExceedsShelfLife(daysCoverage, item.shelf_life_days ?? 0)) {
+    return "Prioritize use or delay next order";
+  }
   if (daysCoverage && daysCoverage >= 8) return "Delay next order";
   return "No order needed";
 }
@@ -627,6 +746,14 @@ function getWhyItMatters(
   }
   if (daysCoverage === null) return "Mise needs more sales history before it can predict coverage with confidence.";
   if (daysCoverage <= 1.5) return "Current stock may not cover tomorrow's projected demand.";
+  const leadTimeDays = normalizeLeadTimeDays(item.lead_time_days);
+  if (leadTimeDays > 0 && daysCoverage <= leadTimeDays) {
+    return `Coverage is at or below the ${leadTimeDays}-day supplier lead time, so waiting may create a stockout gap.`;
+  }
+  const shelfLifeDays = normalizeShelfLifeDays(item.shelf_life_days);
+  if (coverageExceedsShelfLife(daysCoverage, shelfLifeDays)) {
+    return `Projected coverage exceeds the ${shelfLifeDays}-day shelf life, so spoilage risk is rising.`;
+  }
   if (trend === "rising") return `${item.item_name} may move faster than your usual ordering rhythm.`;
   if (daysCoverage >= 8) return "This may tie up cash or create waste risk before the next order cycle.";
   return "Current stock appears aligned with recent usage.";
