@@ -1,6 +1,6 @@
 begin;
 
-select plan(8);
+select plan(10);
 
 create or replace function pg_temp.try_execute(statement text)
 returns boolean
@@ -138,6 +138,16 @@ select ok(
   'an explicit stockout zero remains accepted'
 );
 
+select ok(
+  (public.record_inventory_event(
+    'a0000000-0000-4000-8000-000000000001',
+    'a0000000-0000-4000-8000-000000000011',
+    'transfer', 0, 'g', now() - interval '1 hour', 'transfer_inventory',
+    'zero-qty-transfer-0', 'zero-qty-transfer-0'
+  )).id is not null,
+  'a station transfer quantity-0 ledger row remains accepted'
+);
+
 select is(
   pg_temp.execute_error($sql$
     select public.record_inventory_event(
@@ -147,7 +157,7 @@ select is(
       'zero-qty-receipt-0', 'zero-qty-receipt-0'
     )
   $sql$),
-  'Inventory ledger events other than count and stockout cannot have a zero quantity',
+  'Inventory ledger events other than count, stockout, and transfer cannot have a zero quantity',
   'zero-quantity receipt fails closed'
 );
 
@@ -160,8 +170,21 @@ select is(
       'zero-qty-waste-0', 'zero-qty-waste-0'
     )
   $sql$),
-  'Inventory ledger events other than count and stockout cannot have a zero quantity',
+  'Inventory ledger events other than count, stockout, and transfer cannot have a zero quantity',
   'zero-quantity waste fails closed'
+);
+
+select is(
+  pg_temp.execute_error($sql$
+    select public.record_inventory_event(
+      'a0000000-0000-4000-8000-000000000001',
+      'a0000000-0000-4000-8000-000000000011',
+      'adjustment', 0, 'g', now() - interval '1 hour', 'operator_adjustment',
+      'zero-qty-adjustment-0', 'zero-qty-adjustment-0'
+    )
+  $sql$),
+  'Inventory ledger events other than count, stockout, and transfer cannot have a zero quantity',
+  'zero-quantity adjustment fails closed'
 );
 
 select * from finish();

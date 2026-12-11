@@ -93,7 +93,7 @@ test("known database validation and conflict errors settle without blind retries
     inventoryEventRejectionFromRpcError({
       code: "22023",
       message:
-        "Inventory ledger events other than count and stockout cannot have a zero quantity"
+        "Inventory ledger events other than count, stockout, and transfer cannot have a zero quantity"
     }),
     { status: "rejected", reason: "zero_quantity_not_allowed" }
   );

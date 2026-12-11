@@ -18,12 +18,20 @@ const foundation = readFileSync(
   "utf8"
 );
 
+const transferMigration = readFileSync(
+  new URL(
+    "../supabase/migrations/20261105010000_storage_locations_and_transfer.sql",
+    import.meta.url
+  ),
+  "utf8"
+);
+
 const pgTap = readFileSync(
   new URL("../supabase/tests/database/inventory_event_zero_quantity.test.sql", import.meta.url),
   "utf8"
 );
 
-test("additive migration rejects zero-quantity inventory movements", () => {
+test("additive migration rejects zero-quantity inventory movements with transfer exemption", () => {
   assert.match(
     migration,
     /create\s+or\s+replace\s+function\s+private\.reject_zero_quantity_inventory_event/i
@@ -31,11 +39,11 @@ test("additive migration rejects zero-quantity inventory movements", () => {
   assert.match(migration, /security\s+invoker[\s\S]*set\s+search_path\s*=\s*''/i);
   assert.match(
     migration,
-    /new\.event_type\s+not\s+in\s*\(\s*'count'\s*,\s*'stockout'\s*\)[\s\S]*new\.quantity\s*=\s*0/i
+    /new\.event_type\s+not\s+in\s*\(\s*'count'\s*,\s*'stockout'\s*,\s*'transfer'\s*\)[\s\S]*new\.quantity\s*=\s*0/i
   );
   assert.match(
     migration,
-    /Inventory ledger events other than count and stockout cannot have a zero quantity/i
+    /Inventory ledger events other than count, stockout, and transfer cannot have a zero quantity/i
   );
   assert.match(
     migration,
@@ -43,7 +51,11 @@ test("additive migration rejects zero-quantity inventory movements", () => {
   );
   assert.match(
     migration,
-    /add constraint inventory_events_nonzero_movement_check[\s\S]*not valid/i
+    /add constraint inventory_events_nonzero_movement_check[\s\S]*event_type in \('count', 'stockout', 'transfer'\)[\s\S]*not valid/i
+  );
+  assert.doesNotMatch(
+    migration,
+    /event_type in \('adjustment', 'transfer', 'correction'\) and quantity <> 0/
   );
   assert.doesNotMatch(
     migration,
@@ -52,6 +64,15 @@ test("additive migration rejects zero-quantity inventory movements", () => {
   assert.doesNotMatch(
     migration,
     /create\s+or\s+replace\s+function\s+public\.record_inventory_event/i
+  );
+});
+
+test("storage-location transfer tip requires quantity 0 on transfer ledger rows", () => {
+  assert.match(transferMigration, /private\.enforce_transfer_event_invariants/i);
+  assert.match(transferMigration, /Transfer ledger events must use quantity 0/i);
+  assert.match(
+    transferMigration,
+    /new\.event_type\s*=\s*'transfer'\s+and\s+new\.quantity\s+is\s+distinct\s+from\s+0/i
   );
 });
 
@@ -68,14 +89,16 @@ test("foundation historically allowed zero receipt waste usage quantities", () =
   assert.doesNotMatch(foundation, /cannot have a zero quantity/i);
 });
 
-test("dedicated pgTAP proves zero-quantity ledger movements fail closed", () => {
-  assert.match(pgTap, /select plan\(8\)/);
+test("dedicated pgTAP proves zero-quantity ledger movements fail closed with transfer exemption", () => {
+  assert.match(pgTap, /select plan\(10\)/);
   assert.match(pgTap, /zero-qty-receipt-0/);
   assert.match(pgTap, /zero-qty-waste-0/);
   assert.match(pgTap, /zero-qty-count-0/);
   assert.match(pgTap, /zero-qty-stockout-0/);
+  assert.match(pgTap, /zero-qty-transfer-0/);
+  assert.match(pgTap, /zero-qty-adjustment-0/);
   assert.match(
     pgTap,
-    /Inventory ledger events other than count and stockout cannot have a zero quantity/
+    /Inventory ledger events other than count, stockout, and transfer cannot have a zero quantity/
   );
 });
