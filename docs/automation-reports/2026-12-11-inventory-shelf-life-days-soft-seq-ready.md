@@ -48,11 +48,11 @@ retains tip `lead_time_days` and `minimum_order_quantity` alongside
 
 ## Verification
 
-- `npm run typecheck` — pending at report authoring
-- Focused `tests/inventoryShelfLifePolicy.test.ts` — pending (**23** assertion call sites from source)
-- `npm test` — pending
-- `npm run security:static` — pending
-- `npm run security:backend` — pending
+- `npm run typecheck` — passed
+- Focused `tests/inventoryShelfLifePolicy.test.ts` — 5/5 (**23** assertion call sites from source); also `inventoryOrderPolicy` + policy-patch tests 14/14 focused
+- `npm test` — 801 total / 794 pass / 0 fail / 7 cancelled (inherited)
+- `npm run security:static` — passed
+- `npm run security:backend` — passed
 
 ## Notes
 
