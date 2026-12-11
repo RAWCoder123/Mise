@@ -227,8 +227,10 @@ test("rejects inventory events effective more than 90 days before the accept clo
       existingEvents: [],
       candidate: input({
         eventType,
-        quantity: eventType === "stockout" ? 0 : 100,
+        quantity: eventType === "stockout" || eventType === "transfer" ? 0 : 100,
         effectiveAt: tooOldAt,
+        // Counts require session provenance before far-past can be evaluated.
+        source: eventType === "count" ? "approve_count_session" : "receiving",
         clientEventId: `far-past-${eventType}`,
         idempotencyKey: `far-past-${eventType}`
       }),
