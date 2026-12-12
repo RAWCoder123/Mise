@@ -57,6 +57,7 @@ import type {
   InventoryEventType
 } from "./domain/inventoryLedger";
 import { requireWasteReasonCode } from "./domain/wasteReasonCodes";
+import { requireOptionalReceiptExpiresOn } from "./domain/receiptExpiration";
 import { normalizeOperationalQuantity } from "./domain/operationalMapping";
 import type {
   SupplierDeliveryItemRecord,
@@ -109,6 +110,8 @@ export interface InventoryOperationClientInput {
   reasonCode?: unknown;
   note?: unknown;
   storageLocationId?: unknown;
+  /** Optional lot use-by date (YYYY-MM-DD). Receipts only. */
+  expiresOn?: unknown;
 }
 
 export type ValidatedInventoryOperation = Omit<
@@ -151,6 +154,10 @@ export function requireInventoryOperation(
   if (storageLocationId && eventType !== "waste" && eventType !== "receipt") {
     throw new Error("Storage location is only supported for waste and receive events.");
   }
+  const expiresOn = requireOptionalReceiptExpiresOn(input.expiresOn);
+  if (expiresOn !== null && eventType !== "receipt") {
+    throw new Error("Use-by dates can only be recorded on receipts.");
+  }
   return {
     restaurantId,
     inventoryItemId,
@@ -164,7 +171,8 @@ export function requireInventoryOperation(
     supersedesEventId: null,
     metadata: {
       ...(note ? { note } : {}),
-      ...(storageLocationId ? { storage_location_id: storageLocationId } : {})
+      ...(storageLocationId ? { storage_location_id: storageLocationId } : {}),
+      ...(expiresOn ? { expires_on: expiresOn } : {})
     }
   };
 }

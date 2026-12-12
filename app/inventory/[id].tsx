@@ -90,6 +90,7 @@ export default function InventoryDetailScreen() {
   const [queueEntries, setQueueEntries] = useState<InventoryOutboxEntry[]>([]);
   const [operation, setOperation] = useState<InventoryOperatorAction>(initialOperation);
   const [quantityText, setQuantityText] = useState("");
+  const [expiresOnText, setExpiresOnText] = useState("");
   const [noteText, setNoteText] = useState("");
   const [wasteReason, setWasteReason] = useState<WasteReasonCode | null>(null);
   const [parLevel, setParLevel] = useState("");
@@ -241,6 +242,7 @@ setLeadTimeDays(
     setAddingLocation(false);
     setOperation(initialOperation);
     setQuantityText("");
+    setExpiresOnText("");
     setNoteText("");
     setWasteReason(null);
     setParLevel("");
@@ -499,6 +501,7 @@ setLeadTimeDays("");
         effectiveAt: new Date().toISOString(),
         reasonCode: operation === "waste" ? wasteReason ?? undefined : undefined,
         note: noteText.trim() || undefined,
+        expiresOn: operation === "receipt" ? expiresOnText.trim() || undefined : undefined,
         storageLocationId:
           (operation === "waste" || operation === "receipt") && operationStorageLocationId
             ? operationStorageLocationId
@@ -513,6 +516,7 @@ setLeadTimeDays("");
       if (activeRestaurantIdRef.current !== restaurantId) return;
 
       setQuantityText(operation === "stockout" ? "0" : "");
+      setExpiresOnText("");
       setNoteText("");
       setWasteReason(null);
       setMessage(describeFlushResult(flushSummary, t));
@@ -1230,6 +1234,7 @@ lead_time_days: Math.floor(parseNumber(leadTimeDays) ?? 0),
                           setQuantityError(undefined);
                           setMessage(null);
                           setMessageIsError(false);
+                          setExpiresOnText("");
                           if (value === "stockout") setQuantityText("0");
                           if (value !== "waste") setWasteReason(null);
                         }}
@@ -1255,6 +1260,16 @@ lead_time_days: Math.floor(parseNumber(leadTimeDays) ?? 0),
                         error={quantityError}
                       />
                     )}
+                    {operation === "receipt" && mutationAllowed ? (
+                      <Field
+                        label={t("inventory.ops.expiresOn")}
+                        value={expiresOnText}
+                        onChangeText={setExpiresOnText}
+                        editable={operationActionsEditable && !busy}
+                        keyboardType="numbers-and-punctuation"
+                        placeholder={t("inventory.ops.expiresOnPlaceholder")}
+                      />
+                    ) : null}
                     {(operation === "waste" || (operation === "receipt" && mutationAllowed)) &&
                     storageLocations.length > 0 ? (
                       <View style={styles.opsStation}>
@@ -1471,14 +1486,16 @@ function Field({
   onChangeText,
   editable,
   error,
-  keyboardType = "decimal-pad"
+  keyboardType = "decimal-pad",
+  placeholder
 }: {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
   editable: boolean;
   error?: string;
-  keyboardType?: "decimal-pad" | "default";
+  keyboardType?: "decimal-pad" | "default" | "numbers-and-punctuation";
+  placeholder?: string;
 }) {
   return (
     <View style={styles.field}>
@@ -1491,6 +1508,10 @@ function Field({
         onChangeText={onChangeText}
         editable={editable}
         keyboardType={keyboardType}
+        placeholder={placeholder}
+        placeholderTextColor={placeholder ? colors.faint : undefined}
+        autoCapitalize={keyboardType === "numbers-and-punctuation" ? "none" : undefined}
+        autoCorrect={keyboardType === "numbers-and-punctuation" ? false : undefined}
         selectTextOnFocus={keyboardType === "decimal-pad"}
         style={[styles.input, !editable && styles.inputReadOnly, error && styles.inputError]}
       />
