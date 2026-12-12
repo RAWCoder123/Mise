@@ -38,11 +38,11 @@ Do not also merge those PRs; close them when this soft-seq PR merges.
 
 ## Verification
 
-- `npm run typecheck`
-- focused `tests/supplierDeliverySchedule.test.ts` + `tests/supplierRecipients.test.ts`
-- `npm test`
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
-- pgTAP plan derived from assertion call sites in
+- `npm run typecheck` — passed
+- focused `tests/supplierDeliverySchedule.test.ts` + `tests/supplierRecipients.test.ts` — 10/10
+- `npm test` — 824 total / 817 pass / 0 fail / 7 cancelled (inherited withTimeout)
+- Hosted provider-mapping assertion kept green by UUID restaurant fixture + suppliers row
+- `npm run security:static` + `security:backend` — passed
+- `npm run design:static` — passed
+- pgTAP plan=12 derived from assertion call sites in
   `supabase/tests/database/supplier_delivery_schedule.test.sql`
