@@ -211,7 +211,22 @@ function normalizeMetadata(value: unknown): Readonly<Record<string, unknown>> {
 }
 
 function rejectionReason(message: string) {
+  // Match ahead of the generic "quantity" / zero-quantity branches — the hosted
+  // message names on-hand zeroing without using the phrase "zero quantity".
+  if (message.includes("already zero") || message.includes("stockout would not change")) {
+    return "noop_stockout";
+  }
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
+  if (message.includes("approved count session")) return "count_requires_session";
+  if (message.includes("more than 90 days") || message.includes("too far in the past")) {
+    return "effective_at_too_old";
+  }
+  if (
+    message.includes("cannot have a zero quantity") ||
+    message.includes("zero quantity")
+  ) {
+    return "zero_quantity_not_allowed";
+  }
   if (message.includes("quantity")) return "invalid_quantity";
   if (message.includes("event type")) return "unsupported_event_type";
   if (message.includes("evidence")) return "incomplete_evidence";
