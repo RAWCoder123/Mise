@@ -34,6 +34,14 @@ import {
   seedDemoActivityFromState
 } from "../demo/demoActivity";
 import {
+  applyDemoReceiveLocationPutaway,
+  applyDemoWasteLocationDeduction,
+  createDemoStorageLocation,
+  listDemoInventoryLocationBalances,
+  listDemoStorageLocations,
+  transferDemoInventory
+} from "../demo/storageLocations";
+import {
   filterActivities,
   fromInventoryWasteRecorded,
   fromRecalculationRunActivity,
@@ -87,6 +95,7 @@ import {
   type InventoryEvent,
   type InventoryEventInput
 } from "../domain/inventoryLedger";
+import { rejectNoOpStockoutReason } from "../domain/stockoutNoOpGuard";
 import { isTemporallyValidCount } from "../domain/inventoryCountAuthority";
 import {
   PurchaseAuthorityBlockedError,
@@ -127,6 +136,10 @@ import {
   createDemoSupplier,
   demoSupplierNormalizedName
 } from "../demo/demoSupplierIdentity";
+import {
+  normalizeDeliveryDays,
+  normalizeOrderCutoffMinutes
+} from "../domain/supplierDeliverySchedule";
 import {
   normalizeAppUser,
   normalizeInsight,
@@ -927,6 +940,8 @@ export function createLocalDemoRepository(): MiseRepository {
               ? item.current_quantity + nativeQuantity
               : input.eventType === "waste" || input.eventType === "usage"
                 ? item.current_quantity - nativeQuantity
+                : input.eventType === "transfer"
+                  ? item.current_quantity
                 : item.current_quantity + nativeQuantity;
       if (
         !Number.isFinite(projectedQuantity) ||
@@ -934,6 +949,16 @@ export function createLocalDemoRepository(): MiseRepository {
         projectedQuantity > 1_000_000
       ) {
         throw new Error("Inventory event would move on-hand outside supported limits");
+      }
+
+      // Settle no-op stockouts as terminal rejects so the device outbox does not
+      // retry forever. Hosted RPC raises the same message via BEFORE INSERT.
+      const noopStockoutReason = rejectNoOpStockoutReason({
+        eventType: input.eventType,
+        currentNativeQuantity: item.current_quantity
+      });
+      if (noopStockoutReason) {
+        return { status: "rejected" as const, reason: noopStockoutReason };
       }
 
       const acceptance = acceptInventoryEvent({
@@ -958,8 +983,46 @@ export function createLocalDemoRepository(): MiseRepository {
       const recordedEvent = { ...acceptance.event, projectionApplied };
       state.inventoryEvents = [...(state.inventoryEvents ?? []), recordedEvent];
       if (projectionApplied) {
+        const onHandBefore = item.current_quantity;
+        const balancesBefore = listDemoInventoryLocationBalances(
+          state,
+          input.restaurantId,
+          item.id
+        );
         item.current_quantity = projectedQuantity;
         item.last_updated = recordedEvent.recordedAt;
+        if (input.eventType === "waste") {
+          const quantityRemovedApplied = Math.max(0, onHandBefore - projectedQuantity);
+          const station = applyDemoWasteLocationDeduction(
+            state,
+            input.restaurantId,
+            item,
+            typeof input.metadata?.storage_location_id === "string"
+              ? input.metadata.storage_location_id
+              : null,
+            quantityRemovedApplied,
+            onHandBefore,
+            balancesBefore,
+            recordedEvent.recordedAt
+          );
+          recordedEvent.metadata = {
+            ...recordedEvent.metadata,
+            storage_location_id: station.id,
+            storage_location_name: station.name
+          };
+        } else if (input.eventType === "receipt") {
+          const quantityReceived = Math.max(0, projectedQuantity - onHandBefore);
+          applyDemoReceiveLocationPutaway(
+            state,
+            input.restaurantId,
+            item,
+            typeof input.metadata?.storage_location_id === "string"
+              ? input.metadata.storage_location_id
+              : null,
+            quantityReceived,
+            recordedEvent.recordedAt
+          );
+        }
       }
       if (projectionApplied && input.eventType === "waste") {
         const timeZone = state.restaurants.find(
@@ -1320,6 +1383,44 @@ export function createLocalDemoRepository(): MiseRepository {
       });
     },
 
+    async updateSupplierDeliverySchedule(restaurantId, supplierId, deliveryDays, orderCutoffMinutes) {
+      return mutateDemoState((state) => {
+        requireActiveDemoRestaurant(state, restaurantId);
+        const supplier = state.suppliers.find(
+          (entry) => entry.restaurant_id === restaurantId && entry.id === supplierId
+        );
+        if (!supplier) throw new Error("Supplier not found");
+        const normalizedDays = normalizeDeliveryDays(deliveryDays);
+        const normalizedCutoff = normalizeOrderCutoffMinutes(orderCutoffMinutes);
+        const previousDays = normalizeDeliveryDays(supplier.delivery_days);
+        const previousCutoff = normalizeOrderCutoffMinutes(supplier.order_cutoff_minutes);
+        if (
+          previousDays.join(",") === normalizedDays.join(",") &&
+          previousCutoff === normalizedCutoff
+        ) {
+          return normalizeSupplier(supplier);
+        }
+        supplier.delivery_days = normalizedDays;
+        supplier.order_cutoff_minutes = normalizedCutoff;
+        supplier.updated_at = new Date().toISOString();
+        appendDemoAuditLog(state, {
+          restaurant_id: restaurantId,
+          action: "supplier_delivery_schedule_updated",
+          entity_table: "suppliers",
+          entity_id: supplier.id,
+          metadata: {
+            supplier_id: supplier.id,
+            previous_delivery_days: previousDays,
+            delivery_days: normalizedDays,
+            previous_order_cutoff_minutes: previousCutoff,
+            order_cutoff_minutes: normalizedCutoff,
+            simulated: true
+          }
+        });
+        return normalizeSupplier(supplier);
+      });
+    },
+
     async reassignInventoryItemSupplier(restaurantId, itemId, supplierId) {
       return mutateDemoState((state) => {
         requireActiveDemoRestaurant(state, restaurantId);
@@ -1353,6 +1454,70 @@ export function createLocalDemoRepository(): MiseRepository {
     listInventoryEvents,
 
     recordInventoryEvent,
+
+    async fetchStorageLocations(restaurantId) {
+      const state = await readReadyDemoState(restaurantId);
+      requireActiveDemoRestaurant(state, restaurantId);
+      return listDemoStorageLocations(state, restaurantId);
+    },
+
+    async createStorageLocation(restaurantId, name) {
+      return mutateDemoState((state) => {
+        requireActiveDemoRestaurant(state, restaurantId);
+        return createDemoStorageLocation(state, restaurantId, name);
+      });
+    },
+
+    async fetchInventoryLocationBalances(restaurantId, itemId) {
+      const state = await readReadyDemoState(restaurantId);
+      requireActiveDemoRestaurant(state, restaurantId);
+      return listDemoInventoryLocationBalances(state, restaurantId, itemId);
+    },
+
+    async transferInventory(
+      restaurantId,
+      itemId,
+      fromStorageLocationId,
+      toStorageLocationId,
+      quantity,
+      note
+    ) {
+      return mutateDemoState((state) => {
+        requireActiveDemoRestaurant(state, restaurantId);
+        const item = state.inventoryItems.find(
+          (entry) => entry.restaurant_id === restaurantId && entry.id === itemId
+        );
+        if (!item) throw new Error("Inventory item not found");
+        const onHandBefore = item.current_quantity;
+        const result = transferDemoInventory({
+          state,
+          restaurantId,
+          item,
+          fromStorageLocationId,
+          toStorageLocationId,
+          quantity,
+          note,
+          actorUserId: DEMO_USER_ID
+        });
+        if (result.item.current_quantity !== onHandBefore) {
+          throw new Error("Transfer must not change restaurant on-hand quantity");
+        }
+        appendDemoAuditLog(state, {
+          restaurant_id: restaurantId,
+          action: "inventory_event.recorded",
+          entity_table: "inventory_events",
+          entity_id: result.event.id,
+          metadata: {
+            event_type: "transfer",
+            quantity_moved: quantity,
+            from_storage_location_id: fromStorageLocationId,
+            to_storage_location_id: toStorageLocationId,
+            simulated: true
+          }
+        });
+        return normalizeInventoryItem(result.item);
+      });
+    },
 
     async verifyInventoryItemCanonicalUnit(
       restaurantId,
@@ -1585,6 +1750,9 @@ export function createLocalDemoRepository(): MiseRepository {
       const state = await readReadyDemoState(restaurantId);
       const providerMappings = await this.fetchVerifiedProviderMappings(restaurantId);
       const restaurant = fetchRestaurantFromState(state, restaurantId);
+      const suppliers = state.suppliers
+        .filter((supplier) => supplier.restaurant_id === restaurantId)
+        .map(normalizeSupplier);
       return {
         inventoryItems: state.inventoryItems.filter((item) => item.restaurant_id === restaurantId).map(normalizeInventoryItem),
         sales: state.posSales.filter((sale) => sale.restaurant_id === restaurantId).map(normalizePosSale),
@@ -1593,7 +1761,12 @@ export function createLocalDemoRepository(): MiseRepository {
           .map(normalizeMenuItemIngredient),
         providerMappings,
         operatingDate: toDateKeyInTimeZone(new Date(), restaurant.timezone),
-        timeZone: restaurant.timezone
+        timeZone: restaurant.timezone,
+        supplierSchedules: suppliers.map((supplier) => ({
+          supplierId: supplier.id,
+          deliveryDays: normalizeDeliveryDays(supplier.delivery_days),
+          orderCutoffMinutes: normalizeOrderCutoffMinutes(supplier.order_cutoff_minutes)
+        }))
       };
     },
 
@@ -4062,6 +4235,14 @@ export function createLocalDemoRepository(): MiseRepository {
           const receivedNet = Math.max(0, line.receivedQuantity - (line.damagedQuantity ?? 0));
           item.current_quantity = Math.round((item.current_quantity + receivedNet) * 1000) / 1000;
           item.last_updated = input.receivedAt;
+          applyDemoReceiveLocationPutaway(
+            state,
+            restaurantId,
+            item,
+            line.storageLocationId ?? null,
+            receivedNet,
+            input.receivedAt
+          );
         }
 
         appendDemoAuditLog(state, {
