@@ -13,7 +13,8 @@ next configured delivery day.
 
 ## Change
 
-- Additive migration `20261105210000_supplier_delivery_schedule.sql`
+- Additive migration `20261110190000_supplier_delivery_schedule.sql`
+  (soft-seq rename; alone-OK used `20261105210000`)
   - `suppliers.delivery_days` (`smallint[]`, 0=Sunday … 6=Saturday, default `{}`)
   - `suppliers.order_cutoff_minutes` (nullable local minutes 0–1439)
   - Manager RPC `update_supplier_delivery_schedule`

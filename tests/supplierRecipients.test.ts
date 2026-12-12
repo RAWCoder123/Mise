@@ -176,7 +176,7 @@ test("supplier recipient route is stale-response guarded and staff read-only", (
 
 test("supplier delivery schedule migration pins schedule columns and manager RPC", () => {
   const migration = readFileSync(
-    "supabase/migrations/20261105210000_supplier_delivery_schedule.sql",
+    "supabase/migrations/20261110190000_supplier_delivery_schedule.sql",
     "utf8"
   );
   assert.match(migration, /add column if not exists delivery_days smallint\[] not null default '\{\}'::smallint\[]/i);
