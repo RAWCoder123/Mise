@@ -1,6 +1,6 @@
 begin;
 
-select plan(26);
+select plan(30);
 
 create or replace function pg_temp.try_execute(statement text)
 returns boolean
@@ -285,6 +285,70 @@ select is(
   false,
   'an event that would make on-hand negative is rejected atomically'
 );
+select is(
+  pg_temp.execute_error($sql$
+    select public.record_inventory_event(
+      'd0000000-0000-4000-8000-000000000001',
+      'd0000000-0000-4000-8000-000000000011',
+      'receipt', 25, 'g', now() + interval '1 day', 'operator_receipt',
+      'manager-future-receipt-1', 'manager-future-receipt-1'
+    )
+  $sql$),
+  'Inventory ledger events cannot be effective in the future',
+  'a future-dated receipt is rejected by the ledger clock guard'
+);
+select is(
+  pg_temp.execute_error($sql$
+    select public.record_inventory_event(
+      'd0000000-0000-4000-8000-000000000001',
+      'd0000000-0000-4000-8000-000000000011',
+      'waste', 5, 'g', now() + interval '1 day', 'operator_waste',
+      'manager-future-waste-1', 'manager-future-waste-1'
+    )
+  $sql$),
+  'Inventory ledger events cannot be effective in the future',
+  'a future-dated waste event is rejected by the ledger clock guard'
+);
+-- Counts cannot enter through record_inventory_event after tip count-session
+-- authority. Prove the broadened clock guard via service_role insert with
+-- approve_count_session provenance so the BEFORE INSERT trigger is exercised.
+reset role;
+set local role service_role;
+select is(
+  pg_temp.execute_error($sql$
+    insert into public.inventory_events (
+      restaurant_id,
+      inventory_item_id,
+      event_type,
+      quantity,
+      canonical_unit,
+      effective_at,
+      actor_user_id,
+      source,
+      client_event_id,
+      idempotency_key,
+      metadata
+    ) values (
+      'd0000000-0000-4000-8000-000000000001',
+      'd0000000-0000-4000-8000-000000000011',
+      'count',
+      1000,
+      'g',
+      now() + interval '1 day',
+      'd1111111-1111-4111-8111-111111111111',
+      'approve_count_session',
+      'manager-future-count-1',
+      'manager-future-count-1',
+      '{}'::jsonb
+    )
+  $sql$),
+  'Physical count evidence cannot be effective in the future',
+  'a future-dated count still uses the count-specific rejection message'
+);
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'd1111111-1111-4111-8111-111111111111', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
 select is(
   (
     select round(current_quantity, 6)

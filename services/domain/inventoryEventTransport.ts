@@ -218,6 +218,15 @@ function rejectionReason(message: string) {
   }
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
   if (message.includes("approved count session")) return "count_requires_session";
+  // Match ahead of the generic future/past phrasing so count-specific and
+  // broadened ledger clock guards stay distinct for operator-facing reasons.
+  // `message` is already lowercased by inventoryEventRejectionFromRpcError.
+  if (message.includes("physical count evidence cannot be effective in the future")) {
+    return "future_dated_count";
+  }
+  if (message.includes("cannot be effective in the future")) {
+    return "future_dated_event";
+  }
   if (message.includes("more than 90 days") || message.includes("too far in the past")) {
     return "effective_at_too_old";
   }

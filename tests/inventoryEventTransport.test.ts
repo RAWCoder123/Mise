@@ -114,6 +114,20 @@ test("known database validation and conflict errors settle without blind retries
   assert.deepEqual(
     inventoryEventRejectionFromRpcError({
       code: "22023",
+      message: "Physical count evidence cannot be effective in the future"
+    }),
+    { status: "rejected", reason: "future_dated_count" }
+  );
+  assert.deepEqual(
+    inventoryEventRejectionFromRpcError({
+      code: "22023",
+      message: "Inventory ledger events cannot be effective in the future"
+    }),
+    { status: "rejected", reason: "future_dated_event" }
+  );
+  assert.deepEqual(
+    inventoryEventRejectionFromRpcError({
+      code: "22023",
       message: "Inventory counts must come from an approved count session"
     }),
     { status: "rejected", reason: "count_requires_session" }

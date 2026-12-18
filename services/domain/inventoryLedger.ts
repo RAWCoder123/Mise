@@ -184,13 +184,11 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   ) {
     return "count_requires_session";
   }
-  // A physical count observes the present, so it may not be effective in the future.
-  // Mirrors the reject_future_dated_inventory_count database trigger.
-  if (
-    input.eventType === "count" &&
-    !isTemporallyValidCount(input.effectiveAt, recordedAt, COUNT_CLOCK_SKEW_TOLERANCE_MS)
-  ) {
-    return "future_dated_count";
+  // Ledger events observe the present (or the recent past). Future-dating would
+  // project into on-hand immediately when after the count boundary. Mirrors the
+  // reject_future_dated_inventory_event database trigger (shared 2-minute skew).
+  if (!isTemporallyValidCount(input.effectiveAt, recordedAt, COUNT_CLOCK_SKEW_TOLERANCE_MS)) {
+    return input.eventType === "count" ? "future_dated_count" : "future_dated_event";
   }
   // Far-past effective_at values (epoch bugs, absurd backdating) scramble ledger
   // ordering and projections. Mirrors reject_far_past_inventory_event (90 days).

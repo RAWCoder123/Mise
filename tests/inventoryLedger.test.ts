@@ -205,6 +205,54 @@ test("rejects zero-quantity movements while allowing zero counts, stockouts, and
   assert.equal(transfer.status, "accepted");
 });
 
+test("rejects future-dated receipts, waste, usage, adjustments, and stockouts", () => {
+  const recordedAt = "2026-07-26T10:01:00.000Z";
+  const futureAt = "2026-07-26T12:00:00.000Z";
+  const authority = {
+    id: "event-future",
+    actorUserId: "manager-1",
+    recordedAt
+  };
+
+  for (const eventType of [
+    "receipt",
+    "waste",
+    "usage",
+    "adjustment",
+    "transfer",
+    "stockout",
+    "correction"
+  ] as const) {
+    const result = acceptInventoryEvent({
+      existingEvents: [],
+      candidate: input({
+        eventType,
+        quantity: eventType === "stockout" || eventType === "transfer" ? 0 : 100,
+        effectiveAt: futureAt,
+        clientEventId: `future-${eventType}`,
+        idempotencyKey: `future-${eventType}`,
+        source: eventType === "transfer" ? "transfer_inventory" : "receiving",
+        reasonCode: eventType === "transfer" ? "transfer" : null
+      }),
+      authority
+    });
+    assert.equal(result.status, "rejected", eventType);
+    assert.equal("reason" in result ? result.reason : null, "future_dated_event", eventType);
+  }
+
+  const withinSkew = acceptInventoryEvent({
+    existingEvents: [],
+    candidate: input({
+      eventType: "receipt",
+      effectiveAt: "2026-07-26T10:02:30.000Z",
+      clientEventId: "skew-receipt",
+      idempotencyKey: "skew-receipt"
+    }),
+    authority
+  });
+  assert.equal(withinSkew.status, "accepted");
+});
+
 test("rejects inventory events effective more than 90 days before the accept clock", () => {
   const recordedAt = "2026-09-03T12:00:00.000Z";
   const authority = {
