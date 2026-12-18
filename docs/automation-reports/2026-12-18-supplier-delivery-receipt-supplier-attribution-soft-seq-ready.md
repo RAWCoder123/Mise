@@ -42,13 +42,14 @@ touch contested order-receive stacks (#670 / #1108 / #1109). Ad-hoc
 
 ## Verification
 
-- `npm run typecheck`
-- focused attribution + migration tests
-- Assertion call sites counted from source (plan derived from source, never from
-  output)
-- `npm test`
-- `npm run security:static` + `security:backend`
-- `npm run design:static`
+- `npm run typecheck` — passed
+- focused: `tests/supplierDeliveryReceiptAttribution.test.ts` +
+  `tests/supplierDeliveryReceiptAttributionMigration.test.ts` — 8/8
+- Assertion call sites counted from source: **52**
+- `npm test` — 864 total / 857 pass / 0 fail / 7 cancelled (inherited
+  recalculationCycles withTimeout)
+- `npm run security:static` + `security:backend` — passed
+- `npm run design:static` — passed
 - Docker pgTAP source at
   `supabase/tests/database/supplier_delivery_receipt_supplier_attribution.test.sql`
   (plan=5 from assertion call sites)
