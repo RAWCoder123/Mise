@@ -47,10 +47,14 @@ not touch contested order-receive stacks (#670 / #1108 / #1109).
 
 ## Verification
 
-- `npm run typecheck` — pending in this cut
+- `npm run typecheck` — passed
 - focused: `tests/receiptSupplierAttribution.test.ts` +
-  `tests/receiptSupplierAttributionMigration.test.ts` — pending
-- Assertion call sites counted from source: **58**
+  `tests/receiptSupplierAttributionMigration.test.ts` — 10/10
+- Assertion call sites counted from source: **57**
+- `npm test` — 874 total / 867 pass / 0 fail / 7 cancelled (inherited
+  recalculationCycles withTimeout)
+- `npm run security:static` + `security:backend` — passed
+- `npm run design:static` — passed
 - Docker pgTAP source at
   `supabase/tests/database/operator_receipt_supplier_attribution.test.sql`
   (plan=5 from assertion call sites)
