@@ -216,6 +216,9 @@ function rejectionReason(message: string) {
   if (message.includes("already zero") || message.includes("stockout would not change")) {
     return "noop_stockout";
   }
+  // Match before the generic "event type" / "evidence" substrings so an
+  // unsupported receipt source settles as a terminal outbox reason.
+  if (message.includes("receipt source")) return "unsupported_receipt_source";
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
   if (message.includes("approved count session")) return "count_requires_session";
   // Match ahead of the generic future/past phrasing so count-specific and

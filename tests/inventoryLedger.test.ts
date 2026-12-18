@@ -16,11 +16,11 @@ function input(overrides: Partial<InventoryEventInput> = {}): InventoryEventInpu
     quantity: 1000,
     canonicalUnit: "g",
     effectiveAt: "2026-07-26T10:00:00.000Z",
-    source: "receiving",
+    source: "operator_receipt",
     sourceReference: "delivery-1",
     reasonCode: null,
     clientEventId: "device-event-1",
-    idempotencyKey: "receiving:delivery-1:chicken",
+    idempotencyKey: "operator_receipt:delivery-1:chicken",
     supersedesEventId: null,
     metadata: {},
     ...overrides
@@ -231,7 +231,14 @@ test("rejects future-dated receipts, waste, usage, adjustments, and stockouts", 
         effectiveAt: futureAt,
         clientEventId: `future-${eventType}`,
         idempotencyKey: `future-${eventType}`,
-        source: eventType === "transfer" ? "transfer_inventory" : "receiving",
+        // Receipts must use a production write-path label or the allowlist
+        // rejects before the clock guard under test.
+        source:
+          eventType === "transfer"
+            ? "transfer_inventory"
+            : eventType === "receipt"
+              ? "operator_receipt"
+              : "receiving",
         reasonCode: eventType === "transfer" ? "transfer" : null
       }),
       authority
@@ -278,7 +285,14 @@ test("rejects inventory events effective more than 90 days before the accept clo
         quantity: eventType === "stockout" || eventType === "transfer" ? 0 : 100,
         effectiveAt: tooOldAt,
         // Counts require session provenance before far-past can be evaluated.
-        source: eventType === "count" ? "approve_count_session" : "receiving",
+        // Receipts must use a production write-path label or the allowlist
+        // rejects before the far-past guard under test.
+        source:
+          eventType === "count"
+            ? "approve_count_session"
+            : eventType === "receipt"
+              ? "operator_receipt"
+              : "receiving",
         clientEventId: `far-past-${eventType}`,
         idempotencyKey: `far-past-${eventType}`
       }),
