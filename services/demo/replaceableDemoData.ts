@@ -68,7 +68,7 @@ export type StoredOperationalFindingDecision = {
 };
 
 export interface DemoState {
-  schema_version: 13;
+  schema_version: 14;
   restaurants: Restaurant[];
   users: AppUser[];
   /** Durable tenant-scoped supplier identities. Names are presentation only. */
@@ -106,6 +106,10 @@ export interface DemoState {
   actionOutcomes: import("../domain/miseActions").Outcome[];
   /** Append-only inventory ledger mirror of hosted inventory_events. */
   inventoryEvents: InventoryEvent[];
+  /** Station registry mirror of hosted storage_locations. */
+  storageLocations: import("../../types/mise").StorageLocation[];
+  /** Per-station balances mirror of hosted inventory_location_balances. */
+  inventoryLocationBalances: import("../../types/mise").InventoryLocationBalance[];
   /** Open and historical inventory count sessions. */
   inventoryCountSessions: InventoryCountSessionDetail[];
   /** Supplier delivery mirror of hosted supplier_deliveries. */
@@ -244,6 +248,10 @@ export function createInitialDemoState(
       current_quantity: 18,
       par_level: 60,
       reorder_threshold: 25,
+lead_time_days: 2,
+      minimum_order_quantity: 20,
+      shelf_life_days: 4,
+      safety_stock: 25,
       estimated_unit_cost: 3.7,
       supplier_id: supplierId("Fresh Poultry Supply"),
       supplier_name: "Fresh Poultry Supply",
@@ -258,6 +266,8 @@ export function createInitialDemoState(
       current_quantity: 72,
       par_level: 240,
       reorder_threshold: 100,
+      lead_time_days: 1,
+      minimum_order_quantity: 30,
       estimated_unit_cost: 0.22,
       supplier_id: supplierId("Restaurant Depot"),
       supplier_name: "Restaurant Depot",
@@ -286,6 +296,10 @@ export function createInitialDemoState(
       current_quantity: 12,
       par_level: 35,
       reorder_threshold: 15,
+lead_time_days: 1,
+      minimum_order_quantity: 12,
+      shelf_life_days: 5,
+      safety_stock: 15,
       estimated_unit_cost: 1.4,
       supplier_id: supplierId("Local Produce Co."),
       supplier_name: "Local Produce Co.",
@@ -300,6 +314,10 @@ export function createInitialDemoState(
       current_quantity: 10,
       par_level: 30,
       reorder_threshold: 12,
+lead_time_days: 1,
+      minimum_order_quantity: 10,
+      shelf_life_days: 7,
+      safety_stock: 12,
       estimated_unit_cost: 1.8,
       supplier_id: supplierId("Local Produce Co."),
       supplier_name: "Local Produce Co.",
@@ -357,7 +375,7 @@ export function createInitialDemoState(
   ];
 
   const state: DemoState = {
-    schema_version: 13,
+    schema_version: 14,
     restaurants: [restaurant],
     users: [user],
     suppliers: buildDemoSupplierCatalog(
@@ -375,6 +393,36 @@ export function createInitialDemoState(
     ),
     posSales,
     inventoryItems,
+    storageLocations: [
+      {
+        id: "00000000-0000-4000-8000-000000000701",
+        restaurant_id: DEMO_RESTAURANT_ID,
+        name: "Main",
+        sort_order: 0,
+        is_active: true,
+        created_at: now,
+        updated_at: now
+      },
+      {
+        id: "00000000-0000-4000-8000-000000000702",
+        restaurant_id: DEMO_RESTAURANT_ID,
+        name: "Walk-in",
+        sort_order: 10,
+        is_active: true,
+        created_at: now,
+        updated_at: now
+      },
+      {
+        id: "00000000-0000-4000-8000-000000000703",
+        restaurant_id: DEMO_RESTAURANT_ID,
+        name: "Line",
+        sort_order: 20,
+        is_active: true,
+        created_at: now,
+        updated_at: now
+      }
+    ],
+    inventoryLocationBalances: [],
     menuItemIngredients,
     purchaseRecommendations: [
       {
@@ -569,6 +617,9 @@ export function createInitialDemoState(
  * Version 12 introduces durable tenant-scoped supplier UUIDs. Exact normalized
  * names are used once to repair legacy state; every subsequent demo workflow
  * groups, selects recipients, and serializes content by supplier_id.
+ * Version 13 locks purchase-decision memory and pilot control mirrors.
+ * Version 14 adds storage locations and per-station inventory balances for
+ * transfers without changing restaurant on-hand totals.
  */
 export function repairDemoState(raw: StoredDemoState): DemoStateRepairResult {
   const referenceRestaurantNameMatches =
@@ -734,7 +785,7 @@ export function repairDemoState(raw: StoredDemoState): DemoStateRepairResult {
   const state: DemoState = {
     ...seeded,
     ...raw,
-    schema_version: 13,
+    schema_version: 14,
     restaurants,
     users: raw.users ?? seeded.users,
     suppliers,
@@ -786,6 +837,12 @@ export function repairDemoState(raw: StoredDemoState): DemoStateRepairResult {
       !(usesReferenceDataset && raw.inventoryEvents.length === 0)
         ? raw.inventoryEvents
         : seeded.inventoryEvents,
+    storageLocations: Array.isArray(raw.storageLocations)
+      ? raw.storageLocations
+      : seeded.storageLocations,
+    inventoryLocationBalances: Array.isArray(raw.inventoryLocationBalances)
+      ? raw.inventoryLocationBalances
+      : seeded.inventoryLocationBalances,
     inventoryCountSessions: Array.isArray(raw.inventoryCountSessions)
       ? raw.inventoryCountSessions
       : seeded.inventoryCountSessions,
@@ -809,7 +866,7 @@ export function repairDemoState(raw: StoredDemoState): DemoStateRepairResult {
   return {
     state,
     migrated:
-      raw.schema_version !== 13 ||
+      raw.schema_version !== 14 ||
       !Array.isArray(raw.suppliers) ||
       JSON.stringify(raw.suppliers ?? []) !== JSON.stringify(suppliers) ||
       sourceInventoryItems.some(
@@ -842,6 +899,8 @@ export function repairDemoState(raw: StoredDemoState): DemoStateRepairResult {
       !Array.isArray(raw.inventoryEvents) ||
       !Array.isArray(raw.inventoryCountSessions) ||
       (usesReferenceDataset && raw.inventoryEvents.length === 0 && seeded.inventoryEvents.length > 0) ||
+      !Array.isArray(raw.storageLocations) ||
+      !Array.isArray(raw.inventoryLocationBalances) ||
       !Array.isArray(raw.supplierDeliveries) ||
       !Array.isArray(raw.supplierDeliveryItems) ||
       !Array.isArray(raw.restaurantTasks) ||
@@ -1159,6 +1218,8 @@ function applyDefaultDemoDataset(state: DemoState, provider: PosProvider | null,
       current_quantity: 14,
       par_level: 46,
       reorder_threshold: 18,
+shelf_life_days: 5,
+      safety_stock: 18,
       estimated_unit_cost: 2.1,
       supplier_id: supplierId("Metro Produce Supply"),
       supplier_name: "Metro Produce Supply"
@@ -1170,6 +1231,8 @@ function applyDefaultDemoDataset(state: DemoState, provider: PosProvider | null,
       current_quantity: 250,
       par_level: 200,
       reorder_threshold: 90,
+shelf_life_days: 7,
+      safety_stock: 90,
       estimated_unit_cost: 2.35,
       supplier_id: supplierId("Metro Produce Supply"),
       supplier_name: "Metro Produce Supply"
