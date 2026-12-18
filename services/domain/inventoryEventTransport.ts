@@ -211,7 +211,59 @@ function normalizeMetadata(value: unknown): Readonly<Record<string, unknown>> {
 }
 
 function rejectionReason(message: string) {
+  // Match ahead of the generic "quantity" / zero-quantity branches — the hosted
+  // message names on-hand zeroing without using the phrase "zero quantity".
+  if (message.includes("already zero") || message.includes("stockout would not change")) {
+    return "noop_stockout";
+  }
+  // Match before tip "receipt source" — the forged-provenance hosted message
+  // also contains that substring ("Supplier delivery receipt source requires…").
+  // Tip order-path supplier-attribution messages also begin with "supplier
+  // delivery…", so they settle here rather than as ad-hoc missing_supplier.
+  if (message.includes("supplier delivery")) return "invalid_supplier_delivery_reference";
+  // Match before the generic "event type" / "evidence" substrings so an
+  // unsupported receipt source settles as a terminal outbox reason.
+  if (message.includes("receipt source")) return "unsupported_receipt_source";
+  // Match after tip "supplier delivery" — hosted operator-receipt supplier
+  // attribution names the durable supplier contract without that prefix.
+  // `message` is already lowercased by inventoryEventRejectionFromRpcError.
+  if (
+    message.includes("durable supplier identity") ||
+    message.includes("must match the inventory item supplier") ||
+    message.includes("durable supplier uuid")
+  ) {
+    if (message.includes("must match")) return "supplier_mismatch";
+    if (message.includes("uuid")) return "invalid_supplier";
+    return "missing_supplier";
+  }
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
+  if (message.includes("approved count session")) return "count_requires_session";
+  // Match ahead of the generic future/past phrasing so count-specific and
+  // broadened ledger clock guards stay distinct for operator-facing reasons.
+  // `message` is already lowercased by inventoryEventRejectionFromRpcError.
+  if (message.includes("physical count evidence cannot be effective in the future")) {
+    return "future_dated_count";
+  }
+  if (message.includes("cannot be effective in the future")) {
+    return "future_dated_event";
+  }
+  if (message.includes("more than 90 days") || message.includes("too far in the past")) {
+    return "effective_at_too_old";
+  }
+  if (
+    message.includes("cannot have a zero quantity") ||
+    message.includes("zero quantity")
+  ) {
+    return "zero_quantity_not_allowed";
+  }
+  // Match before the generic "evidence" / "quantity" substrings so waste reason
+  // failures settle as terminal outbox reasons instead of incomplete_evidence.
+  if (message.includes("waste events require a reason code")) {
+    return "waste_requires_reason";
+  }
+  if (message.includes("waste reason code is not allowed")) {
+    return "invalid_waste_reason";
+  }
   if (message.includes("quantity")) return "invalid_quantity";
   if (message.includes("event type")) return "unsupported_event_type";
   if (message.includes("evidence")) return "incomplete_evidence";
