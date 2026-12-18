@@ -148,13 +148,21 @@ select is(
   'cross-tenant delivery UUID is rejected with the exact provenance message'
 );
 
+-- Soft-seq recon with supplier attribution: legitimate supplier_delivery
+-- receipts must name the same-tenant supplierOrderId so the stamper can bind
+-- durable supplier_id without inventing identity from free-text names.
 select ok(
   (public.record_inventory_event(
     'a0000000-0000-4000-8000-000000000001',
     'a0000000-0000-4000-8000-000000000011',
     'receipt', 100, 'g', now(), 'supplier_delivery',
     'linked-delivery', 'linked-delivery',
-    'a0000000-0000-4000-8000-000000000030', 'supplier_delivery'
+    'a0000000-0000-4000-8000-000000000030',
+    null,
+    null,
+    jsonb_build_object(
+      'supplierOrderId', 'a0000000-0000-4000-8000-000000000020'
+    )
   )).id is not null,
   'same-tenant delivery-linked supplier_delivery receipt is accepted'
 );

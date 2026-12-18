@@ -142,19 +142,24 @@ insert into public.supplier_deliveries (
   'client-delivery-allowlist', 'idem-delivery-allowlist'
 );
 
+-- Soft-seq recon with supplier attribution: fixture supplier_delivery rows
+-- must carry supplierOrderId so the stamper can bind durable supplier_id.
 select is(
   pg_temp.error_of($sql$
     insert into public.inventory_events (
       restaurant_id, inventory_item_id, event_type, quantity, canonical_unit,
       effective_at, actor_user_id, source, source_reference,
-      client_event_id, idempotency_key
+      client_event_id, idempotency_key, metadata
     ) values (
       'e0000000-0000-4000-8000-000000000001',
       'e0000000-0000-4000-8000-000000000011',
       'receipt', 100, 'g', now(),
       'e1111111-1111-4111-8111-111111111111',
       'supplier_delivery', 'e0000000-0000-4000-8000-000000000030',
-      'fixture-supplier-delivery-1', 'fixture-supplier-delivery-1'
+      'fixture-supplier-delivery-1', 'fixture-supplier-delivery-1',
+      jsonb_build_object(
+        'supplierOrderId', 'e0000000-0000-4000-8000-000000000020'
+      )
     )
   $sql$),
   null,
