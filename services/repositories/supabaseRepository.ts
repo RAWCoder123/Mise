@@ -6,6 +6,7 @@ import type {
   InventoryItem,
   InventoryCountLine,
   InventoryCountSessionDetail,
+  InventoryLocationBalance,
   MenuItemIngredient,
   PosIntegration,
   PosProvider,
@@ -18,6 +19,7 @@ import type {
   RestaurantMembership,
   RestaurantTeamMember,
   SetupAttachment,
+  StorageLocation,
   Supplier,
   SupplierItem,
   SupplierOrder,
@@ -1195,6 +1197,26 @@ export function createSupabaseRepository(): MiseRepository {
       return normalizedSupplier;
     },
 
+    async updateSupplierDeliverySchedule(restaurantId, supplierId, deliveryDays, orderCutoffMinutes) {
+      const expectedSupplierId = requireHostedUuid(supplierId, "supplier");
+      const { data, error } = await client.rpc("update_supplier_delivery_schedule", {
+        p_restaurant_id: requireHostedUuid(restaurantId, "restaurant"),
+        p_supplier_id: expectedSupplierId,
+        p_delivery_days: deliveryDays,
+        p_order_cutoff_minutes: orderCutoffMinutes
+      });
+      if (error) throwRepositoryError(error, restaurantId);
+      const supplier = Array.isArray(data) ? data[0] : data;
+      if (!supplier || typeof supplier !== "object") {
+        throw new Error("Supplier delivery schedule update returned an invalid response.");
+      }
+      const normalizedSupplier = normalizeHostedSupplier(supplier as Supplier, restaurantId);
+      if (normalizedSupplier.id !== expectedSupplierId) {
+        throw new Error("Supplier delivery schedule update returned mismatched authority.");
+      }
+      return normalizedSupplier;
+    },
+
     async reassignInventoryItemSupplier(restaurantId, itemId, supplierId) {
       const expectedRestaurantId = requireHostedUuid(restaurantId, "restaurant");
       const expectedItemId = requireHostedUuid(itemId, "inventory item");
@@ -1262,6 +1284,64 @@ export function createSupabaseRepository(): MiseRepository {
       };
     },
 
+    async fetchStorageLocations(restaurantId) {
+      const { data, error } = await client.rpc("ensure_restaurant_storage_locations", {
+        p_restaurant_id: restaurantId
+      });
+      if (error) throwRepositoryError(error, restaurantId);
+      return ((data ?? []) as StorageLocation[]).slice().sort(
+        (left, right) => left.sort_order - right.sort_order || left.name.localeCompare(right.name)
+      );
+    },
+
+    async createStorageLocation(restaurantId, name) {
+      const { data, error } = await client.rpc("create_storage_location", {
+        p_restaurant_id: restaurantId,
+        p_name: name
+      });
+      if (error) throwRepositoryError(error, restaurantId);
+      const location = Array.isArray(data) ? data[0] : data;
+      if (!location || typeof location !== "object") {
+        throw new Error("Storage location create returned an invalid response.");
+      }
+      return location as StorageLocation;
+    },
+
+    async fetchInventoryLocationBalances(restaurantId, itemId) {
+      const { data, error } = await client
+        .from("inventory_location_balances")
+        .select("*")
+        .eq("restaurant_id", restaurantId)
+        .eq("inventory_item_id", itemId)
+        .order("storage_location_id", { ascending: true });
+      if (error) throwRepositoryError(error, restaurantId);
+      return (data ?? []) as InventoryLocationBalance[];
+    },
+
+    async transferInventory(
+      restaurantId,
+      itemId,
+      fromStorageLocationId,
+      toStorageLocationId,
+      quantity,
+      note
+    ) {
+      const { data, error } = await client.rpc("transfer_inventory", {
+        p_restaurant_id: restaurantId,
+        p_inventory_item_id: itemId,
+        p_from_storage_location_id: fromStorageLocationId,
+        p_to_storage_location_id: toStorageLocationId,
+        p_quantity: quantity,
+        p_note: note
+      });
+      if (error) throwRepositoryError(error, restaurantId);
+      const payload = Array.isArray(data) ? data[0] : data;
+      if (!payload || typeof payload !== "object") {
+        throw new Error("Inventory transfer returned an invalid response.");
+      }
+      return normalizeInventoryItem(payload as InventoryItem);
+    },
+
     async verifyInventoryItemCanonicalUnit(
       restaurantId,
       itemId,
@@ -1286,17 +1366,22 @@ export function createSupabaseRepository(): MiseRepository {
     },
 
     async fetchPlanningData(restaurantId) {
-      const [inventoryResult, sales, mappingResult, restaurantResult] = await Promise.all([
+      const [inventoryResult, sales, mappingResult, restaurantResult, suppliersResult] = await Promise.all([
         client.from("inventory_items").select(inventorySupplierSelect).eq("restaurant_id", restaurantId).order("item_name"),
         fetchBoundedPlanningSales(restaurantId),
         client.from("menu_item_ingredients").select("*").eq("restaurant_id", restaurantId),
-        client.from("restaurants").select("timezone").eq("id", restaurantId).single()
+        client.from("restaurants").select("timezone").eq("id", restaurantId).single(),
+        client.from("suppliers").select("*").eq("restaurant_id", restaurantId).order("display_name").order("id")
       ]);
       if (inventoryResult.error) throw inventoryResult.error;
       if (mappingResult.error) throw mappingResult.error;
       if (restaurantResult.error) throw restaurantResult.error;
+      if (suppliersResult.error) throw suppliersResult.error;
       const timeZone = (restaurantResult.data as Pick<Restaurant, "timezone">).timezone;
       const providerMappings = await fetchVerifiedProviderMappings(restaurantId);
+      const suppliers = ((suppliersResult.data ?? []) as Supplier[]).map((supplier) =>
+        normalizeHostedSupplier(supplier, restaurantId)
+      );
       return {
         inventoryItems: (inventoryResult.data ?? []).map((row) =>
           normalizeInventoryItem(withCurrentSupplierDisplay(row, "Inventory item") as unknown as InventoryItem)
@@ -1305,7 +1390,12 @@ export function createSupabaseRepository(): MiseRepository {
         menuItemIngredients: ((mappingResult.data ?? []) as MenuItemIngredient[]).map(normalizeMenuItemIngredient),
         providerMappings,
         operatingDate: toDateKeyInTimeZone(new Date(), timeZone),
-        timeZone
+        timeZone,
+        supplierSchedules: suppliers.map((supplier) => ({
+          supplierId: supplier.id,
+          deliveryDays: supplier.delivery_days ?? [],
+          orderCutoffMinutes: supplier.order_cutoff_minutes ?? null
+        }))
       };
     },
 
@@ -2267,7 +2357,10 @@ export function createSupabaseRepository(): MiseRepository {
           canonicalUnit: line.canonicalUnit,
           substitutionInventoryItemId: line.substitutionInventoryItemId ?? null,
           unitPrice: line.unitPrice ?? null,
-          discrepancyReason: line.discrepancyReason ?? null
+          discrepancyReason: line.discrepancyReason ?? null,
+          ...(line.storageLocationId
+            ? { storageLocationId: line.storageLocationId }
+            : {})
         })),
         p_invoice_total: input.invoiceTotal ?? null,
         p_notes: input.notes ?? null
