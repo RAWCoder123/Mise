@@ -211,7 +211,42 @@ function normalizeMetadata(value: unknown): Readonly<Record<string, unknown>> {
 }
 
 function rejectionReason(message: string) {
+  // Match ahead of the generic "quantity" / zero-quantity branches — the hosted
+  // message names on-hand zeroing without using the phrase "zero quantity".
+  if (message.includes("already zero") || message.includes("stockout would not change")) {
+    return "noop_stockout";
+  }
+  // Match before the generic "event type" / "evidence" substrings so an
+  // unsupported receipt source settles as a terminal outbox reason.
+  if (message.includes("receipt source")) return "unsupported_receipt_source";
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
+  if (message.includes("approved count session")) return "count_requires_session";
+  // Match ahead of the generic future/past phrasing so count-specific and
+  // broadened ledger clock guards stay distinct for operator-facing reasons.
+  // `message` is already lowercased by inventoryEventRejectionFromRpcError.
+  if (message.includes("physical count evidence cannot be effective in the future")) {
+    return "future_dated_count";
+  }
+  if (message.includes("cannot be effective in the future")) {
+    return "future_dated_event";
+  }
+  if (message.includes("more than 90 days") || message.includes("too far in the past")) {
+    return "effective_at_too_old";
+  }
+  if (
+    message.includes("cannot have a zero quantity") ||
+    message.includes("zero quantity")
+  ) {
+    return "zero_quantity_not_allowed";
+  }
+  // Match before the generic "evidence" / "quantity" substrings so waste reason
+  // failures settle as terminal outbox reasons instead of incomplete_evidence.
+  if (message.includes("waste events require a reason code")) {
+    return "waste_requires_reason";
+  }
+  if (message.includes("waste reason code is not allowed")) {
+    return "invalid_waste_reason";
+  }
   if (message.includes("quantity")) return "invalid_quantity";
   if (message.includes("event type")) return "unsupported_event_type";
   if (message.includes("evidence")) return "incomplete_evidence";
