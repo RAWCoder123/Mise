@@ -26,6 +26,29 @@ export function isWasteReasonCode(value: string): value is WasteReasonCode {
 }
 
 /**
+ * Ledger / outbox rejection reason for waste evidence gaps.
+ * Returns null when evidence is complete or the event is not waste.
+ *
+ * Exact stored codes only: miseValidation may normalize operator input before
+ * submit, but the ledger and database reject padded or case-variant values so
+ * the NOT VALID CHECK and BEFORE INSERT trigger stay aligned.
+ */
+export function validateWasteEvidence(input: {
+  eventType: string;
+  reasonCode: string | null;
+}): string | null {
+  if (input.eventType !== "waste") return null;
+
+  if (input.reasonCode == null || input.reasonCode.trim() === "") {
+    return "waste_requires_reason";
+  }
+  if (!isWasteReasonCode(input.reasonCode)) {
+    return "invalid_waste_reason";
+  }
+  return null;
+}
+
+/**
  * Normalizes operator or ledger reason text into an allowlisted waste code.
  * Returns null for blank input; throws for unknown non-blank values.
  */

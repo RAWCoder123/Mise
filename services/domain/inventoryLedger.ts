@@ -1,6 +1,7 @@
 import { COUNT_CLOCK_SKEW_TOLERANCE_MS, isTemporallyValidCount } from "./inventoryCountAuthority";
 import type { CanonicalOperationalUnit } from "./operationalMapping";
 import { INVENTORY_EVENT_EFFECTIVE_AT_MAX_LOOKBACK_MS } from "./securityLimits";
+import { validateWasteEvidence } from "./wasteReasonCodes";
 
 export type InventoryEventType =
   | "receipt"
@@ -219,6 +220,14 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   ) {
     return "zero_quantity_not_allowed";
   }
+  // Waste rewrites on-hand; require an allowlisted reason so analysis stays
+  // comparable. Evaluated after clock/quantity guards so tip rejection order
+  // for future-dated, far-past, and zero-quantity waste stays stable.
+  const wasteEvidenceReason = validateWasteEvidence({
+    eventType: input.eventType,
+    reasonCode: input.reasonCode
+  });
+  if (wasteEvidenceReason) return wasteEvidenceReason;
   return null;
 }
 

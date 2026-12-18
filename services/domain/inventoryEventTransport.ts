@@ -236,6 +236,14 @@ function rejectionReason(message: string) {
   ) {
     return "zero_quantity_not_allowed";
   }
+  // Match before the generic "evidence" / "quantity" substrings so waste reason
+  // failures settle as terminal outbox reasons instead of incomplete_evidence.
+  if (message.includes("waste events require a reason code")) {
+    return "waste_requires_reason";
+  }
+  if (message.includes("waste reason code is not allowed")) {
+    return "invalid_waste_reason";
+  }
   if (message.includes("quantity")) return "invalid_quantity";
   if (message.includes("event type")) return "unsupported_event_type";
   if (message.includes("evidence")) return "incomplete_evidence";
