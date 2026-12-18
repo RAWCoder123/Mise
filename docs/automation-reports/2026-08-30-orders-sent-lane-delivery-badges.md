@@ -42,5 +42,7 @@ stacks (#670/#1108–#1109).
 - `tests/ordersUi.test.ts`
 
 ## Notes
-- Close #288 when merged
+- Soft-seq ready cut: **#1725** candidate on tip **#1724** (see
+  `docs/automation-reports/2026-12-18-orders-sent-lane-delivery-badges-soft-seq-ready.md`)
+- Close #288 and alone-OK #1571 when the soft-seq ready PR merges
 - Does not invent receivable lines or change receive mutation paths
