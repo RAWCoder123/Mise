@@ -123,6 +123,25 @@ select is(
 
 reset role;
 
+-- Soft-seq recon with supplier_delivery provenance: the privileged label still
+-- seeds only when source_reference names a same-tenant delivery row.
+insert into public.supplier_orders (
+  id, restaurant_id, supplier_id, supplier_name, order_message, status, delivery_date
+) values (
+  'e0000000-0000-4000-8000-000000000020', 'e0000000-0000-4000-8000-000000000001',
+  'e0000000-0000-4000-8000-000000000010', 'Allowlist Co', 'Allowlist fixture order', 'sent',
+  current_date + 1
+);
+
+insert into public.supplier_deliveries (
+  id, restaurant_id, supplier_order_id, status, received_at,
+  client_delivery_id, idempotency_key
+) values (
+  'e0000000-0000-4000-8000-000000000030', 'e0000000-0000-4000-8000-000000000001',
+  'e0000000-0000-4000-8000-000000000020', 'received', now(),
+  'client-delivery-allowlist', 'idem-delivery-allowlist'
+);
+
 select is(
   pg_temp.error_of($sql$
     insert into public.inventory_events (
@@ -134,7 +153,7 @@ select is(
       'e0000000-0000-4000-8000-000000000011',
       'receipt', 100, 'g', now(),
       'e1111111-1111-4111-8111-111111111111',
-      'supplier_delivery', 'e0000000-0000-4000-8000-000000000020',
+      'supplier_delivery', 'e0000000-0000-4000-8000-000000000030',
       'fixture-supplier-delivery-1', 'fixture-supplier-delivery-1'
     )
   $sql$),
