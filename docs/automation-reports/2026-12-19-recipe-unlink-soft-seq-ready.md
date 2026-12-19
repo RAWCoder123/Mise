@@ -42,4 +42,4 @@ Do not also merge those; close them when this soft-seq PR merges.
 ## Ready PR
 
 - Branch `cursor/mise-recipe-unlink-soft-seq-ready` stacked on tip #1737
-  `@ 8d3ada3d`.
+  `@ 8d3ada3d` (base). Final evidence commit pinned after push.
