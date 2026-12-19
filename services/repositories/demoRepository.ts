@@ -34,12 +34,27 @@ import {
   seedDemoActivityFromState
 } from "../demo/demoActivity";
 import {
+  applyDemoReceiveLocationPutaway,
+  applyDemoWasteLocationDeduction,
+  createDemoStorageLocation,
+  listDemoInventoryLocationBalances,
+  listDemoStorageLocations,
+  transferDemoInventory
+} from "../demo/storageLocations";
+import {
   filterActivities,
   fromInventoryWasteRecorded,
   fromRecalculationRunActivity,
   fromRestaurantTaskActivity,
+  type ActivityEvent,
   type ActivityFeedFilter
 } from "../domain/activityEvents";
+import {
+  normalizeSupplierOrderConfirmationRecord,
+  proposeSupplierConfirmationDeliveryApply,
+  deliveryDateKeyFromConfirmationAt,
+  type ConfirmationDeliveryApplyResult
+} from "../domain/supplierConfirmationDeliveryApply";
 import {
   confidenceFromEvidence,
   confirmMemory,
@@ -62,7 +77,6 @@ import {
   defaultAutonomyRules,
   type RestaurantAutonomyRule
 } from "../domain/restaurantAutonomy";
-import type { ActivityEvent } from "../domain/activityEvents";
 import {
   canRestaurantRoleCompleteSharedTask,
   normalizeCompleteRestaurantTaskInput,
@@ -87,6 +101,8 @@ import {
   type InventoryEvent,
   type InventoryEventInput
 } from "../domain/inventoryLedger";
+import { rejectNoOpStockoutReason } from "../domain/stockoutNoOpGuard";
+import { applyOperatorReceiptSupplierAttribution } from "../domain/receiptSupplierAttribution";
 import { isTemporallyValidCount } from "../domain/inventoryCountAuthority";
 import {
   PurchaseAuthorityBlockedError,
@@ -119,14 +135,32 @@ import {
   resolvePurchaseLineConfidence,
   type NormalizedPurchaseLineInput,
   type PurchaseLine,
-  type PurchaseLineNetByItem,
   type PurchaseLineSource
 } from "../domain/purchaseLines";
+import {
+  PURCHASE_LINE_ITEM_LINK_EVIDENCE_VERSION,
+  selectLatestConfirmedUnitPriceForLink,
+  type PurchaseLineItemLink
+} from "../domain/purchaseLineItemLinks";
+import {
+  PURCHASE_LINE_CREDIT_ATTACHMENT_EVIDENCE_VERSION,
+  type PurchaseLineCreditAttachment
+} from "../domain/purchaseLineCreditAttachments";
+import {
+  PURCHASE_LINE_ITEM_KEY_ALIAS_EVIDENCE_VERSION,
+  netPurchaseLinesWithAliases,
+  requirePurchaseLineItemKey,
+  type PurchaseLineItemKeyAlias
+} from "../domain/purchaseLineItemKeyAliases";
 import { mutateDemoState, readDemoState, resetDemoStore } from "../localStore";
 import {
   createDemoSupplier,
   demoSupplierNormalizedName
 } from "../demo/demoSupplierIdentity";
+import {
+  normalizeDeliveryDays,
+  normalizeOrderCutoffMinutes
+} from "../domain/supplierDeliverySchedule";
 import {
   normalizeAppUser,
   normalizeInsight,
@@ -721,7 +755,7 @@ function buildDemoRestaurantExport(state: DemoState, restaurantId: string) {
   datasets.restaurant_autonomy_rules = (state.autonomyRules ?? [])
     .filter((rule) => rule.restaurantId === restaurantId)
     .map((rule) => ({ ...rule, restaurant_id: rule.restaurantId }));
-  datasets.supplier_order_confirmations = [];
+  datasets.supplier_order_confirmations = tenantRows(state.supplierOrderConfirmations ?? []);
   datasets.supplier_deliveries = tenantRows(state.supplierDeliveries ?? []);
   datasets.supplier_delivery_items = tenantRows(state.supplierDeliveryItems ?? []);
   datasets.restaurant_tasks = (state.restaurantTasks ?? [])
@@ -927,6 +961,8 @@ export function createLocalDemoRepository(): MiseRepository {
               ? item.current_quantity + nativeQuantity
               : input.eventType === "waste" || input.eventType === "usage"
                 ? item.current_quantity - nativeQuantity
+                : input.eventType === "transfer"
+                  ? item.current_quantity
                 : item.current_quantity + nativeQuantity;
       if (
         !Number.isFinite(projectedQuantity) ||
@@ -936,9 +972,36 @@ export function createLocalDemoRepository(): MiseRepository {
         throw new Error("Inventory event would move on-hand outside supported limits");
       }
 
+      // Settle no-op stockouts as terminal rejects so the device outbox does not
+      // retry forever. Hosted RPC raises the same message via BEFORE INSERT.
+      const noopStockoutReason = rejectNoOpStockoutReason({
+        eventType: input.eventType,
+        currentNativeQuantity: item.current_quantity
+      });
+      if (noopStockoutReason) {
+        return { status: "rejected" as const, reason: noopStockoutReason };
+      }
+
+      // Stamp durable supplier_id onto ad-hoc operator receipts before the
+      // ledger accepts the row so retries stay idempotent and demo mirrors the
+      // hosted BEFORE INSERT validation contract.
+      const attributed = applyOperatorReceiptSupplierAttribution({
+        eventType: input.eventType,
+        source: input.source,
+        metadata: input.metadata ?? {},
+        inventoryItemSupplierId: item.supplier_id
+      });
+      if (!attributed.ok) {
+        return { status: "rejected" as const, reason: attributed.reason };
+      }
+      const candidate: InventoryEventInput = {
+        ...input,
+        metadata: attributed.metadata
+      };
+
       const acceptance = acceptInventoryEvent({
         existingEvents: state.inventoryEvents ?? [],
-        candidate: input,
+        candidate,
         authority: {
           id: deterministicDemoEventId(input.restaurantId, input.clientEventId),
           actorUserId: DEMO_USER_ID,
@@ -947,25 +1010,82 @@ export function createLocalDemoRepository(): MiseRepository {
       });
       if (acceptance.status !== "accepted") return acceptance;
 
+      // Mirrors private.reject_forged_supplier_delivery_receipt_source: a receipt
+      // that claims order-path provenance must name a same-tenant delivery row.
+      if (
+        input.eventType === "receipt" &&
+        input.source.trim() === "supplier_delivery"
+      ) {
+        const deliveryId = input.sourceReference?.trim() ?? "";
+        const deliveryExists = (state.supplierDeliveries ?? []).some(
+          (delivery) =>
+            delivery.restaurant_id === input.restaurantId && delivery.id === deliveryId
+        );
+        if (!deliveryExists) {
+          return {
+            status: "rejected" as const,
+            reason: "invalid_supplier_delivery_reference"
+          };
+        }
+      }
+
       // Mirrors private.stamp_inventory_event_projection_applied: a row effective at
       // or before the item's authoritative count is retained in history but must not
       // move the on-hand projection again.
       const projectionApplied = inventoryEventMovesProjection(
         state.inventoryEvents ?? [],
-        input,
+        candidate,
         acceptance.event.recordedAt
       );
       const recordedEvent = { ...acceptance.event, projectionApplied };
       state.inventoryEvents = [...(state.inventoryEvents ?? []), recordedEvent];
       if (projectionApplied) {
+        const onHandBefore = item.current_quantity;
+        const balancesBefore = listDemoInventoryLocationBalances(
+          state,
+          input.restaurantId,
+          item.id
+        );
         item.current_quantity = projectedQuantity;
         item.last_updated = recordedEvent.recordedAt;
+        if (input.eventType === "waste") {
+          const quantityRemovedApplied = Math.max(0, onHandBefore - projectedQuantity);
+          const station = applyDemoWasteLocationDeduction(
+            state,
+            input.restaurantId,
+            item,
+            typeof input.metadata?.storage_location_id === "string"
+              ? input.metadata.storage_location_id
+              : null,
+            quantityRemovedApplied,
+            onHandBefore,
+            balancesBefore,
+            recordedEvent.recordedAt
+          );
+          recordedEvent.metadata = {
+            ...recordedEvent.metadata,
+            storage_location_id: station.id,
+            storage_location_name: station.name
+          };
+        } else if (input.eventType === "receipt") {
+          const quantityReceived = Math.max(0, projectedQuantity - onHandBefore);
+          applyDemoReceiveLocationPutaway(
+            state,
+            input.restaurantId,
+            item,
+            typeof input.metadata?.storage_location_id === "string"
+              ? input.metadata.storage_location_id
+              : null,
+            quantityReceived,
+            recordedEvent.recordedAt
+          );
+        }
       }
-      if (projectionApplied && input.eventType === "waste") {
+      if (projectionApplied && candidate.eventType === "waste") {
         const timeZone = state.restaurants.find(
-          (restaurant) => restaurant.id === input.restaurantId
+          (restaurant) => restaurant.id === candidate.restaurantId
         )?.timezone ?? "UTC";
-        const effectiveDate = toDateKeyInTimeZone(new Date(input.effectiveAt), timeZone);
+        const effectiveDate = toDateKeyInTimeZone(new Date(candidate.effectiveAt), timeZone);
         const recentCutoff = addDaysToDateKey(effectiveDate, -6);
         const supersededEventIds = new Set(
           state.inventoryEvents
@@ -976,9 +1096,9 @@ export function createLocalDemoRepository(): MiseRepository {
           state.inventoryEvents
             .filter(
               (event) =>
-                event.restaurantId === input.restaurantId &&
+                event.restaurantId === candidate.restaurantId &&
                 event.eventType === "waste" &&
-                event.inventoryItemId === input.inventoryItemId &&
+                event.inventoryItemId === candidate.inventoryItemId &&
                 !supersededEventIds.has(event.id)
             )
             .map((event) =>
@@ -987,23 +1107,23 @@ export function createLocalDemoRepository(): MiseRepository {
             .filter((date) => date >= recentCutoff && date <= effectiveDate)
         ).size >= 2;
         const activity = fromInventoryWasteRecorded(normalizedItem, {
-          occurredAt: input.effectiveAt,
-          quantity: input.quantity,
-          canonicalUnit: input.canonicalUnit,
+          occurredAt: candidate.effectiveAt,
+          quantity: candidate.quantity,
+          canonicalUnit: candidate.canonicalUnit,
           repeatedRecently,
           eventId: acceptance.event.id,
-          sequenceId: `inventory-item:${input.inventoryItemId}`
+          sequenceId: `inventory-item:${candidate.inventoryItemId}`
         });
         state.activityEvents = [...(state.activityEvents ?? []), activity];
       }
       appendDemoAuditLog(state, {
-        restaurant_id: input.restaurantId,
+        restaurant_id: candidate.restaurantId,
         action: "inventory_event.recorded",
         entity_table: "inventory_events",
         entity_id: acceptance.event.id,
         metadata: {
-          event_type: input.eventType,
-          client_event_id: input.clientEventId,
+          event_type: candidate.eventType,
+          client_event_id: candidate.clientEventId,
           sequence: acceptance.event.sequence,
           projection_applied: projectionApplied,
           simulated: true
@@ -1320,6 +1440,44 @@ export function createLocalDemoRepository(): MiseRepository {
       });
     },
 
+    async updateSupplierDeliverySchedule(restaurantId, supplierId, deliveryDays, orderCutoffMinutes) {
+      return mutateDemoState((state) => {
+        requireActiveDemoRestaurant(state, restaurantId);
+        const supplier = state.suppliers.find(
+          (entry) => entry.restaurant_id === restaurantId && entry.id === supplierId
+        );
+        if (!supplier) throw new Error("Supplier not found");
+        const normalizedDays = normalizeDeliveryDays(deliveryDays);
+        const normalizedCutoff = normalizeOrderCutoffMinutes(orderCutoffMinutes);
+        const previousDays = normalizeDeliveryDays(supplier.delivery_days);
+        const previousCutoff = normalizeOrderCutoffMinutes(supplier.order_cutoff_minutes);
+        if (
+          previousDays.join(",") === normalizedDays.join(",") &&
+          previousCutoff === normalizedCutoff
+        ) {
+          return normalizeSupplier(supplier);
+        }
+        supplier.delivery_days = normalizedDays;
+        supplier.order_cutoff_minutes = normalizedCutoff;
+        supplier.updated_at = new Date().toISOString();
+        appendDemoAuditLog(state, {
+          restaurant_id: restaurantId,
+          action: "supplier_delivery_schedule_updated",
+          entity_table: "suppliers",
+          entity_id: supplier.id,
+          metadata: {
+            supplier_id: supplier.id,
+            previous_delivery_days: previousDays,
+            delivery_days: normalizedDays,
+            previous_order_cutoff_minutes: previousCutoff,
+            order_cutoff_minutes: normalizedCutoff,
+            simulated: true
+          }
+        });
+        return normalizeSupplier(supplier);
+      });
+    },
+
     async reassignInventoryItemSupplier(restaurantId, itemId, supplierId) {
       return mutateDemoState((state) => {
         requireActiveDemoRestaurant(state, restaurantId);
@@ -1353,6 +1511,70 @@ export function createLocalDemoRepository(): MiseRepository {
     listInventoryEvents,
 
     recordInventoryEvent,
+
+    async fetchStorageLocations(restaurantId) {
+      const state = await readReadyDemoState(restaurantId);
+      requireActiveDemoRestaurant(state, restaurantId);
+      return listDemoStorageLocations(state, restaurantId);
+    },
+
+    async createStorageLocation(restaurantId, name) {
+      return mutateDemoState((state) => {
+        requireActiveDemoRestaurant(state, restaurantId);
+        return createDemoStorageLocation(state, restaurantId, name);
+      });
+    },
+
+    async fetchInventoryLocationBalances(restaurantId, itemId) {
+      const state = await readReadyDemoState(restaurantId);
+      requireActiveDemoRestaurant(state, restaurantId);
+      return listDemoInventoryLocationBalances(state, restaurantId, itemId);
+    },
+
+    async transferInventory(
+      restaurantId,
+      itemId,
+      fromStorageLocationId,
+      toStorageLocationId,
+      quantity,
+      note
+    ) {
+      return mutateDemoState((state) => {
+        requireActiveDemoRestaurant(state, restaurantId);
+        const item = state.inventoryItems.find(
+          (entry) => entry.restaurant_id === restaurantId && entry.id === itemId
+        );
+        if (!item) throw new Error("Inventory item not found");
+        const onHandBefore = item.current_quantity;
+        const result = transferDemoInventory({
+          state,
+          restaurantId,
+          item,
+          fromStorageLocationId,
+          toStorageLocationId,
+          quantity,
+          note,
+          actorUserId: DEMO_USER_ID
+        });
+        if (result.item.current_quantity !== onHandBefore) {
+          throw new Error("Transfer must not change restaurant on-hand quantity");
+        }
+        appendDemoAuditLog(state, {
+          restaurant_id: restaurantId,
+          action: "inventory_event.recorded",
+          entity_table: "inventory_events",
+          entity_id: result.event.id,
+          metadata: {
+            event_type: "transfer",
+            quantity_moved: quantity,
+            from_storage_location_id: fromStorageLocationId,
+            to_storage_location_id: toStorageLocationId,
+            simulated: true
+          }
+        });
+        return normalizeInventoryItem(result.item);
+      });
+    },
 
     async verifyInventoryItemCanonicalUnit(
       restaurantId,
@@ -1585,6 +1807,9 @@ export function createLocalDemoRepository(): MiseRepository {
       const state = await readReadyDemoState(restaurantId);
       const providerMappings = await this.fetchVerifiedProviderMappings(restaurantId);
       const restaurant = fetchRestaurantFromState(state, restaurantId);
+      const suppliers = state.suppliers
+        .filter((supplier) => supplier.restaurant_id === restaurantId)
+        .map(normalizeSupplier);
       return {
         inventoryItems: state.inventoryItems.filter((item) => item.restaurant_id === restaurantId).map(normalizeInventoryItem),
         sales: state.posSales.filter((sale) => sale.restaurant_id === restaurantId).map(normalizePosSale),
@@ -1593,7 +1818,12 @@ export function createLocalDemoRepository(): MiseRepository {
           .map(normalizeMenuItemIngredient),
         providerMappings,
         operatingDate: toDateKeyInTimeZone(new Date(), restaurant.timezone),
-        timeZone: restaurant.timezone
+        timeZone: restaurant.timezone,
+        supplierSchedules: suppliers.map((supplier) => ({
+          supplierId: supplier.id,
+          deliveryDays: normalizeDeliveryDays(supplier.delivery_days),
+          orderCutoffMinutes: normalizeOrderCutoffMinutes(supplier.order_cutoff_minutes)
+        }))
       };
     },
 
@@ -1999,6 +2229,31 @@ export function createLocalDemoRepository(): MiseRepository {
           ...input.insights
         ];
         return normalizeMenuItemIngredient(mapping);
+      });
+    },
+
+    async deleteRecipeMappingAndSignals(input) {
+      await mutateDemoState((state) => {
+        const index = state.menuItemIngredients.findIndex(
+          (entry) => entry.restaurant_id === input.restaurantId && entry.id === input.mappingId
+        );
+        if (index < 0) throw new Error("Recipe mapping not found");
+        state.menuItemIngredients.splice(index, 1);
+        state.purchaseRecommendations = [
+          ...state.purchaseRecommendations.filter(
+            (recommendation) => recommendation.restaurant_id !== input.restaurantId || recommendation.status !== "pending"
+          ),
+          ...input.recommendations.map((recommendation) => ({
+            ...authoritativeDemoRecommendationInput(state, recommendation),
+            id: createId("rec"),
+            created_at: new Date().toISOString()
+          }))
+        ];
+        state.insights = [
+          ...state.insights.filter((insight) => insight.restaurant_id !== input.restaurantId),
+          ...input.insights
+        ];
+        return null;
       });
     },
 
@@ -2431,59 +2686,390 @@ export function createLocalDemoRepository(): MiseRepository {
       });
     },
 
+    async fetchPurchaseLineCreditAttachments(restaurantId) {
+      const state = await readReadyDemoState(restaurantId);
+      return (state.purchaseLineCreditAttachments ?? []).filter(
+        (attachment) => attachment.restaurantId === restaurantId
+      );
+    },
+
+    async attachPurchaseLineCredit(input) {
+      return mutateDemoState((state) => {
+        if (!Array.isArray(state.purchaseLineCreditAttachments)) {
+          state.purchaseLineCreditAttachments = [];
+        }
+        const credit = (state.purchaseLines ?? []).find(
+          (line) => line.restaurantId === input.restaurantId && line.id === input.creditLineId
+        );
+        if (!credit) throw new Error("Credit purchase line not found");
+        if (credit.lineType !== "credit") {
+          throw new Error("Only a credit line may receive a manager attachment");
+        }
+        if (
+          (state.purchaseLines ?? []).some(
+            (line) =>
+              line.restaurantId === input.restaurantId && line.supersedesLineId === credit.id
+          )
+        ) {
+          throw new Error("Corrected credit lines cannot receive a new attachment");
+        }
+        if (credit.creditsLineId) {
+          throw new Error("Credit already names its offset on the source document");
+        }
+        const purchase = (state.purchaseLines ?? []).find(
+          (line) => line.restaurantId === input.restaurantId && line.id === input.purchaseLineId
+        );
+        if (!purchase) throw new Error("Purchase line not found for restaurant");
+        if (purchase.lineType !== "purchase") {
+          throw new Error("Credits may only attach to purchase lines");
+        }
+        if ((purchase.supplierId ?? null) !== (credit.supplierId ?? null)) {
+          throw new Error("Credited purchase line is not available for this supplier");
+        }
+        if (credit.id === purchase.id) {
+          throw new Error("A credit cannot attach to itself");
+        }
+
+        const existing = state.purchaseLineCreditAttachments.find(
+          (attachment) =>
+            attachment.restaurantId === input.restaurantId &&
+            attachment.creditLineId === input.creditLineId &&
+            attachment.status === "verified"
+        );
+        if (existing && existing.purchaseLineId === input.purchaseLineId) {
+          return existing;
+        }
+
+        const linkedAt = new Date().toISOString();
+        if (existing) {
+          existing.status = "revoked";
+          existing.revokedBy = DEMO_USER_ID;
+          existing.revokedAt = linkedAt;
+        }
+
+        const attachment: PurchaseLineCreditAttachment = {
+          id: createId("purchase_line_credit_attachment"),
+          restaurantId: input.restaurantId,
+          creditLineId: input.creditLineId,
+          purchaseLineId: input.purchaseLineId,
+          status: "verified",
+          evidenceVersion: PURCHASE_LINE_CREDIT_ATTACHMENT_EVIDENCE_VERSION,
+          linkedBy: DEMO_USER_ID,
+          linkedAt,
+          revokedBy: null,
+          revokedAt: null
+        };
+        state.purchaseLineCreditAttachments.push(attachment);
+        appendDemoAuditLog(state, {
+          restaurant_id: input.restaurantId,
+          action: "purchase_line_credit_attached",
+          entity_table: "purchase_line_credit_attachments",
+          entity_id: attachment.id,
+          metadata: {
+            credit_line_id: input.creditLineId,
+            purchase_line_id: input.purchaseLineId,
+            replaced_attachment_id: existing?.id ?? null
+          }
+        });
+        return attachment;
+      });
+    },
+
+    async revokePurchaseLineCreditAttachment(restaurantId, attachmentId) {
+      return mutateDemoState((state) => {
+        if (!Array.isArray(state.purchaseLineCreditAttachments)) {
+          state.purchaseLineCreditAttachments = [];
+        }
+        const attachment = state.purchaseLineCreditAttachments.find(
+          (candidate) => candidate.restaurantId === restaurantId && candidate.id === attachmentId
+        );
+        if (!attachment) throw new Error("Purchase line credit attachment not found");
+        if (attachment.status === "revoked") return attachment;
+        attachment.status = "revoked";
+        attachment.revokedBy = DEMO_USER_ID;
+        attachment.revokedAt = new Date().toISOString();
+        appendDemoAuditLog(state, {
+          restaurant_id: restaurantId,
+          action: "purchase_line_credit_attachment_revoked",
+          entity_table: "purchase_line_credit_attachments",
+          entity_id: attachment.id,
+          metadata: {
+            credit_line_id: attachment.creditLineId,
+            purchase_line_id: attachment.purchaseLineId
+          }
+        });
+        return attachment;
+      });
+    },
+
     async fetchPurchaseLineNetByItem(restaurantId) {
       const state = await readReadyDemoState(restaurantId);
-      const superseded = new Set(
-        (state.purchaseLines ?? [])
-          .map((line) => line.supersedesLineId)
-          .filter((id): id is string => id !== null)
+      const lines = (state.purchaseLines ?? []).filter(
+        (line) => line.restaurantId === restaurantId
       );
-      const groups = new Map<string, PurchaseLineNetByItem>();
-      for (const line of state.purchaseLines ?? []) {
-        if (line.restaurantId !== restaurantId || superseded.has(line.id)) continue;
-        // Never net across supplier, unit or currency: that would be a larger
-        // claim than the documents support.
-        const key = [
-          line.supplierId ?? "",
-          line.normalizedItemKey ?? "",
-          line.unitOfMeasure ?? "",
-          line.currency ?? ""
-        ].join("\u0000");
-        const group = groups.get(key) ?? {
-          supplierId: line.supplierId,
-          normalizedItemKey: line.normalizedItemKey,
-          unitOfMeasure: line.unitOfMeasure,
-          currency: line.currency,
-          purchaseLineCount: 0,
-          creditLineCount: 0,
-          netQuantity: null,
-          netExtendedPrice: null,
-          unmatchedCredit: false,
-          firstTransactionDate: line.transactionDate,
-          lastTransactionDate: line.transactionDate
-        };
-        const sign = line.lineType === "credit" ? -1 : 1;
-        if (line.lineType === "credit") group.creditLineCount += 1;
-        else group.purchaseLineCount += 1;
-        if (line.quantity !== null) {
-          group.netQuantity = (group.netQuantity ?? 0) + sign * line.quantity;
+      const aliases = (state.purchaseLineItemKeyAliases ?? []).filter(
+        (alias) => alias.restaurantId === restaurantId
+      );
+      // Never net across supplier, unit or currency: that would be a larger
+      // claim than the documents support. Manager-verified exact aliases apply
+      // one hop, matching public.list_purchase_line_net_by_item.
+      return netPurchaseLinesWithAliases(lines, aliases);
+    },
+
+    async fetchPurchaseLineItemKeyAliases(restaurantId) {
+      const state = await readReadyDemoState(restaurantId);
+      return (state.purchaseLineItemKeyAliases ?? []).filter(
+        (alias) => alias.restaurantId === restaurantId
+      );
+    },
+
+    async aliasPurchaseLineItemKey(input) {
+      return mutateDemoState((state) => {
+        if (!Array.isArray(state.purchaseLineItemKeyAliases)) {
+          state.purchaseLineItemKeyAliases = [];
         }
-        if (line.extendedPrice !== null) {
-          group.netExtendedPrice = (group.netExtendedPrice ?? 0) + sign * line.extendedPrice;
+        const aliasItemKey = requirePurchaseLineItemKey(input.aliasItemKey);
+        const canonicalItemKey = requirePurchaseLineItemKey(input.canonicalItemKey);
+        if (aliasItemKey === canonicalItemKey) {
+          throw new Error("Alias and canonical purchase item keys must differ");
         }
-        if (line.transactionDate < group.firstTransactionDate!) {
-          group.firstTransactionDate = line.transactionDate;
+        const supplierId = input.supplierId ?? null;
+        if (
+          supplierId &&
+          !state.suppliers.some(
+            (supplier) =>
+              supplier.restaurant_id === input.restaurantId && supplier.id === supplierId
+          )
+        ) {
+          throw new Error("Supplier identity is not available for this restaurant.");
         }
-        if (line.transactionDate > group.lastTransactionDate!) {
-          group.lastTransactionDate = line.transactionDate;
-        }
-        groups.set(key, group);
-      }
-      return [...groups.values()]
-        .map((group) => ({ ...group, unmatchedCredit: group.purchaseLineCount === 0 }))
-        .sort((left, right) =>
-          (left.normalizedItemKey ?? "").localeCompare(right.normalizedItemKey ?? "")
+        const verified = state.purchaseLineItemKeyAliases.filter(
+          (alias) =>
+            alias.restaurantId === input.restaurantId &&
+            alias.supplierId === supplierId &&
+            alias.status === "verified"
         );
+        if (verified.some((alias) => alias.aliasItemKey === canonicalItemKey)) {
+          throw new Error("Canonical purchase item key is already an alias source");
+        }
+        if (verified.some((alias) => alias.canonicalItemKey === aliasItemKey)) {
+          throw new Error("Alias purchase item key is already a canonical target");
+        }
+        const existing = verified.find((alias) => alias.aliasItemKey === aliasItemKey);
+        if (existing && existing.canonicalItemKey === canonicalItemKey) {
+          return existing;
+        }
+        const aliasedAt = new Date().toISOString();
+        if (existing) {
+          existing.status = "revoked";
+          existing.revokedBy = DEMO_USER_ID;
+          existing.revokedAt = aliasedAt;
+        }
+        const alias: PurchaseLineItemKeyAlias = {
+          id: createId("purchase_line_item_key_alias"),
+          restaurantId: input.restaurantId,
+          supplierId,
+          aliasItemKey,
+          canonicalItemKey,
+          status: "verified",
+          evidenceVersion: PURCHASE_LINE_ITEM_KEY_ALIAS_EVIDENCE_VERSION,
+          aliasedBy: DEMO_USER_ID,
+          aliasedAt,
+          revokedBy: null,
+          revokedAt: null
+        };
+        state.purchaseLineItemKeyAliases.push(alias);
+        appendDemoAuditLog(state, {
+          restaurant_id: input.restaurantId,
+          action: "purchase_line_item_key_aliased",
+          entity_table: "purchase_line_item_key_aliases",
+          entity_id: alias.id,
+          metadata: {
+            alias_item_key: aliasItemKey,
+            canonical_item_key: canonicalItemKey,
+            supplier_id: supplierId,
+            replaced_alias_id: existing?.id ?? null
+          }
+        });
+        return alias;
+      });
+    },
+
+    async revokePurchaseLineItemKeyAlias(restaurantId, aliasId) {
+      return mutateDemoState((state) => {
+        if (!Array.isArray(state.purchaseLineItemKeyAliases)) {
+          state.purchaseLineItemKeyAliases = [];
+        }
+        const alias = state.purchaseLineItemKeyAliases.find(
+          (candidate) => candidate.restaurantId === restaurantId && candidate.id === aliasId
+        );
+        if (!alias) throw new Error("Purchase line item key alias not found");
+        if (alias.status === "revoked") return alias;
+        alias.status = "revoked";
+        alias.revokedBy = DEMO_USER_ID;
+        alias.revokedAt = new Date().toISOString();
+        appendDemoAuditLog(state, {
+          restaurant_id: restaurantId,
+          action: "purchase_line_item_key_alias_revoked",
+          entity_table: "purchase_line_item_key_aliases",
+          entity_id: alias.id,
+          metadata: {
+            alias_item_key: alias.aliasItemKey,
+            canonical_item_key: alias.canonicalItemKey,
+            supplier_id: alias.supplierId
+          }
+        });
+        return alias;
+      });
+    },
+
+    async fetchPurchaseLineItemLinks(restaurantId) {
+      const state = await readReadyDemoState(restaurantId);
+      return (state.purchaseLineItemLinks ?? []).filter(
+        (link) => link.restaurantId === restaurantId
+      );
+    },
+
+    async linkPurchaseLineItem(input) {
+      return mutateDemoState((state) => {
+        if (!Array.isArray(state.purchaseLineItemLinks)) state.purchaseLineItemLinks = [];
+        const normalizedItemKey = requirePurchaseLineItemKey(input.normalizedItemKey);
+        const supplierId = input.supplierId ?? null;
+        const inventoryItem = state.inventoryItems.find(
+          (item) => item.restaurant_id === input.restaurantId && item.id === input.inventoryItemId
+        );
+        if (!inventoryItem) {
+          throw new Error("Inventory item not found for restaurant");
+        }
+        if (
+          supplierId &&
+          !state.suppliers.some(
+            (supplier) =>
+              supplier.restaurant_id === input.restaurantId && supplier.id === supplierId
+          )
+        ) {
+          throw new Error("Supplier identity is not available for this restaurant.");
+        }
+
+        const existing = state.purchaseLineItemLinks.find(
+          (link) =>
+            link.restaurantId === input.restaurantId &&
+            link.supplierId === supplierId &&
+            link.normalizedItemKey === normalizedItemKey &&
+            link.status === "verified"
+        );
+        if (existing && existing.inventoryItemId === input.inventoryItemId) {
+          return existing;
+        }
+
+        const linkedAt = new Date().toISOString();
+        if (existing) {
+          existing.status = "revoked";
+          existing.revokedBy = DEMO_USER_ID;
+          existing.revokedAt = linkedAt;
+        }
+
+        const link: PurchaseLineItemLink = {
+          id: createId("purchase_line_item_link"),
+          restaurantId: input.restaurantId,
+          supplierId,
+          normalizedItemKey,
+          inventoryItemId: input.inventoryItemId,
+          status: "verified",
+          evidenceVersion: PURCHASE_LINE_ITEM_LINK_EVIDENCE_VERSION,
+          linkedBy: DEMO_USER_ID,
+          linkedAt,
+          revokedBy: null,
+          revokedAt: null
+        };
+        state.purchaseLineItemLinks.push(link);
+        appendDemoAuditLog(state, {
+          restaurant_id: input.restaurantId,
+          action: "purchase_line_item_linked",
+          entity_table: "purchase_line_item_links",
+          entity_id: link.id,
+          metadata: {
+            normalized_item_key: normalizedItemKey,
+            inventory_item_id: input.inventoryItemId,
+            supplier_id: supplierId,
+            replaced_link_id: existing?.id ?? null
+          }
+        });
+        return link;
+      });
+    },
+
+    async revokePurchaseLineItemLink(restaurantId, linkId) {
+      return mutateDemoState((state) => {
+        if (!Array.isArray(state.purchaseLineItemLinks)) state.purchaseLineItemLinks = [];
+        const link = state.purchaseLineItemLinks.find(
+          (candidate) => candidate.restaurantId === restaurantId && candidate.id === linkId
+        );
+        if (!link) throw new Error("Purchase line item link not found");
+        if (link.status === "revoked") return link;
+        link.status = "revoked";
+        link.revokedBy = DEMO_USER_ID;
+        link.revokedAt = new Date().toISOString();
+        appendDemoAuditLog(state, {
+          restaurant_id: restaurantId,
+          action: "purchase_line_item_link_revoked",
+          entity_table: "purchase_line_item_links",
+          entity_id: link.id,
+          metadata: {
+            normalized_item_key: link.normalizedItemKey,
+            inventory_item_id: link.inventoryItemId,
+            supplier_id: link.supplierId
+          }
+        });
+        return link;
+      });
+    },
+
+    async applyPurchaseLineLinkedUnitCost(restaurantId, linkId) {
+      return mutateDemoState((state) => {
+        if (!Array.isArray(state.purchaseLineItemLinks)) state.purchaseLineItemLinks = [];
+        const link = state.purchaseLineItemLinks.find(
+          (candidate) =>
+            candidate.restaurantId === restaurantId &&
+            candidate.id === linkId &&
+            candidate.status === "verified"
+        );
+        if (!link) throw new Error("Verified purchase line item link is required");
+        const itemIndex = state.inventoryItems.findIndex(
+          (item) => item.restaurant_id === restaurantId && item.id === link.inventoryItemId
+        );
+        if (itemIndex < 0) throw new Error("Inventory item not found for restaurant");
+        const priced = selectLatestConfirmedUnitPriceForLink(state.purchaseLines ?? [], link);
+        if (!priced) {
+          throw new Error("No confirmed purchase-line unit price is available for this link");
+        }
+        if (priced.unitPrice < 0 || priced.unitPrice > 1_000_000) {
+          throw new Error("Purchase-line unit price is outside supported limits");
+        }
+        const item = state.inventoryItems[itemIndex]!;
+        if (item.estimated_unit_cost === priced.unitPrice) {
+          return normalizeInventoryItem(item);
+        }
+        const previousCost = item.estimated_unit_cost;
+        item.estimated_unit_cost = priced.unitPrice;
+        item.last_updated = new Date().toISOString();
+        appendDemoAuditLog(state, {
+          restaurant_id: restaurantId,
+          action: "purchase_line_linked_unit_cost_applied",
+          entity_table: "inventory_items",
+          entity_id: item.id,
+          metadata: {
+            link_id: link.id,
+            purchase_line_id: priced.lineId,
+            previous_estimated_unit_cost: previousCost,
+            applied_unit_price: priced.unitPrice,
+            currency: priced.currency,
+            normalized_item_key: link.normalizedItemKey,
+            supplier_id: link.supplierId
+          }
+        });
+        return normalizeInventoryItem(item);
+      });
     },
 
     async fetchPurchaseDecisionPatterns(restaurantId) {
@@ -2586,6 +3172,159 @@ export function createLocalDemoRepository(): MiseRepository {
       const order = state.supplierOrders.find((item) => item.restaurant_id === restaurantId && item.id === orderId);
       if (!order) throw new Error("Order draft not found");
       return normalizeSupplierOrder(order);
+    },
+
+    async fetchSupplierOrderConfirmations(restaurantId, options = {}) {
+      const state = await readDemoState();
+      return (state.supplierOrderConfirmations ?? [])
+        .filter((confirmation) => {
+          if (confirmation.restaurant_id !== restaurantId) return false;
+          if (options.supplierOrderId && confirmation.supplier_order_id !== options.supplierOrderId) {
+            return false;
+          }
+          return true;
+        })
+        .sort((left, right) => right.received_at.localeCompare(left.received_at))
+        .map((confirmation) => normalizeSupplierOrderConfirmationRecord(confirmation));
+    },
+
+    async applySupplierConfirmationDeliveryDate(restaurantId, input) {
+      return mutateDemoState((state) => {
+        const order = state.supplierOrders.find(
+          (item) => item.restaurant_id === restaurantId && item.id === input.supplierOrderId
+        );
+        if (!order) throw new Error("Supplier order not found");
+        const confirmation = (state.supplierOrderConfirmations ?? []).find(
+          (entry) => entry.restaurant_id === restaurantId && entry.id === input.confirmationId
+        );
+        if (!confirmation) throw new Error("Supplier confirmation not found");
+        const restaurant = state.restaurants.find((entry) => entry.id === restaurantId);
+        if (!restaurant) throw new Error("Restaurant not found");
+
+        const proposal = proposeSupplierConfirmationDeliveryApply({
+          restaurantId,
+          orderId: order.id,
+          orderStatus: order.status,
+          currentDeliveryDate: order.delivery_date,
+          timeZone: restaurant.timezone,
+          confirmation
+        });
+        if (!proposal.ok) {
+          if (proposal.reason === "already_applied") {
+            const deliveryDate =
+              deliveryDateKeyFromConfirmationAt(
+                confirmation.expected_delivery_at ?? "",
+                restaurant.timezone
+              ) ?? order.delivery_date ?? "";
+            const result: ConfirmationDeliveryApplyResult = {
+              outcome: "already_applied",
+              supplierOrderId: order.id,
+              confirmationId: confirmation.id,
+              deliveryDate,
+              previousDeliveryDate: order.delivery_date
+            };
+            return result;
+          }
+          if (proposal.reason === "order_not_sent") {
+            throw new Error("Only sent supplier orders can apply confirmation delivery dates");
+          }
+          if (proposal.reason === "rejected_or_unverified") {
+            throw new Error("Confirmation status cannot update delivery date");
+          }
+          if (proposal.reason === "missing_expected_delivery" || proposal.reason === "invalid_expected_delivery") {
+            throw new Error("Confirmation is missing an expected delivery time");
+          }
+          if (proposal.reason === "order_mismatch") {
+            throw new Error("Supplier confirmation belongs to another order");
+          }
+          throw new Error("Supplier confirmation delivery apply was refused");
+        }
+
+        const previousDeliveryDate = order.delivery_date;
+        order.delivery_date = proposal.deliveryDate;
+
+        const now = new Date().toISOString();
+        const activity: ActivityEvent = {
+          id: createId("activity"),
+          restaurantId,
+          locationId: null,
+          occurredAt: now,
+          createdAt: now,
+          activityType: "delivery_expected",
+          category: "orders",
+          title: "Expected delivery updated",
+          summary: `Delivery date set to ${proposal.deliveryDate} from supplier confirmation.`,
+          triggerType: "supplier_confirmation_delivery_apply",
+          triggerReference: confirmation.id,
+          evidenceReferences: [
+            {
+              type: "supplier_confirmation",
+              id: confirmation.id,
+              summary: confirmation.confirmation_status,
+              observedAt: now
+            },
+            {
+              type: "supplier_order",
+              id: order.id,
+              summary: order.supplier_name,
+              observedAt: now
+            }
+          ],
+          sourceSystems: ["mise", "orders"],
+          actionId: null,
+          recommendationId: null,
+          autonomyLevel: 1,
+          confidence: null,
+          status: "confirmed",
+          requiresAttention: false,
+          attentionDeadline: null,
+          relatedEntityType: "supplier_order",
+          relatedEntityId: order.id,
+          parentActivityId: null,
+          sequenceId: `supplier-order:${order.id}`,
+          metadata: {
+            confirmationId: confirmation.id,
+            supplierOrderId: order.id,
+            confirmationStatus: confirmation.confirmation_status,
+            previousDeliveryDate,
+            deliveryDate: proposal.deliveryDate,
+            expectedDeliveryAt: confirmation.expected_delivery_at,
+            idempotencyKey: `supplier_confirmation_delivery_apply:${confirmation.id}:${proposal.deliveryDate}`
+          },
+          errorCode: null,
+          errorMessage: null,
+          resolvedAt: null,
+          resolvedBy: null
+        };
+        state.activityEvents = [...(state.activityEvents ?? []), activity];
+        state.auditLogs = [
+          ...(state.auditLogs ?? []),
+          {
+            id: createId("audit"),
+            restaurant_id: restaurantId,
+            actor_user_id: DEMO_USER_ID,
+            action: "supplier_confirmation_delivery_applied",
+            entity_table: "supplier_orders",
+            entity_id: order.id,
+            metadata: {
+              confirmationId: confirmation.id,
+              previousDeliveryDate,
+              deliveryDate: proposal.deliveryDate,
+              confirmationStatus: confirmation.confirmation_status
+            },
+            created_at: new Date().toISOString()
+          }
+        ];
+
+        const result: ConfirmationDeliveryApplyResult = {
+          outcome: "applied",
+          supplierOrderId: order.id,
+          confirmationId: confirmation.id,
+          deliveryDate: proposal.deliveryDate,
+          previousDeliveryDate
+        };
+        return result;
+      });
     },
 
     async updateSupplierOrder(restaurantId, orderId, patch) {
@@ -3829,6 +4568,11 @@ export function createLocalDemoRepository(): MiseRepository {
           (entry) => entry.restaurant_id === restaurantId && entry.id === input.supplierOrderId
         );
         if (!order) throw new Error("Supplier order not found");
+        if (!order.supplier_id) {
+          throw new Error(
+            "Supplier delivery receipts require the order's durable supplier identity."
+          );
+        }
         if (order.status !== "sent" && order.status !== "completed") {
           throw new Error("Only sent orders can be received");
         }
@@ -4062,6 +4806,14 @@ export function createLocalDemoRepository(): MiseRepository {
           const receivedNet = Math.max(0, line.receivedQuantity - (line.damagedQuantity ?? 0));
           item.current_quantity = Math.round((item.current_quantity + receivedNet) * 1000) / 1000;
           item.last_updated = input.receivedAt;
+          applyDemoReceiveLocationPutaway(
+            state,
+            restaurantId,
+            item,
+            line.storageLocationId ?? null,
+            receivedNet,
+            input.receivedAt
+          );
         }
 
         appendDemoAuditLog(state, {
@@ -4071,6 +4823,7 @@ export function createLocalDemoRepository(): MiseRepository {
           entity_id: deliveryId,
           metadata: {
             supplier_order_id: order.id,
+            supplier_id: order.supplier_id,
             status,
             line_count: input.lines.length,
             outcome_id: outcome.id
