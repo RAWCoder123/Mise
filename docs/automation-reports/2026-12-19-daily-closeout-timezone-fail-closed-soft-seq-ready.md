@@ -57,6 +57,6 @@ fail-closed soft-seq).
 
 ## Ready PR
 
-- soft-seq @ `6f6892a1` on
+- soft-seq @ `febb4783` on
   `cursor/mise-daily-closeout-timezone-fail-closed-soft-seq-ready`
   stacked on tip #1741 `@ 48e67e60`.
