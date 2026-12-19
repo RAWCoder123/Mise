@@ -43,4 +43,4 @@ Do not also merge those; close them when this soft-seq PR merges.
 
 ## Ready PR
 
-- **#1737** @ `64c49fdb` on `cursor/mise-purchase-line-item-key-aliases-soft-seq-ready`
+- **#1737** @ `9ff3fdef` on `cursor/mise-purchase-line-item-key-aliases-soft-seq-ready`
