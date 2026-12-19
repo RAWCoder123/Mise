@@ -1,31 +1,43 @@
-# Invoice-grounded supplier spend trend (2026-11-11)
+# Invoice supplier spend trend
+
+Date: 2026-12-19  
+Branch: `cursor/mise-invoice-supplier-spend-soft-seq-ready`  
+Soft-seq tip base: `cursor/mise-demo-purchase-line-seed-soft-seq-ready` (#1733)  
+Alone-OK source: #1566 (`cursor/mise-invoice-supplier-spend-ready`)
 
 ## Gap
 
-Orders hub “Supplier spend” chart used only estimated sent-order cost
-(`recommended_quantity × estimated_unit_cost`). MISE-004C already stores
-factual `signed_extended_price` on `purchase_lines`, but that ledger never
-reached the chart, so operators could trust a number that diverged from
-invoices.
+Orders hub “Supplier spend” charted only estimated sent-order cost. MISE-004C
+already stores factual invoice extended prices; operators could otherwise trust
+a chart that diverged from invoices.
 
 ## Change
 
 - Domain: `buildInvoiceSupplierSpendTrend` nets current purchase-line signed
-  extended prices by transaction date; `resolveSupplierSpendTrend` prefers
-  invoice evidence once ≥2 dated buckets exist, otherwise keeps the estimated
-  series.
-- Application: `fetchSupplierSpendTrend` also loads purchase lines and returns
+  extended prices by transaction date (credits reduce spend); skips superseded
+  rows, foreign tenants, and currency mismatches.
+- Domain: `resolveSupplierSpendTrend` prefers invoice evidence once ≥2 dated
+  buckets exist; otherwise keeps the estimated sent-order series.
+- Application: `fetchSupplierSpendTrend` loads purchase lines and returns
   `{ basis, points }`.
-- UI/i18n: Orders spend subtitle and accessibility copy distinguish invoice vs
-  estimated basis (EN/ES/ZH). Legacy `orders.spend.subtitle` retained.
+- UI/i18n: Orders spend subtitle and accessibility distinguish invoice vs
+  estimated basis (EN/ES/ZH).
+- Soft-seq recon keeps tip Orders delivery-evidence state alongside the new
+  spend basis object.
 
-## Alone-OK
+## Alone-OK / merge order
 
-Complementary consumer of existing ledger reads. Does not overlap purchase-line
-browse/write tips (#1238, #1250–#1254), valuation (#1248), pattern advisory
-(#1249), or receive/FEFO stacks.
+Complementary consumer of existing ledger reads — not another purchase-line
+browse/write tip. Merge **after** soft-seq demo seed (**#1733** / alone-OK
+#1565). Then Ask Mise (#1567), credit attachments (#1568), aliases (#1569),
+recipe unlink (#1570).
+
+Supersedes alone-OK **#1566** and draft **#1255** (do not also merge those;
+close when this soft-seq PR merges).
 
 ## Verification
 
-See PR checks / local `npm run typecheck`, focused `supplierSpend` tests, and
-static security/design gates.
+- Focused `tests/supplierSpend.test.ts`
+- `npm run typecheck`
+- `npm test`
+- `npm run security:static` / `security:backend` / `design:static`
