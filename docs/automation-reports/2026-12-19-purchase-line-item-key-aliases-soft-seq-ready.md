@@ -38,9 +38,9 @@ Do not also merge those; close them when this soft-seq PR merges.
 
 ## Merge order
 
-… → **#1735** → **#1736** → **this PR** → then #1570 recipe unlink (soft-seq
-next after tip recon).
+… → **#1735** → **#1736** → **this PR (#1737)** → then #1570 recipe unlink
+(soft-seq next after tip recon).
 
 ## Ready PR
 
-- **pending** @ `5c725391` on `cursor/mise-purchase-line-item-key-aliases-soft-seq-ready`
+- **#1737** @ `a8e1f68b` on `cursor/mise-purchase-line-item-key-aliases-soft-seq-ready`
