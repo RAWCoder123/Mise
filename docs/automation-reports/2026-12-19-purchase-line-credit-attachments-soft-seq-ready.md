@@ -42,4 +42,4 @@ Do not also merge those; close them when this soft-seq PR merges.
 
 ## Ready PR
 
-- **#1736** @ `575b2bc5` on `cursor/mise-purchase-line-credit-attachments-soft-seq-ready`
+- **#1736** @ `0561d038` on `cursor/mise-purchase-line-credit-attachments-soft-seq-ready`
