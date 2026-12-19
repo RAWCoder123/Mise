@@ -2,6 +2,10 @@
 
 Date: 2026-12-05
 
+Soft-seq ready-cut: see
+`docs/automation-reports/2026-12-19-recipe-unlink-soft-seq-ready.md`
+(stacked on tip **#1737**). Prefer that soft-seq PR over alone-OK **#1570**.
+
 ## Problem
 
 Managers could add and edit POS recipe baselines, but a wrong mapping had no unlink path. Quantity cannot be set to zero, and `inventory_item_id` cannot be reassigned on update. Incorrect links therefore continued to poison future recipe depletion after POS sales.
