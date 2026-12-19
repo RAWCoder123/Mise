@@ -60,6 +60,6 @@ fail-closed soft-seq).
 
 ## Ready PR
 
-- **soft-seq** @ `cf355979` on
+- **soft-seq** @ `ac16c740` on
   `cursor/mise-today-tasks-timezone-fail-closed-soft-seq-ready`
   stacked on tip #1740 `@ ca25709a`.
