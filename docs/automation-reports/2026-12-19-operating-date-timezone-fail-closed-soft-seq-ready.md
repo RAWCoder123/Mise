@@ -57,5 +57,6 @@ soft-seq).
 
 ## Ready PR
 
-- Branch `cursor/mise-operating-date-timezone-fail-closed-soft-seq-ready`
+- **#1740** @ `74dbb340` on
+  `cursor/mise-operating-date-timezone-fail-closed-soft-seq-ready`
   stacked on tip #1739 `@ a1316201`.
