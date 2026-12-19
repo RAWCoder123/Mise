@@ -23,6 +23,18 @@ import type { SetupPosSaleDraft } from "../domain/setupDrafts";
 import type { OperationalFindingDecision } from "../domain/operationalFindingDecisions";
 import type { InventoryEvent } from "../domain/inventoryLedger";
 import type { PurchaseDecisionEvent } from "../domain/purchaseDecisionMemory";
+import { fromPurchaseLinesRecorded, type ActivityEvent } from "../domain/activityEvents";
+import {
+  PURCHASE_LINE_EVIDENCE_VERSION,
+  PURCHASE_LINE_NORMALIZATION_VERSION,
+  computePurchaseLineConsistencyFlags,
+  normalizePurchaseLineDescription,
+  resolvePurchaseLineConfidence,
+  type PurchaseLine,
+  type PurchaseLineConfidence,
+  type PurchaseLineSource,
+  type PurchaseLineType
+} from "../domain/purchaseLines";
 import { addDays, toDateKeyInTimeZone } from "../../utils/format";
 import { DEMO_DATASET, type DemoDatasetId } from "./demoDataset";
 import {
@@ -68,7 +80,7 @@ export type StoredOperationalFindingDecision = {
 };
 
 export interface DemoState {
-  schema_version: 13;
+  schema_version: 15;
   restaurants: Restaurant[];
   users: AppUser[];
   /** Durable tenant-scoped supplier identities. Names are presentation only. */
@@ -90,6 +102,8 @@ export interface DemoState {
   purchaseDecisionEvents: PurchaseDecisionEvent[];
   /** MISE-004C append-only purchase line ledger. */
   purchaseLines: import("../domain/purchaseLines").PurchaseLine[];
+  /** Manager-verified purchase-line → inventory-item bindings. */
+  purchaseLineItemLinks: import("../domain/purchaseLineItemLinks").PurchaseLineItemLink[];
   emailConnections: RestaurantEmailConnection[];
   supplierRecipients: SupplierRecipient[];
   /** Operator-facing activity mirror of hosted activity_events. */
@@ -106,8 +120,14 @@ export interface DemoState {
   actionOutcomes: import("../domain/miseActions").Outcome[];
   /** Append-only inventory ledger mirror of hosted inventory_events. */
   inventoryEvents: InventoryEvent[];
+  /** Station registry mirror of hosted storage_locations. */
+  storageLocations: import("../../types/mise").StorageLocation[];
+  /** Per-station balances mirror of hosted inventory_location_balances. */
+  inventoryLocationBalances: import("../../types/mise").InventoryLocationBalance[];
   /** Open and historical inventory count sessions. */
   inventoryCountSessions: InventoryCountSessionDetail[];
+  /** Supplier confirmation mirror of hosted supplier_order_confirmations. */
+  supplierOrderConfirmations: import("../domain/supplierConfirmationDeliveryApply").SupplierOrderConfirmationRecord[];
   /** Supplier delivery mirror of hosted supplier_deliveries. */
   supplierDeliveries: Array<{
     id: string;
@@ -191,6 +211,242 @@ export const salesBaselines: Record<string, number> = {
   "Egg Drop Soup": 18
 };
 
+/**
+ * Stable MISE-004C seed so demo browse/correction/alias tips have real ledger
+ * rows: confirmed invoice lines, one unverifiable line, and a differently
+ * worded credit that stays unmatched without fuzzy matching.
+ */
+function buildSeededDemoPurchaseLine(input: {
+  id: string;
+  supplierId: string;
+  lineIndex: number;
+  lineType: PurchaseLineType;
+  rawItemDescription: string;
+  quantity: number | null;
+  unitOfMeasure: string | null;
+  unitPrice: number | null;
+  extendedPrice: number | null;
+  currency: string | null;
+  transactionDate: string;
+  receivedDate: string | null;
+  source: PurchaseLineSource;
+  sourceDocumentReference: string;
+  correlationId: string;
+  parseConfidence: PurchaseLineConfidence;
+  recordedAt: string;
+}): PurchaseLine {
+  const normalization = normalizePurchaseLineDescription(input.rawItemDescription);
+  const packSize = normalization.packSize;
+  const consistencyFlags = computePurchaseLineConsistencyFlags({
+    quantity: input.quantity,
+    unitOfMeasure: input.unitOfMeasure,
+    packSize,
+    unitPrice: input.unitPrice,
+    extendedPrice: input.extendedPrice,
+    transactionDate: input.transactionDate,
+    receivedDate: input.receivedDate,
+    statedPackSize: packSize,
+    describedPackSize: packSize
+  });
+  const parseConfidence = resolvePurchaseLineConfidence({
+    requested: input.parseConfidence,
+    quantity: input.quantity,
+    unitOfMeasure: input.unitOfMeasure,
+    unitPrice: input.unitPrice,
+    extendedPrice: input.extendedPrice,
+    normalizedItemKey: normalization.normalizedItemKey,
+    consistencyFlags
+  });
+  return {
+    id: input.id,
+    restaurantId: DEMO_RESTAURANT_ID,
+    supplierId: input.supplierId,
+    lineIndex: input.lineIndex,
+    revision: 0,
+    lineType: input.lineType,
+    rawItemDescription: input.rawItemDescription,
+    normalizedItemKey: normalization.normalizedItemKey,
+    normalizationVersion: PURCHASE_LINE_NORMALIZATION_VERSION,
+    quantity: input.quantity,
+    unitOfMeasure: input.unitOfMeasure,
+    packSize,
+    unitPrice: input.unitPrice,
+    extendedPrice: input.extendedPrice,
+    currency: input.currency,
+    transactionDate: input.transactionDate,
+    receivedDate: input.receivedDate,
+    source: input.source,
+    sourceDocumentReference: input.sourceDocumentReference,
+    correlationId: input.correlationId,
+    parseConfidence,
+    consistencyFlags,
+    signedQuantity:
+      input.quantity === null
+        ? null
+        : input.lineType === "credit"
+          ? -input.quantity
+          : input.quantity,
+    signedExtendedPrice:
+      input.extendedPrice === null
+        ? null
+        : input.lineType === "credit"
+          ? -input.extendedPrice
+          : input.extendedPrice,
+    creditsLineId: null,
+    supersedesLineId: null,
+    evidenceVersion: PURCHASE_LINE_EVIDENCE_VERSION,
+    recordedBy: DEMO_USER_ID,
+    recordedAt: input.recordedAt
+  };
+}
+
+function buildSeededDemoPurchaseLines(input: {
+  supplierId: (displayName: string) => string;
+  transactionDate: string;
+  recordedAt: string;
+}): { purchaseLines: PurchaseLine[]; activityEvents: ActivityEvent[] } {
+  const produceSupplierId = input.supplierId("Local Produce Co.");
+  const poultrySupplierId = input.supplierId("Fresh Poultry Supply");
+  const produceInvoice = "INV-DEMO-1042";
+  const poultryInvoice = "INV-DEMO-1043";
+  const poultryCredit = "CM-DEMO-2201";
+  const produceCorrelation = "00000000-0000-4000-8000-000000000d01";
+  const poultryCorrelation = "00000000-0000-4000-8000-000000000d02";
+  const creditCorrelation = "00000000-0000-4000-8000-000000000d03";
+
+  const purchaseLines = [
+    buildSeededDemoPurchaseLine({
+      id: "00000000-0000-4000-8000-000000000c01",
+      supplierId: produceSupplierId,
+      lineIndex: 0,
+      lineType: "purchase",
+      rawItemDescription: "Tomatoes Vine Ripe",
+      quantity: 20,
+      unitOfMeasure: "lb",
+      unitPrice: 1.85,
+      extendedPrice: 37,
+      currency: "USD",
+      transactionDate: input.transactionDate,
+      receivedDate: input.transactionDate,
+      source: "invoice",
+      sourceDocumentReference: produceInvoice,
+      correlationId: produceCorrelation,
+      parseConfidence: "confirmed",
+      recordedAt: input.recordedAt
+    }),
+    buildSeededDemoPurchaseLine({
+      id: "00000000-0000-4000-8000-000000000c02",
+      supplierId: produceSupplierId,
+      lineIndex: 1,
+      lineType: "purchase",
+      rawItemDescription: "Romaine Lettuce Heads",
+      quantity: 24,
+      unitOfMeasure: "each",
+      unitPrice: 1.35,
+      extendedPrice: 32.4,
+      currency: "USD",
+      transactionDate: input.transactionDate,
+      receivedDate: input.transactionDate,
+      source: "invoice",
+      sourceDocumentReference: produceInvoice,
+      correlationId: produceCorrelation,
+      parseConfidence: "confirmed",
+      recordedAt: input.recordedAt
+    }),
+    buildSeededDemoPurchaseLine({
+      id: "00000000-0000-4000-8000-000000000c03",
+      supplierId: poultrySupplierId,
+      lineIndex: 0,
+      lineType: "purchase",
+      rawItemDescription: "Chicken Breast Boneless 40 LB Case",
+      quantity: 2,
+      unitOfMeasure: "case",
+      unitPrice: 86.5,
+      extendedPrice: 173,
+      currency: "USD",
+      transactionDate: input.transactionDate,
+      receivedDate: input.transactionDate,
+      source: "invoice",
+      sourceDocumentReference: poultryInvoice,
+      correlationId: poultryCorrelation,
+      parseConfidence: "confirmed",
+      recordedAt: input.recordedAt
+    }),
+    buildSeededDemoPurchaseLine({
+      id: "00000000-0000-4000-8000-000000000c04",
+      supplierId: poultrySupplierId,
+      lineIndex: 1,
+      lineType: "purchase",
+      rawItemDescription: "Unlabeled Poultry Trim",
+      quantity: 1,
+      unitOfMeasure: "case",
+      unitPrice: null,
+      extendedPrice: null,
+      currency: null,
+      transactionDate: input.transactionDate,
+      receivedDate: null,
+      source: "invoice",
+      sourceDocumentReference: poultryInvoice,
+      correlationId: poultryCorrelation,
+      parseConfidence: "confirmed",
+      recordedAt: input.recordedAt
+    }),
+    buildSeededDemoPurchaseLine({
+      id: "00000000-0000-4000-8000-000000000c05",
+      supplierId: poultrySupplierId,
+      lineIndex: 0,
+      lineType: "credit",
+      // Different wording on purpose: exact-key netting leaves this unmatched.
+      rawItemDescription: "Boneless Chicken Breast",
+      quantity: 1,
+      unitOfMeasure: "case",
+      unitPrice: 86.5,
+      extendedPrice: 86.5,
+      currency: "USD",
+      transactionDate: input.transactionDate,
+      receivedDate: null,
+      source: "credit_memo",
+      sourceDocumentReference: poultryCredit,
+      correlationId: creditCorrelation,
+      parseConfidence: "confirmed",
+      recordedAt: input.recordedAt
+    })
+  ];
+
+  const poultryActivity = fromPurchaseLinesRecorded({
+    restaurantId: DEMO_RESTAURANT_ID,
+    sourceDocumentReference: poultryInvoice,
+    correlationId: poultryCorrelation,
+    submittedLineCount: 2,
+    recordedLineCount: 2,
+    duplicateLineCount: 0,
+    confirmedCount: 1,
+    estimatedCount: 0,
+    couldNotVerifyCount: 1,
+    occurredAt: input.recordedAt
+  });
+  poultryActivity.id = "00000000-0000-4000-8000-000000000e01";
+
+  const creditActivity = fromPurchaseLinesRecorded({
+    restaurantId: DEMO_RESTAURANT_ID,
+    sourceDocumentReference: poultryCredit,
+    correlationId: creditCorrelation,
+    submittedLineCount: 1,
+    recordedLineCount: 1,
+    duplicateLineCount: 0,
+    confirmedCount: 1,
+    estimatedCount: 0,
+    couldNotVerifyCount: 0,
+    occurredAt: input.recordedAt
+  });
+  creditActivity.id = "00000000-0000-4000-8000-000000000e02";
+
+  return {
+    purchaseLines,
+    activityEvents: [poultryActivity, creditActivity]
+  };
+}
+
 export function createInitialDemoState(
   provider: PosProvider | null = DEMO_DATASET.defaultPosProvider,
   setupProfile?: DemoSetupProfile,
@@ -199,9 +455,15 @@ export function createInitialDemoState(
   const now = nowDate.toISOString();
   const restaurantTimeZone = DEMO_RESTAURANT_TIME_ZONE;
   const today = toDateKeyInTimeZone(nowDate, restaurantTimeZone);
+  const yesterday = toDateKeyInTimeZone(addDays(nowDate, -1), restaurantTimeZone);
   const tomorrow = toDateKeyInTimeZone(addDays(nowDate, 1), restaurantTimeZone);
   const supplierId = (displayName: string) =>
     demoSupplierIdForLegacyName(DEMO_RESTAURANT_ID, displayName);
+  const seededPurchaseLedger = buildSeededDemoPurchaseLines({
+    supplierId,
+    transactionDate: yesterday,
+    recordedAt: now
+  });
 
   const restaurant: Restaurant = {
     id: DEMO_RESTAURANT_ID,
@@ -244,6 +506,10 @@ export function createInitialDemoState(
       current_quantity: 18,
       par_level: 60,
       reorder_threshold: 25,
+lead_time_days: 2,
+      minimum_order_quantity: 20,
+      shelf_life_days: 4,
+      safety_stock: 25,
       estimated_unit_cost: 3.7,
       supplier_id: supplierId("Fresh Poultry Supply"),
       supplier_name: "Fresh Poultry Supply",
@@ -258,6 +524,8 @@ export function createInitialDemoState(
       current_quantity: 72,
       par_level: 240,
       reorder_threshold: 100,
+      lead_time_days: 1,
+      minimum_order_quantity: 30,
       estimated_unit_cost: 0.22,
       supplier_id: supplierId("Restaurant Depot"),
       supplier_name: "Restaurant Depot",
@@ -286,6 +554,10 @@ export function createInitialDemoState(
       current_quantity: 12,
       par_level: 35,
       reorder_threshold: 15,
+lead_time_days: 1,
+      minimum_order_quantity: 12,
+      shelf_life_days: 5,
+      safety_stock: 15,
       estimated_unit_cost: 1.4,
       supplier_id: supplierId("Local Produce Co."),
       supplier_name: "Local Produce Co.",
@@ -300,6 +572,10 @@ export function createInitialDemoState(
       current_quantity: 10,
       par_level: 30,
       reorder_threshold: 12,
+lead_time_days: 1,
+      minimum_order_quantity: 10,
+      shelf_life_days: 7,
+      safety_stock: 12,
       estimated_unit_cost: 1.8,
       supplier_id: supplierId("Local Produce Co."),
       supplier_name: "Local Produce Co.",
@@ -357,7 +633,7 @@ export function createInitialDemoState(
   ];
 
   const state: DemoState = {
-    schema_version: 13,
+    schema_version: 15,
     restaurants: [restaurant],
     users: [user],
     suppliers: buildDemoSupplierCatalog(
@@ -375,6 +651,36 @@ export function createInitialDemoState(
     ),
     posSales,
     inventoryItems,
+    storageLocations: [
+      {
+        id: "00000000-0000-4000-8000-000000000701",
+        restaurant_id: DEMO_RESTAURANT_ID,
+        name: "Main",
+        sort_order: 0,
+        is_active: true,
+        created_at: now,
+        updated_at: now
+      },
+      {
+        id: "00000000-0000-4000-8000-000000000702",
+        restaurant_id: DEMO_RESTAURANT_ID,
+        name: "Walk-in",
+        sort_order: 10,
+        is_active: true,
+        created_at: now,
+        updated_at: now
+      },
+      {
+        id: "00000000-0000-4000-8000-000000000703",
+        restaurant_id: DEMO_RESTAURANT_ID,
+        name: "Line",
+        sort_order: 20,
+        is_active: true,
+        created_at: now,
+        updated_at: now
+      }
+    ],
+    inventoryLocationBalances: [],
     menuItemIngredients,
     purchaseRecommendations: [
       {
@@ -510,8 +816,9 @@ export function createInitialDemoState(
     ],
     operationalFindingDecisions: [],
     purchaseDecisionEvents: [],
-    purchaseLines: [],
-    activityEvents: [],
+    purchaseLines: seededPurchaseLedger.purchaseLines,
+    purchaseLineItemLinks: [],
+    activityEvents: seededPurchaseLedger.activityEvents,
     restaurantMemories: [],
     miseActions: [],
     supplierSendContentRevisions: {
@@ -521,6 +828,7 @@ export function createInitialDemoState(
     actionOutcomes: [],
     inventoryEvents: [],
     inventoryCountSessions: [],
+    supplierOrderConfirmations: [],
     supplierDeliveries: [],
     supplierDeliveryItems: [],
     restaurantTasks: [],
@@ -569,6 +877,12 @@ export function createInitialDemoState(
  * Version 12 introduces durable tenant-scoped supplier UUIDs. Exact normalized
  * names are used once to repair legacy state; every subsequent demo workflow
  * groups, selects recipients, and serializes content by supplier_id.
+ * Version 13 locks purchase-decision memory and pilot control mirrors.
+ * Version 14 adds storage locations and per-station inventory balances for
+ * transfers without changing restaurant on-hand totals.
+ * Version 15 seeds the MISE-004C purchase-line ledger (and matching attention
+ * activity) into empty workspaces that never recorded invoice lines. Operator
+ * ingest history is retained whenever purchaseLines already has rows.
  */
 export function repairDemoState(raw: StoredDemoState): DemoStateRepairResult {
   const referenceRestaurantNameMatches =
@@ -731,10 +1045,25 @@ export function repairDemoState(raw: StoredDemoState): DemoStateRepairResult {
     };
   });
 
+  const upgradingEmptyPurchaseLines =
+    (raw.schema_version == null || raw.schema_version < 15) &&
+    (!Array.isArray(raw.purchaseLines) || raw.purchaseLines.length === 0);
+  const purchaseLines = upgradingEmptyPurchaseLines
+    ? seeded.purchaseLines
+    : Array.isArray(raw.purchaseLines)
+      ? raw.purchaseLines
+      : seeded.purchaseLines;
+  const sourceActivityEvents = Array.isArray(raw.activityEvents)
+    ? raw.activityEvents
+    : seeded.activityEvents;
+  const activityEvents = upgradingEmptyPurchaseLines
+    ? mergeSeededPurchaseLineActivity(sourceActivityEvents, seeded.activityEvents)
+    : sourceActivityEvents;
+
   const state: DemoState = {
     ...seeded,
     ...raw,
-    schema_version: 13,
+    schema_version: 15,
     restaurants,
     users: raw.users ?? seeded.users,
     suppliers,
@@ -755,10 +1084,13 @@ export function repairDemoState(raw: StoredDemoState): DemoStateRepairResult {
     purchaseDecisionEvents: Array.isArray(raw.purchaseDecisionEvents)
       ? raw.purchaseDecisionEvents
       : seeded.purchaseDecisionEvents,
-    purchaseLines: Array.isArray(raw.purchaseLines) ? raw.purchaseLines : seeded.purchaseLines,
+    purchaseLines,
+    purchaseLineItemLinks: Array.isArray(raw.purchaseLineItemLinks)
+      ? raw.purchaseLineItemLinks
+      : seeded.purchaseLineItemLinks,
     emailConnections: raw.emailConnections ?? seeded.emailConnections,
     supplierRecipients,
-    activityEvents: Array.isArray(raw.activityEvents) ? raw.activityEvents : seeded.activityEvents,
+    activityEvents,
     restaurantMemories: Array.isArray(raw.restaurantMemories)
       ? raw.restaurantMemories
       : seeded.restaurantMemories,
@@ -786,9 +1118,18 @@ export function repairDemoState(raw: StoredDemoState): DemoStateRepairResult {
       !(usesReferenceDataset && raw.inventoryEvents.length === 0)
         ? raw.inventoryEvents
         : seeded.inventoryEvents,
+    storageLocations: Array.isArray(raw.storageLocations)
+      ? raw.storageLocations
+      : seeded.storageLocations,
+    inventoryLocationBalances: Array.isArray(raw.inventoryLocationBalances)
+      ? raw.inventoryLocationBalances
+      : seeded.inventoryLocationBalances,
     inventoryCountSessions: Array.isArray(raw.inventoryCountSessions)
       ? raw.inventoryCountSessions
       : seeded.inventoryCountSessions,
+    supplierOrderConfirmations: Array.isArray(raw.supplierOrderConfirmations)
+      ? raw.supplierOrderConfirmations
+      : seeded.supplierOrderConfirmations,
     supplierDeliveries: Array.isArray(raw.supplierDeliveries)
       ? raw.supplierDeliveries
       : seeded.supplierDeliveries,
@@ -809,7 +1150,8 @@ export function repairDemoState(raw: StoredDemoState): DemoStateRepairResult {
   return {
     state,
     migrated:
-      raw.schema_version !== 13 ||
+      raw.schema_version !== 15 ||
+      upgradingEmptyPurchaseLines ||
       !Array.isArray(raw.suppliers) ||
       JSON.stringify(raw.suppliers ?? []) !== JSON.stringify(suppliers) ||
       sourceInventoryItems.some(
@@ -841,13 +1183,39 @@ export function repairDemoState(raw: StoredDemoState): DemoStateRepairResult {
       !Array.isArray(raw.actionOutcomes) ||
       !Array.isArray(raw.inventoryEvents) ||
       !Array.isArray(raw.inventoryCountSessions) ||
+      !Array.isArray(raw.supplierOrderConfirmations) ||
       (usesReferenceDataset && raw.inventoryEvents.length === 0 && seeded.inventoryEvents.length > 0) ||
+      !Array.isArray(raw.storageLocations) ||
+      !Array.isArray(raw.inventoryLocationBalances) ||
       !Array.isArray(raw.supplierDeliveries) ||
       !Array.isArray(raw.supplierDeliveryItems) ||
       !Array.isArray(raw.restaurantTasks) ||
       !Array.isArray(raw.recalculationRuns) ||
-      !Array.isArray(raw.purchaseDecisionEvents)
+      !Array.isArray(raw.purchaseDecisionEvents) ||
+      !Array.isArray(raw.purchaseLines)
   };
+}
+
+function mergeSeededPurchaseLineActivity(
+  existing: readonly ActivityEvent[],
+  seeded: readonly ActivityEvent[]
+) {
+  const keys = new Set(
+    existing.map((event) => {
+      const key = event.metadata?.idempotencyKey;
+      return typeof key === "string" ? key : event.id;
+    })
+  );
+  const merged = [...existing];
+  for (const event of seeded) {
+    const key = typeof event.metadata?.idempotencyKey === "string"
+      ? event.metadata.idempotencyKey
+      : event.id;
+    if (keys.has(key)) continue;
+    keys.add(key);
+    merged.push(event);
+  }
+  return merged;
 }
 
 function repairDemoSupplierCatalog(
@@ -1159,6 +1527,8 @@ function applyDefaultDemoDataset(state: DemoState, provider: PosProvider | null,
       current_quantity: 14,
       par_level: 46,
       reorder_threshold: 18,
+shelf_life_days: 5,
+      safety_stock: 18,
       estimated_unit_cost: 2.1,
       supplier_id: supplierId("Metro Produce Supply"),
       supplier_name: "Metro Produce Supply"
@@ -1170,6 +1540,8 @@ function applyDefaultDemoDataset(state: DemoState, provider: PosProvider | null,
       current_quantity: 250,
       par_level: 200,
       reorder_threshold: 90,
+shelf_life_days: 7,
+      safety_stock: 90,
       estimated_unit_cost: 2.35,
       supplier_id: supplierId("Metro Produce Supply"),
       supplier_name: "Metro Produce Supply"
@@ -1341,6 +1713,22 @@ function applyDefaultDemoDataset(state: DemoState, provider: PosProvider | null,
       status: "completed",
       delivery_date: toDateKeyInTimeZone(addDays(nowDate, -12), timeZone),
       created_at: addDays(nowDate, -13).toISOString()
+    }
+  ];
+
+  const rescheduleAt = addDays(nowDate, 2).toISOString();
+  state.supplierOrderConfirmations = [
+    {
+      id: "00000000-0000-4000-8000-000000000c01",
+      restaurant_id: DEMO_RESTAURANT_ID,
+      supplier_order_id: "00000000-0000-4000-8000-000000000602",
+      confirmation_status: "changed",
+      confirmation_reference: "PO-DEMO-602",
+      expected_delivery_at: rescheduleAt,
+      received_at: addDays(nowDate, -1).toISOString(),
+      source: "demo_seed",
+      idempotency_key: "demo_confirmation:00000000-0000-4000-8000-000000000602",
+      created_at: addDays(nowDate, -1).toISOString()
     }
   ];
 
