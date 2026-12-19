@@ -61,6 +61,6 @@ fail-closed soft-seq).
 
 ## Ready PR
 
-- **#1739** @ `313144d7` on
+- **#1739** @ `ce9b0263` on
   `cursor/mise-confirmation-apply-timezone-fail-closed-soft-seq-ready`
   stacked on tip #1738 `@ ed8b9bd5`.
