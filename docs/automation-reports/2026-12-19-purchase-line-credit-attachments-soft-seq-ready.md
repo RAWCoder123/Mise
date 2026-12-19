@@ -39,3 +39,7 @@ Do not also merge those; close them when this soft-seq PR merges.
 
 … → **#1734** → **#1735** → **this PR** → then #1569 item-key aliases /
 #1570 recipe unlink (soft-seq next after tip recon).
+
+## Ready PR
+
+- **#1736** @ `790fbad2` on `cursor/mise-purchase-line-credit-attachments-soft-seq-ready`
