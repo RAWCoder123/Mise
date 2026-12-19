@@ -1,6 +1,6 @@
 begin;
 
-select plan(26);
+select plan(30);
 
 create or replace function pg_temp.try_execute(statement text)
 returns boolean
@@ -88,9 +88,9 @@ insert into public.inventory_events (
 values (
   'e0000000-0000-4000-8000-000000000001',
   'e0000000-0000-4000-8000-000000000011',
-  'count', 500, 'g', '2026-07-26T09:00:00Z',
+  'count', 500, 'g', now() - interval '1 day',
   'd3333333-3333-4333-8333-333333333333',
-  'test_fixture', 'tenant-b-event-1', 'tenant-b-event-1'
+  'approve_count_session', 'tenant-b-event-1', 'tenant-b-event-1'
 );
 
 select is(
@@ -152,35 +152,100 @@ select is(
     select public.record_inventory_event(
       'e0000000-0000-4000-8000-000000000001',
       'e0000000-0000-4000-8000-000000000011',
-      'count', 1000, 'g', '2026-07-26T10:00:00Z', 'manual_count',
+      'receipt', 1000, 'g', now(), 'operator_receipt',
       'cross-tenant-event-1', 'cross-tenant-event-1'
     )
   $sql$),
   false,
   'a manager cannot record an event for another restaurant'
 );
+select is(
+  pg_temp.try_execute($sql$
+    select public.record_inventory_event(
+      'd0000000-0000-4000-8000-000000000001',
+      'd0000000-0000-4000-8000-000000000011',
+      'count', 1000, 'g', now(), 'manual_count',
+      'manager-event-1', 'manager-event-1'
+    )
+  $sql$),
+  false,
+  'a manager cannot record a count outside an approved count session'
+);
+select is(
+  pg_temp.try_execute($sql$
+    select public.record_inventory_event(
+      'd0000000-0000-4000-8000-000000000001',
+      'd0000000-0000-4000-8000-000000000011',
+      'count', 1000, 'g', now(), 'approve_count_session',
+      'manager-spoof-1', 'manager-spoof-1'
+    )
+  $sql$),
+  false,
+  'a manager cannot spoof approve_count_session through the ledger RPC'
+);
+reset role;
+
+-- Seed an audited count via service_role so receipt/waste projection assertions
+-- remain anchored to a session-sourced count row.
+set local role service_role;
+insert into public.inventory_events (
+  restaurant_id,
+  inventory_item_id,
+  event_type,
+  quantity,
+  canonical_unit,
+  effective_at,
+  actor_user_id,
+  source,
+  client_event_id,
+  idempotency_key,
+  metadata
+) values (
+  'd0000000-0000-4000-8000-000000000001',
+  'd0000000-0000-4000-8000-000000000011',
+  'count',
+  1000,
+  'g',
+  now() - interval '30 minutes',
+  'd1111111-1111-4111-8111-111111111111',
+  'approve_count_session',
+  'manager-event-1',
+  'manager-event-1',
+  '{}'::jsonb
+);
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'd1111111-1111-4111-8111-111111111111', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
+-- Soft-seq recon with operator_receipt supplier attribution: accepted ad-hoc
+-- receipts (and identical offline replays) must carry matching supplier_id.
 select ok(
   (public.record_inventory_event(
     'd0000000-0000-4000-8000-000000000001',
     'd0000000-0000-4000-8000-000000000011',
-    'count', 1000, 'g', '2026-07-26T10:00:00Z', 'manual_count',
-    'manager-event-1', 'manager-event-1'
+    'receipt', 100, 'g', now() - interval '20 minutes', 'operator_receipt',
+    'manager-event-2', 'manager-event-2',
+    null, null, null,
+    jsonb_build_object('supplier_id', 'd0000000-0000-4000-8000-000000000010')
   )).id is not null,
-  'a manager can record a scoped count'
+  'an accepted receipt is appended'
 );
 select is(
   (
     public.record_inventory_event(
       'd0000000-0000-4000-8000-000000000001',
       'd0000000-0000-4000-8000-000000000011',
-      'count', 1000, 'g', '2026-07-26T10:00:00Z', 'manual_count',
-      'manager-event-1', 'manager-event-1'
+      'receipt', 100, 'g', now() - interval '20 minutes', 'operator_receipt',
+      'manager-event-2', 'manager-event-2',
+      null, null, null,
+      jsonb_build_object('supplier_id', 'd0000000-0000-4000-8000-000000000010')
     )
   ).id,
   (
     select id from public.inventory_events
     where restaurant_id = 'd0000000-0000-4000-8000-000000000001'
-      and client_event_id = 'manager-event-1'
+      and client_event_id = 'manager-event-2'
   ),
   'an identical offline replay returns the authoritative event'
 );
@@ -189,8 +254,10 @@ select is(
     select public.record_inventory_event(
       'd0000000-0000-4000-8000-000000000001',
       'd0000000-0000-4000-8000-000000000011',
-      'count', 999, 'g', '2026-07-26T10:00:00Z', 'manual_count',
-      'manager-event-1', 'manager-event-1'
+      'receipt', 99, 'g', now() - interval '20 minutes', 'operator_receipt',
+      'manager-event-2', 'manager-event-2',
+      null, null, null,
+      jsonb_build_object('supplier_id', 'd0000000-0000-4000-8000-000000000010')
     )
   $sql$),
   false,
@@ -200,16 +267,7 @@ select ok(
   (public.record_inventory_event(
     'd0000000-0000-4000-8000-000000000001',
     'd0000000-0000-4000-8000-000000000011',
-    'receipt', 100, 'g', '2026-07-26T10:10:00Z', 'operator_receipt',
-    'manager-event-2', 'manager-event-2'
-  )).id is not null,
-  'an accepted receipt is appended'
-);
-select ok(
-  (public.record_inventory_event(
-    'd0000000-0000-4000-8000-000000000001',
-    'd0000000-0000-4000-8000-000000000011',
-    'waste', 50, 'g', '2026-07-26T10:20:00Z', 'operator_waste',
+    'waste', 50, 'g', now() - interval '10 minutes', 'operator_waste',
     'manager-event-3', 'manager-event-3'
   )).id is not null,
   'an accepted waste event is appended'
@@ -228,13 +286,77 @@ select is(
     select public.record_inventory_event(
       'd0000000-0000-4000-8000-000000000001',
       'd0000000-0000-4000-8000-000000000011',
-      'waste', 2000, 'g', '2026-07-26T10:30:00Z', 'operator_waste',
+      'waste', 2000, 'g', now() - interval '5 minutes', 'operator_waste',
       'manager-event-4', 'manager-event-4'
     )
   $sql$),
   false,
   'an event that would make on-hand negative is rejected atomically'
 );
+select is(
+  pg_temp.execute_error($sql$
+    select public.record_inventory_event(
+      'd0000000-0000-4000-8000-000000000001',
+      'd0000000-0000-4000-8000-000000000011',
+      'receipt', 25, 'g', now() + interval '1 day', 'operator_receipt',
+      'manager-future-receipt-1', 'manager-future-receipt-1'
+    )
+  $sql$),
+  'Inventory ledger events cannot be effective in the future',
+  'a future-dated receipt is rejected by the ledger clock guard'
+);
+select is(
+  pg_temp.execute_error($sql$
+    select public.record_inventory_event(
+      'd0000000-0000-4000-8000-000000000001',
+      'd0000000-0000-4000-8000-000000000011',
+      'waste', 5, 'g', now() + interval '1 day', 'operator_waste',
+      'manager-future-waste-1', 'manager-future-waste-1'
+    )
+  $sql$),
+  'Inventory ledger events cannot be effective in the future',
+  'a future-dated waste event is rejected by the ledger clock guard'
+);
+-- Counts cannot enter through record_inventory_event after tip count-session
+-- authority. Prove the broadened clock guard via service_role insert with
+-- approve_count_session provenance so the BEFORE INSERT trigger is exercised.
+reset role;
+set local role service_role;
+select is(
+  pg_temp.execute_error($sql$
+    insert into public.inventory_events (
+      restaurant_id,
+      inventory_item_id,
+      event_type,
+      quantity,
+      canonical_unit,
+      effective_at,
+      actor_user_id,
+      source,
+      client_event_id,
+      idempotency_key,
+      metadata
+    ) values (
+      'd0000000-0000-4000-8000-000000000001',
+      'd0000000-0000-4000-8000-000000000011',
+      'count',
+      1000,
+      'g',
+      now() + interval '1 day',
+      'd1111111-1111-4111-8111-111111111111',
+      'approve_count_session',
+      'manager-future-count-1',
+      'manager-future-count-1',
+      '{}'::jsonb
+    )
+  $sql$),
+  'Physical count evidence cannot be effective in the future',
+  'a future-dated count still uses the count-specific rejection message'
+);
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'd1111111-1111-4111-8111-111111111111', true);
+select set_config('request.jwt.claim.role', 'authenticated', true);
 select is(
   (
     select round(current_quantity, 6)
