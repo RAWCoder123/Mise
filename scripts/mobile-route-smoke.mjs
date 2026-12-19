@@ -12,6 +12,8 @@ const routes = [
   "/orders",
   "/insights",
   "/more/waste",
+  "/more/purchase-lines",
+  "/more/purchase-line-links",
   "/more/daily-brief",
   "/settings",
   "/settings/export",
