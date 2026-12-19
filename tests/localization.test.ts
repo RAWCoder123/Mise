@@ -65,6 +65,25 @@ test("number, currency, and date helpers honor locale and restaurant settings", 
     }),
     "Jul 19"
   );
+  // Invalid / Unicode-padded IANA names must not invent a runtime-local calendar day.
+  // At 2026-07-20T01:00:00.000Z, America/New_York is still Jul 19; stripping the
+  // timezone on a UTC host previously invented Jul 20.
+  assert.equal(
+    formatLocalizedDate("en", "2026-07-20T01:00:00.000Z", {
+      month: "short",
+      day: "numeric",
+      timeZone: "\u2003America/New_York\u2003"
+    }),
+    "—"
+  );
+  assert.equal(
+    formatLocalizedDate("en", "2026-07-20T01:00:00.000Z", {
+      month: "short",
+      day: "numeric",
+      timeZone: "Not/A_Real_Zone"
+    }),
+    "—"
+  );
   assert.equal(formatLocalizedDate("en", "not-a-date"), "—");
 });
 
@@ -82,5 +101,42 @@ test("relative and operational due-time helpers are deterministic and localized"
       timeZone: "America/New_York"
     }),
     "Tomorrow"
+  );
+});
+
+test("due-time calendar labels fail closed on invalid restaurant timezones", () => {
+  // Near the Pacific day boundary: valid LA is still July 18 locally, so a July 19
+  // local due date is Tomorrow. Unicode-padded IANA used to throw through Intl and
+  // invent Today from the UTC calendar day.
+  const now = "2026-07-19T02:00:00.000Z";
+  const target = "2026-07-19T20:00:00.000Z";
+
+  assert.equal(
+    formatLocalizedDueTime("en", target, {
+      now,
+      timeZone: "America/Los_Angeles"
+    }),
+    "Tomorrow"
+  );
+  assert.equal(
+    formatLocalizedDueTime("en", target, {
+      now,
+      timeZone: "\u2003America/Los_Angeles\u2003"
+    }),
+    "—"
+  );
+  assert.equal(
+    formatLocalizedDueTime("es", target, {
+      now,
+      timeZone: "Not/A_Zone"
+    }),
+    "—"
+  );
+  assert.equal(
+    formatLocalizedDueTime("zh-Hans", target, {
+      now,
+      timeZone: ""
+    }),
+    "—"
   );
 });
