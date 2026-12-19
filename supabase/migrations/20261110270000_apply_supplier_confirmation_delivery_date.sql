@@ -74,13 +74,33 @@ begin
     raise exception 'Confirmation is missing an expected delivery time' using errcode = '22023';
   end if;
 
-  select coalesce(nullif(trim(restaurants.timezone), ''), 'UTC')
+  -- Fail closed on blank/invalid restaurant IANA timezones. Do not coalesce to
+  -- UTC (that invents a calendar day near timezone boundaries). Emptiness uses
+  -- btrim only as a Boolean gate; pg_timezone_names validates the raw value.
+  -- Do not Unicode-trim into a clean IANA identity.
+  select restaurants.timezone
   into restaurant_timezone
   from public.restaurants restaurants
   where restaurants.id = p_restaurant_id;
 
-  if restaurant_timezone is null then
+  if not found then
     raise exception 'Restaurant not found' using errcode = 'P0002';
+  end if;
+
+  if restaurant_timezone is null
+    or btrim(restaurant_timezone) = ''
+  then
+    raise exception 'Confirmation delivery apply requires a restaurant timezone'
+      using errcode = '22023';
+  end if;
+
+  if not exists (
+    select 1
+    from pg_catalog.pg_timezone_names timezone_row
+    where timezone_row.name = restaurant_timezone
+  ) then
+    raise exception 'Confirmation delivery apply requires a valid restaurant timezone'
+      using errcode = '22023';
   end if;
 
   proposed_delivery_date :=

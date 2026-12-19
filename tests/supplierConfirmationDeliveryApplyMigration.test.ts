@@ -29,6 +29,23 @@ test("apply RPC is manager-only, sent-order scoped, and authenticated-executable
   assert.doesNotMatch(migration, /grant insert on public\.supplier_orders/i);
 });
 
+test("apply RPC fails closed on blank or invalid restaurant timezones", () => {
+  assert.doesNotMatch(
+    migration,
+    /coalesce\(\s*nullif\(\s*trim\(\s*restaurants\.timezone\s*\)\s*,\s*''\s*\)\s*,\s*'UTC'\s*\)/
+  );
+  assert.match(
+    migration,
+    /Confirmation delivery apply requires a restaurant timezone/
+  );
+  assert.match(
+    migration,
+    /Confirmation delivery apply requires a valid restaurant timezone/
+  );
+  assert.match(migration, /pg_catalog\.pg_timezone_names/);
+  assert.match(migration, /Do not Unicode-trim into a clean IANA identity/);
+});
+
 test("order detail surfaces apply CTA and uses operational detail confirmation candidate", () => {
   assert.match(ordersApplication, /selectConfirmationDeliveryApplyCandidate/);
   assert.match(ordersApplication, /applySupplierConfirmationDeliveryDate/);
