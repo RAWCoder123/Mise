@@ -41,5 +41,5 @@ Do not also merge those; close them when this soft-seq PR merges.
 
 ## Ready PR
 
-- Soft-seq branch `cursor/mise-recipe-unlink-soft-seq-ready` @ `9b3c78408085ef2f1c9f018539cbacb37fcc46d9`
+- **#1738** @ `b8b8b159db92913304dc2c3392459711301b0e5a` on `cursor/mise-recipe-unlink-soft-seq-ready`
   stacked on tip #1737 `@ 8d3ada3d`.
