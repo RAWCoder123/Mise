@@ -1,12 +1,13 @@
 # Ask Mise invoice purchase-line evidence
 
-Date: 2026-11-11  
-Branch: `cursor/mise-ask-mise-invoice-purchase-evidence-main`  
-Baseline: `origin/main` @ `78da7376`
+Date: 2026-11-11 (soft-seq ready cut 2026-12-19)  
+Branch: `cursor/mise-ask-mise-invoice-purchase-evidence-soft-seq-ready`  
+Soft-seq tip: **#1734** (`cursor/mise-invoice-supplier-spend-soft-seq-ready`)  
+Supersedes alone-OK #1567 / draft #1256
 
 ## Gap
 
-Ask Mise could answer stock, orders, and sales from the live board, but invoice / supplier-spend questions had no MISE-004C purchase-line grounding. Operators could only see estimated order cost on Orders (#1255 separately), and Ask Mise risked either silence or invented totals.
+Ask Mise could answer stock, orders, and sales from the live board, but invoice / supplier-spend questions had no MISE-004C purchase-line grounding. Operators could only see estimated order cost on Orders (#1255 / soft-seq #1734), and Ask Mise risked either silence or invented totals.
 
 ## Change
 
@@ -17,13 +18,8 @@ Ask Mise could answer stock, orders, and sales from the live board, but invoice 
 
 ## Alone-OK
 
-Complementary to #1255 (Orders chart), #1238 (browse UI), #1250–#1254 (ledger write/link/seed stack), and #1252 (key aliases). No migration. Does not mutate purchasing authority.
+Complementary to #1734/#1566 (Orders chart), browse/write/link/seed tips, and later attach/alias tips. No migration. Does not mutate purchasing authority.
 
 ## Verification
 
-- `npm run typecheck`
-- focused Ask Mise / evidence suites
-- `npm test`
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
+See `docs/automation-reports/2026-12-19-ask-mise-invoice-purchase-evidence-soft-seq-ready.md`.
