@@ -41,5 +41,5 @@ Do not also merge those; close them when this soft-seq PR merges.
 
 ## Ready PR
 
-- **#1738** @ `76c6cdb0c21b49128a7af51b2608ef205a5a5611` on `cursor/mise-recipe-unlink-soft-seq-ready`
+- **#1738** @ `dfd3d502264b9a74436dd9e0b0db23859093f9a7` on `cursor/mise-recipe-unlink-soft-seq-ready`
   stacked on tip #1737 `@ 8d3ada3d`.
