@@ -43,4 +43,4 @@ next after tip recon).
 
 ## Ready PR
 
-- Pending assignment on `cursor/mise-purchase-line-item-key-aliases-soft-seq-ready`
+- **pending** @ `5c725391` on `cursor/mise-purchase-line-item-key-aliases-soft-seq-ready`
