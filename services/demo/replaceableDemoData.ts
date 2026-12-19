@@ -106,6 +106,8 @@ export interface DemoState {
   purchaseLineItemLinks: import("../domain/purchaseLineItemLinks").PurchaseLineItemLink[];
   /** Manager-verified post-hoc credit → purchase attachments. */
   purchaseLineCreditAttachments: import("../domain/purchaseLineCreditAttachments").PurchaseLineCreditAttachment[];
+  /** Manager-verified exact purchase-line item-key aliases for unmatched credits. */
+  purchaseLineItemKeyAliases: import("../domain/purchaseLineItemKeyAliases").PurchaseLineItemKeyAlias[];
   emailConnections: RestaurantEmailConnection[];
   supplierRecipients: SupplierRecipient[];
   /** Operator-facing activity mirror of hosted activity_events. */
@@ -821,6 +823,7 @@ lead_time_days: 1,
     purchaseLines: seededPurchaseLedger.purchaseLines,
     purchaseLineItemLinks: [],
     purchaseLineCreditAttachments: [],
+    purchaseLineItemKeyAliases: [],
     activityEvents: seededPurchaseLedger.activityEvents,
     restaurantMemories: [],
     miseActions: [],
@@ -1094,6 +1097,9 @@ export function repairDemoState(raw: StoredDemoState): DemoStateRepairResult {
     purchaseLineCreditAttachments: Array.isArray(raw.purchaseLineCreditAttachments)
       ? raw.purchaseLineCreditAttachments
       : seeded.purchaseLineCreditAttachments,
+    purchaseLineItemKeyAliases: Array.isArray(raw.purchaseLineItemKeyAliases)
+      ? raw.purchaseLineItemKeyAliases
+      : seeded.purchaseLineItemKeyAliases,
     emailConnections: raw.emailConnections ?? seeded.emailConnections,
     supplierRecipients,
     activityEvents,

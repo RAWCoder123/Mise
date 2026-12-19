@@ -695,6 +695,7 @@ select is(
     'purchase_lines',
     'purchase_line_item_links',
     'purchase_line_credit_attachments',
+    'purchase_line_item_key_aliases',
     'purchase_orders',
     'purchase_recommendations',
     'recalculation_runs',

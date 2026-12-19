@@ -13,6 +13,7 @@ export * from "./application/orders";
 export * from "./application/purchaseLines";
 export * from "./application/purchaseLineItemLinks";
 export * from "./application/purchaseLineCreditAttachments";
+export * from "./application/purchaseLineItemKeyAliases";
 export * from "./application/pos";
 export * from "./application/insights";
 export * from "./application/ask";
