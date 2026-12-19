@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const migration = readFileSync(
-  "supabase/migrations/20260904120000_mise_purchase_line_item_links.sql",
+  "supabase/migrations/20261110280000_mise_purchase_line_item_links.sql",
   "utf8"
 );
 const securityGate = readFileSync("scripts/security-backend.mjs", "utf8");
