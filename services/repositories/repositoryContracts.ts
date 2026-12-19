@@ -54,6 +54,8 @@ import type {
   PurchaseLineNetByItem,
   PurchaseLineSource
 } from "../domain/purchaseLines";
+import type { PurchaseLineItemLink } from "../domain/purchaseLineItemLinks";
+import type { PurchaseLineCreditAttachment } from "../domain/purchaseLineCreditAttachments";
 import type { VerifiedProviderSaleMapping } from "../domain/providerSaleIdentity";
 import {
   PURCHASE_AUTHORITY_BLOCKER_CODES,
@@ -125,6 +127,7 @@ export interface SupplierDeliveryLineInput {
   substitutionInventoryItemId?: string | null;
   unitPrice?: number | null;
   discrepancyReason?: string | null;
+  storageLocationId?: string | null;
 }
 
 export interface SupplierDeliveryRecordResult {
@@ -420,6 +423,8 @@ export const RESTAURANT_EXPORT_DATASETS = [
   "purchase_recommendations",
   "purchase_decision_events",
   "purchase_lines",
+  "purchase_line_item_links",
+  "purchase_line_credit_attachments",
   "supplier_orders",
   "pos_integrations",
   "sales_imports",
@@ -490,6 +495,12 @@ function assertRestaurantExportProtectedDataAbsent(value: unknown): void {
   }
 }
 
+export interface PlanningSupplierSchedule {
+  supplierId: string;
+  deliveryDays: number[];
+  orderCutoffMinutes: number | null;
+}
+
 export interface PlanningData {
   inventoryItems: InventoryItem[];
   sales: PosSale[];
@@ -498,6 +509,8 @@ export interface PlanningData {
   operatingDate: string;
   /** Restaurant timezone, needed to place a verified count inside the right operating day. */
   timeZone: string;
+  /** Supplier delivery windows used for coverage-versus-next-delivery risk. */
+  supplierSchedules: PlanningSupplierSchedule[];
 }
 
 export interface MiseRepository {
@@ -566,6 +579,12 @@ export interface MiseRepository {
   fetchSuppliers(restaurantId: string): Promise<Supplier[]>;
   createSupplier(restaurantId: string, displayName: string): Promise<Supplier>;
   renameSupplier(restaurantId: string, supplierId: string, displayName: string): Promise<Supplier>;
+  updateSupplierDeliverySchedule(
+    restaurantId: string,
+    supplierId: string,
+    deliveryDays: number[],
+    orderCutoffMinutes: number | null
+  ): Promise<Supplier>;
   reassignInventoryItemSupplier(
     restaurantId: string,
     itemId: string,
@@ -587,6 +606,23 @@ export interface MiseRepository {
    * must use record_inventory_event; clients never insert into the ledger.
    */
   recordInventoryEvent(input: InventoryEventInput): Promise<InventoryEventAcceptance>;
+  fetchStorageLocations(restaurantId: string): Promise<import("../../types/mise").StorageLocation[]>;
+  createStorageLocation(
+    restaurantId: string,
+    name: string
+  ): Promise<import("../../types/mise").StorageLocation>;
+  fetchInventoryLocationBalances(
+    restaurantId: string,
+    itemId: string
+  ): Promise<import("../../types/mise").InventoryLocationBalance[]>;
+  transferInventory(
+    restaurantId: string,
+    itemId: string,
+    fromStorageLocationId: string,
+    toStorageLocationId: string,
+    quantity: number,
+    note: string | null
+  ): Promise<import("../../types/mise").InventoryItem>;
   verifyInventoryItemCanonicalUnit(
     restaurantId: string,
     itemId: string,
@@ -697,6 +733,35 @@ export interface MiseRepository {
   ): Promise<PurchaseLine>;
   /** Factual nets from recorded lines. Unmatched credits are flagged, not folded in. */
   fetchPurchaseLineNetByItem(restaurantId: string): Promise<PurchaseLineNetByItem[]>;
+  /** Manager-verified purchase-line → inventory-item bindings. */
+  fetchPurchaseLineItemLinks(restaurantId: string): Promise<PurchaseLineItemLink[]>;
+  linkPurchaseLineItem(input: {
+    restaurantId: string;
+    normalizedItemKey: string;
+    inventoryItemId: string;
+    supplierId?: string | null;
+  }): Promise<PurchaseLineItemLink>;
+  revokePurchaseLineItemLink(
+    restaurantId: string,
+    linkId: string
+  ): Promise<PurchaseLineItemLink>;
+  applyPurchaseLineLinkedUnitCost(
+    restaurantId: string,
+    linkId: string
+  ): Promise<InventoryItem>;
+  /** Manager-verified post-hoc credit → purchase attachments. */
+  fetchPurchaseLineCreditAttachments(
+    restaurantId: string
+  ): Promise<PurchaseLineCreditAttachment[]>;
+  attachPurchaseLineCredit(input: {
+    restaurantId: string;
+    creditLineId: string;
+    purchaseLineId: string;
+  }): Promise<PurchaseLineCreditAttachment>;
+  revokePurchaseLineCreditAttachment(
+    restaurantId: string,
+    attachmentId: string
+  ): Promise<PurchaseLineCreditAttachment>;
   replacePendingRecommendations(restaurantId: string, inserts: PurchaseRecommendationInput[]): Promise<void>;
   fetchSupplierOrders(restaurantId: string): Promise<SupplierOrder[]>;
   /**
@@ -705,6 +770,18 @@ export interface MiseRepository {
    */
   fetchSupplierDeliveryHistory(restaurantId: string): Promise<SupplierDeliveryHistory>;
   fetchSupplierOrder(restaurantId: string, orderId: string): Promise<SupplierOrder>;
+  fetchSupplierOrderConfirmations(
+    restaurantId: string,
+    options?: { supplierOrderId?: string }
+  ): Promise<
+    import("../domain/supplierConfirmationDeliveryApply").SupplierOrderConfirmationRecord[]
+  >;
+  applySupplierConfirmationDeliveryDate(
+    restaurantId: string,
+    input: { supplierOrderId: string; confirmationId: string }
+  ): Promise<
+    import("../domain/supplierConfirmationDeliveryApply").ConfirmationDeliveryApplyResult
+  >;
   updateSupplierOrder(
     restaurantId: string,
     orderId: string,
