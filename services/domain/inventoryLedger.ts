@@ -1,5 +1,11 @@
 import { COUNT_CLOCK_SKEW_TOLERANCE_MS, isTemporallyValidCount } from "./inventoryCountAuthority";
 import type { CanonicalOperationalUnit } from "./operationalMapping";
+import {
+  INVENTORY_EVENT_EFFECTIVE_AT_MAX_LOOKBACK_MS,
+  INVENTORY_EVENT_QUANTITY_MAX,
+  LEDGER_QUANTITY_MAX_SCALE
+} from "./securityLimits";
+import { validateWasteEvidence } from "./wasteReasonCodes";
 
 export type InventoryEventType =
   | "receipt"
@@ -167,18 +173,57 @@ export function projectInventoryEvents(
   };
 }
 
+/** Hosted count-session approval stamps this exact source on ledger count rows. */
+export const INVENTORY_COUNT_SESSION_SOURCE = "approve_count_session" as const;
+
+/** Ad-hoc Log Delivery / inventory receive stamps this exact source. */
+export const OPERATOR_RECEIPT_SOURCE = "operator_receipt" as const;
+
+/** Order-path Mark received / record_supplier_delivery stamps this exact source. */
+export const SUPPLIER_DELIVERY_RECEIPT_SOURCE = "supplier_delivery" as const;
+
+const ALLOWED_RECEIPT_SOURCES = new Set<string>([
+  OPERATOR_RECEIPT_SOURCE,
+  SUPPLIER_DELIVERY_RECEIPT_SOURCE
+]);
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isUuid(value: string | null | undefined) {
+  return typeof value === "string" && UUID_PATTERN.test(value.trim());
+}
+
 function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (!input.restaurantId.trim() || !input.inventoryItemId.trim()) return "missing_scope";
   if (!input.clientEventId.trim() || !input.idempotencyKey.trim()) return "missing_idempotency";
   if (!input.source.trim()) return "missing_source";
+  // Receipts may only claim the two production write-path labels. Arbitrary
+  // sources dodge double-count guards that key on operator_receipt, forge
+  // delivery-history badges, and still move on-hand. Exact trim match keeps
+  // case variants from bypassing supplier_delivery provenance checks.
+  if (input.eventType === "receipt" && !ALLOWED_RECEIPT_SOURCES.has(input.source.trim())) {
+    return "unsupported_receipt_source";
+  }
   if (!Number.isFinite(new Date(input.effectiveAt).getTime())) return "invalid_effective_at";
-  // A physical count observes the present, so it may not be effective in the future.
-  // Mirrors the reject_future_dated_inventory_count database trigger.
+  // Physical counts may only enter the ledger from audited session approval.
+  // Mirrors private.enforce_inventory_count_session_source.
   if (
     input.eventType === "count" &&
-    !isTemporallyValidCount(input.effectiveAt, recordedAt, COUNT_CLOCK_SKEW_TOLERANCE_MS)
+    input.source.trim() !== INVENTORY_COUNT_SESSION_SOURCE
   ) {
-    return "future_dated_count";
+    return "count_requires_session";
+  }
+  // Ledger events observe the present (or the recent past). Future-dating would
+  // project into on-hand immediately when after the count boundary. Mirrors the
+  // reject_future_dated_inventory_event database trigger (shared 2-minute skew).
+  if (!isTemporallyValidCount(input.effectiveAt, recordedAt, COUNT_CLOCK_SKEW_TOLERANCE_MS)) {
+    return input.eventType === "count" ? "future_dated_count" : "future_dated_event";
+  }
+  // Far-past effective_at values (epoch bugs, absurd backdating) scramble ledger
+  // ordering and projections. Mirrors reject_far_past_inventory_event (90 days).
+  if (isFarPastEffectiveAt(input.effectiveAt, recordedAt)) {
+    return "effective_at_too_old";
   }
   if (!Number.isFinite(input.quantity)) return "invalid_quantity";
   if (
@@ -190,8 +235,86 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   ) {
     return "invalid_quantity";
   }
+  if (Math.abs(input.quantity) > INVENTORY_EVENT_QUANTITY_MAX) {
+    return "quantity_too_large";
+  }
+  // Mirror private.reject_oversized_inventory_event_quantity_scale / scale(quantity) <= 6.
+  // Never round dust into a different quantity — reject so idempotency stays exact.
+  if (fractionalScale(input.quantity) > LEDGER_QUANTITY_MAX_SCALE) {
+    return "invalid_quantity_scale";
+  }
   if (input.eventType === "stockout" && input.quantity !== 0) return "invalid_stockout_quantity";
+  // Count may observe zero on hand; stockout is always an explicit zero.
+  // Station transfers keep restaurant on-hand unchanged and therefore use
+  // quantity 0 (see private.enforce_transfer_event_invariants). Every other
+  // ledger type must move inventory — mirrors
+  // private.reject_zero_quantity_inventory_event.
+  if (
+    input.eventType !== "count" &&
+    input.eventType !== "stockout" &&
+    input.eventType !== "transfer" &&
+    input.quantity === 0
+  ) {
+    return "zero_quantity_not_allowed";
+  }
+  // Waste rewrites on-hand; require an allowlisted reason so analysis stays
+  // comparable. Evaluated after clock/quantity guards so tip rejection order
+  // for future-dated, far-past, and zero-quantity waste stays stable.
+  const wasteEvidenceReason = validateWasteEvidence({
+    eventType: input.eventType,
+    reasonCode: input.reasonCode
+  });
+  if (wasteEvidenceReason) return wasteEvidenceReason;
+  // Privileged order-path provenance. Freeform source=supplier_delivery without a
+  // UUID delivery id would suppress Activity and falsify receive history. Existence
+  // of the same-tenant delivery row is enforced by the hosted trigger and demo path.
+  // Evaluated after tip receipt-source allowlist + clock/quantity/waste guards.
+  if (
+    input.eventType === "receipt" &&
+    input.source.trim() === SUPPLIER_DELIVERY_RECEIPT_SOURCE &&
+    !isUuid(input.sourceReference)
+  ) {
+    return "invalid_supplier_delivery_reference";
+  }
   return null;
+}
+
+function isFarPastEffectiveAt(
+  effectiveAt: string,
+  recordedAt: string,
+  maxLookbackMs: number = INVENTORY_EVENT_EFFECTIVE_AT_MAX_LOOKBACK_MS
+) {
+  const effectiveMs = Date.parse(effectiveAt);
+  const recordedMs = Date.parse(recordedAt);
+  if (!Number.isFinite(effectiveMs) || !Number.isFinite(recordedMs)) return true;
+  return effectiveMs < recordedMs - maxLookbackMs;
+}
+
+/**
+ * Returns the number of significant decimal places in a finite number.
+ *
+ * Uses the shortest decimal representation (String(value)) so ordinary operator
+ * and rounded canonical quantities are measured as entered. Not a substitute for
+ * full IEEE-754 analysis of arbitrary intermediate arithmetic — callers should
+ * round intentional conversions (e.g. to 6 places) before acceptance.
+ */
+export function fractionalScale(value: number): number {
+  if (!Number.isFinite(value) || value === 0) return 0;
+  const str = String(Math.abs(value));
+  if (str.includes("e") || str.includes("E")) {
+    const match = /^(-?\d+(?:\.\d+)?)[eE]([+-]?\d+)$/.exec(str);
+    if (!match) return Number.POSITIVE_INFINITY;
+    const mantissa = match[1] ?? "0";
+    const exponent = Number(match[2] ?? "0");
+    if (!Number.isFinite(exponent)) return Number.POSITIVE_INFINITY;
+    if (exponent >= 0) return 0;
+    const mantissaDecimals = mantissa.includes(".")
+      ? (mantissa.split(".")[1] ?? "").length
+      : 0;
+    return Math.abs(exponent) + mantissaDecimals;
+  }
+  const dot = str.indexOf(".");
+  return dot === -1 ? 0 : str.length - dot - 1;
 }
 
 function sameEventPayload(event: InventoryEvent, candidate: InventoryEventInput) {
