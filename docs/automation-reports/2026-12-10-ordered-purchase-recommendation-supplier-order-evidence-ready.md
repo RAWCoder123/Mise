@@ -26,7 +26,12 @@ already carry `supplier_order_id`.
 
 ## Soft-seq
 
-Alone-OK vs tip stacks through #1686. Does not re-open the rejected
+Superseded for merge by soft-seq ready cut stacked on tip **#1771**:
+`cursor/mise-ordered-purchase-recommendation-supplier-order-evidence-soft-seq-ready`
+(report `2026-12-20-ordered-purchase-recommendation-supplier-order-evidence-soft-seq-ready.md`).
+Do not also merge this alone-OK branch once the soft-seq PR lands.
+
+Alone-OK vs tip stacks through #1686 / #1771. Does not re-open the rejected
 approved-without-supplier_order_id tip. Soft contested merge: none.
 
 Leaves alone:
@@ -39,7 +44,7 @@ Leaves alone:
 ## Verification
 
 - `npm run typecheck`
-- focused suite
-- `npm test`
+- focused suite 4/4
+- `npm test` (1058 pass / 0 fail / 7 cancelled on soft-seq tip)
 - `npm run security:static` / `security:backend` / `design:static`
 - Docker unavailable for `npm run supabase:test` (pgTAP source committed, plan=8)
