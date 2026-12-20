@@ -13,7 +13,7 @@ const receiptInput: InventoryEventInput = {
   quantity: 2500,
   canonicalUnit: "g",
   effectiveAt: "2026-08-01T09:00:00.000Z",
-  source: "receiving",
+  source: "operator_receipt",
   sourceReference: null,
   reasonCode: null,
   clientEventId: "client-receipt-1",
@@ -36,6 +36,7 @@ test("in-memory inventory event recorder lists accepted events", async () => {
     clientEventId: "client-waste-1",
     idempotencyKey: "inventory:client-waste-1",
     quantity: 100,
+    reasonCode: "spoilage",
     metadata: {}
   });
 
@@ -106,9 +107,60 @@ test("mergeDeliveryHistoryEntries includes pending outbox receipts as syncing", 
   assert.equal(history[0]!.syncing, true);
   assert.equal(history[0]!.itemName, "Chicken thighs");
   assert.equal(history[0]!.note, "Still syncing");
+  assert.equal(history[0]!.sourceKind, "operator_receipt");
+  assert.equal(history[0]!.supplierName, null);
   assert.equal(history[1]!.syncing, false);
   assert.equal(history[1]!.clientEventId, "client-receipt-1");
   assert.equal(history[1]!.note, "Morning drop");
+  assert.equal(history[1]!.sourceKind, "operator_receipt");
+  assert.equal(history[1]!.supplierName, null);
+});
+
+test("mergeDeliveryHistoryEntries preserves operator and supplier receipt sources", async () => {
+  const { record, list } = createInMemoryInventoryEventRecorder({
+    actorUserId: "manager-1",
+    idFor: (candidate) => `server-${candidate.clientEventId}`,
+    now: () => "2026-08-01T09:05:00.000Z"
+  });
+
+  await record({
+    ...receiptInput,
+    source: "operator_receipt",
+    clientEventId: "client-operator",
+    idempotencyKey: "inventory:client-operator",
+    effectiveAt: "2026-08-01T08:00:00.000Z",
+    metadata: { note: "Walk-in cooler drop" }
+  });
+  await record({
+    ...receiptInput,
+    source: "supplier_delivery",
+    // Tip provenance requires a UUID delivery id on supplier_delivery receipts.
+    sourceReference: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    clientEventId: "client-order",
+    idempotencyKey: "inventory:client-order",
+    // Tip clock guard rejects future-dated ledger events (now is 09:05Z).
+    effectiveAt: "2026-08-01T09:00:00.000Z",
+    metadata: {
+      supplierName: "Fresh Poultry Supply",
+      supplierOrderId: "order-1",
+      note: "As ordered"
+    }
+  });
+
+  const events = list({ restaurantId: "restaurant-a", eventTypes: ["receipt"] });
+  const history = mergeDeliveryHistoryEntries({
+    events,
+    itemNames: new Map([["item-chicken", "Chicken thighs"]]),
+    queued: []
+  });
+
+  assert.equal(history.length, 2);
+  assert.equal(history[0]!.sourceKind, "supplier_delivery");
+  assert.equal(history[0]!.supplierName, "Fresh Poultry Supply");
+  assert.equal(history[0]!.note, "As ordered");
+  assert.equal(history[1]!.sourceKind, "operator_receipt");
+  assert.equal(history[1]!.supplierName, null);
+  assert.equal(history[1]!.note, "Walk-in cooler drop");
 });
 
 test("mergeDeliveryHistoryEntries dedupes pending entries already accepted", async () => {
