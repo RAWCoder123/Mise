@@ -86,7 +86,9 @@ test("transport maps oversized quantity ahead of the generic quantity matcher", 
 });
 
 test("pgTAP proves oversized ledger quantity fails closed", () => {
-  assert.match(pgTap, /select plan\(27\)/);
+  // Soft-seq tip already carried zero/future/far-past/waste/session guards;
+  // plan is derived from assertion call sites in the tip ledger pgTAP file (31).
+  assert.match(pgTap, /select plan\(31\)/);
   assert.match(pgTap, /manager-oversized-quantity-1/);
   assert.match(pgTap, /Inventory event quantity exceeds supported limits/);
   assert.match(
