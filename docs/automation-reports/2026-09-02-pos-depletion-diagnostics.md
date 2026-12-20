@@ -25,12 +25,18 @@ recipe units, or missing inventory items.
 - Alone-OK non-migration operator tip; composes with cash-refund diagnostics
   (#1559) and inventory prediction ready-cuts without schema conflict
 
+## Soft-seq ready cut (2026-12-20 09:00Z)
+- Soft-seq onto tip #1762 (`111e85d9`) as
+  `cursor/mise-pos-depletion-diagnostics-soft-seq-ready`
+- Report: `docs/automation-reports/2026-12-20-pos-depletion-diagnostics-soft-seq-ready.md`
+- Supersedes alone-OK #1613 and draft #359 once the soft-seq PR merges
+
 ## Proof
 - `npm run typecheck`
 - Focused: `tests/posDepletionDiagnostics.test.ts`,
   `tests/posDepletionDiagnosticsUi.test.ts` — **9/9** (**39** assertion call
   sites counted from source)
-- `npm test` — 692 total / 685 pass / 0 fail / 7 cancelled (inherited)
+- `npm test` — 1015 total / 1008 pass / 0 fail / 7 cancelled (soft-seq tip)
 - `npm run security:static`
 - `npm run security:backend`
 - `npm run design:static`
