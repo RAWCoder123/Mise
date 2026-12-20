@@ -49,10 +49,10 @@ Do not also merge those once this soft-seq PR merges.
 
 ## Verification
 
-- `npm run typecheck`
-- Focused: inventoryLedger / transport / identityLengthsMigration — see run log
+- `npm run typecheck` — passed
+- Focused: inventoryLedger / transport / identityLengthsMigration — **24/24**
 - pgTAP assertion call sites counted from source: **8** (matches `select plan(8)`)
-- `npm test` — see run log
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
+- `npm test` — 1002 total / 995 pass / 0 fail / 7 cancelled (inherited)
+- `npm run security:static` — passed
+- `npm run security:backend` — passed
+- `npm run design:static` — passed
