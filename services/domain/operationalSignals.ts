@@ -9,12 +9,35 @@ import {
 import { toDateKeyInTimeZone } from "../../utils/format.ts";
 import type { InsightPresentationDescriptor } from "../../types/presentation.ts";
 import {
+applyMinimumOrderQuantity,
+  coverageWithinLeadTime,
+  normalizeLeadTimeDays,
+  normalizeMinimumOrderQuantity
+} from "./inventoryOrderPolicy.ts";
+import {
+  coverageExceedsShelfLife,
+  normalizeShelfLifeDays
+} from "./inventoryShelfLifePolicy.ts";
+import {
+  effectiveReorderThreshold,
+  normalizeSafetyStock,
+  projectedAtOrBelowSafetyStock
+} from "./inventorySafetyStockPolicy.ts";
+import {
   recipeDemandKey,
   saleDemandKey,
   saleMatchesRecipe,
   saleRequiresVerifiedProviderIdentity,
   type VerifiedProviderSaleMapping
 } from "./providerSaleIdentity.ts";
+import {
+  coverageMissesNextDelivery,
+  daysUntilNextDelivery,
+  localMinutesInTimeZone,
+  normalizeDeliveryDays,
+  normalizeOrderCutoffMinutes,
+  type SupplierDeliverySchedule
+} from "./supplierDeliverySchedule.ts";
 
 export interface OperationalInventoryItem {
   id: string;
@@ -26,6 +49,12 @@ export interface OperationalInventoryItem {
   current_quantity: number;
   par_level: number;
   reorder_threshold: number;
+lead_time_days?: number;
+  minimum_order_quantity?: number;
+  /** Expected usable shelf life in whole days. 0 / omitted means not configured. */
+  shelf_life_days?: number;
+  /** Minimum on-hand buffer. 0 / omitted means unused. */
+  safety_stock?: number;
   /**
    * Row mutation time. Not physical-count evidence: it moves for policy, cost, and
    * supplier edits. Planning freshness comes from `inventoryLedgerEvents` instead.
@@ -107,6 +136,17 @@ export interface OperationalPlanningSnapshot {
   ledgerComplete?: boolean;
   /** Restaurant timezone, used to place a count inside the correct operating day. */
   timeZone?: string | null;
+  /**
+   * Optional supplier delivery schedules keyed by supplier id. Absent or empty
+   * schedules preserve pre-tip recommendation behavior.
+   */
+  supplierSchedules?: readonly OperationalSupplierSchedule[];
+}
+
+export interface OperationalSupplierSchedule {
+  supplierId: string;
+  deliveryDays?: readonly number[];
+  orderCutoffMinutes?: number | null;
 }
 
 export function calculateOperationalSignals(snapshot: OperationalPlanningSnapshot) {
@@ -134,6 +174,8 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
   );
   const handled = latestHandledByItem(snapshot.recommendationHistory);
   const learned = learnedQuantities(snapshot.recommendationHistory);
+  const schedulesBySupplier = supplierScheduleMap(snapshot.supplierSchedules);
+  const localMinutes = localMinutesInTimeZone(new Date(now), timeZone);
   const recommendations: OperationalRecommendation[] = [];
   const insights: OperationalInsight[] = [];
 
@@ -170,9 +212,31 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
         ? mappedTodayUsage
         : 0;
     const projectedQuantity = Math.max(0, finiteNonNegative(item.current_quantity) - todayUsage);
-    const threshold = finiteNonNegative(item.reorder_threshold);
+    const safetyStock = normalizeSafetyStock(item.safety_stock);
+    const threshold = effectiveReorderThreshold(item.reorder_threshold, safetyStock);
+    const leadTimeDays = normalizeLeadTimeDays(item.lead_time_days);
+    const minimumOrderQuantity = normalizeMinimumOrderQuantity(item.minimum_order_quantity);
     const isCritical = projectedQuantity <= 0;
     const isLow = !isCritical && projectedQuantity <= threshold;
+    const coverage = baselineUsage > 0 ? projectedQuantity / baselineUsage : null;
+    const leadTimeRisk =
+      !isCritical && !isLow && coverageWithinLeadTime(coverage, leadTimeDays);
+    const safetyStockRisk = projectedAtOrBelowSafetyStock(
+      projectedQuantity,
+      safetyStock,
+      item.reorder_threshold
+    );
+    const schedule = schedulesBySupplier.get(item.supplier_id);
+    const daysUntilDelivery = schedule
+      ? daysUntilNextDelivery({
+          operatingDate: snapshot.operatingDate,
+          deliveryDays: schedule.deliveryDays,
+          orderCutoffMinutes: schedule.orderCutoffMinutes,
+          localMinutes
+        })
+      : null;
+    const deliveryWindowRisk =
+      !isCritical && !isLow && coverageMissesNextDelivery(coverage, daysUntilDelivery);
     const suggested = Math.max(1, Math.ceil(finiteNonNegative(item.par_level) - projectedQuantity));
     const recentHandled = handled.get(item.id);
     // Only a newer verified physical count releases a handled recommendation;
@@ -181,17 +245,28 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
       ? verifiedCountSupersedes(itemCountEvidence, recentHandled.created_at)
       : false;
 
-    if ((isCritical || isLow) && (!recentHandled || recountedAfterHandling)) {
+    if (
+      (isCritical || isLow || leadTimeRisk || deliveryWindowRisk) &&
+      (!recentHandled || recountedAfterHandling)
+    ) {
       const learnedQuantity = boundedLearnedQuantity(
         learned.get(`${item.id}\u001f${canonicalInventoryUnit(item.unit)}`),
         suggested,
         item.par_level
       );
-      const quantity = learnedQuantity ?? suggested;
-      const coverage = baselineUsage > 0 ? projectedQuantity / baselineUsage : null;
-      const reason = coverage === null
-        ? `${item.item_name} is at or below its reorder level. Mise recommends restoring it to par.`
-        : `${item.item_name} has about ${round(coverage)} service days of projected coverage based on mapped demand.`;
+      const quantity = applyMinimumOrderQuantity(
+        learnedQuantity ?? suggested,
+        minimumOrderQuantity
+      );
+      const reason = safetyStockRisk
+        ? `${item.item_name} is at or below its ${round(safetyStock)} ${item.unit} safety stock. Mise recommends restoring it to par.`
+        : deliveryWindowRisk
+          ? `${item.item_name} has about ${round(coverage ?? 0)} service days of coverage, which may not last until the next ${item.supplier_name} delivery in ${daysUntilDelivery} day${daysUntilDelivery === 1 ? "" : "s"}.`
+          : leadTimeRisk && coverage !== null
+            ? `${item.item_name} has about ${round(coverage)} service days of projected coverage, at or below its ${leadTimeDays}-day supplier lead time.`
+            : coverage === null
+              ? `${item.item_name} is at or below its reorder level. Mise recommends restoring it to par.`
+              : `${item.item_name} has about ${round(coverage)} service days of projected coverage based on mapped demand.`;
       recommendations.push({
         restaurant_id: snapshot.restaurantId,
         inventory_item_id: item.id,
@@ -209,9 +284,23 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
         id: `insight_low_${item.id}`,
         restaurant_id: snapshot.restaurantId,
         insight_type: "inventory",
-        title: isCritical ? `${item.item_name} may run out today` : `${item.item_name} is below its normal level`,
+        title: isCritical
+          ? `${item.item_name} may run out today`
+          : safetyStockRisk
+            ? `${item.item_name} is at or below safety stock`
+            : deliveryWindowRisk
+              ? `${item.item_name} may not cover the next delivery window`
+              : leadTimeRisk
+                ? `${item.item_name} may not cover supplier lead time`
+                : `${item.item_name} is below its normal level`,
         description: `${item.item_name} is projected at ${round(projectedQuantity)} ${item.unit} after mapped POS demand.`,
-        why_it_matters: "This can interrupt prep or force an 86 mid-service.",
+        why_it_matters: safetyStockRisk
+          ? "The safety stock buffer is meant to absorb demand spikes and delivery delays."
+          : deliveryWindowRisk
+            ? "Waiting past the supplier delivery schedule can create a stockout gap before the next truck."
+            : leadTimeRisk
+              ? "Waiting until the reorder threshold may leave a stockout gap while the supplier delivers."
+              : "This can interrupt prep or force an 86 mid-service.",
         recommended_action: `Check the walk-in, then add ${quantity} ${item.unit} on the next ${item.supplier_name} ticket.`,
         severity: isCritical ? "urgent" : "warning",
         created_at: now,
@@ -223,30 +312,42 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
             unit: item.unit,
             supplierName: item.supplier_name,
             suggestedOrderQuantity: quantity,
-            status: isCritical ? "Critical" : "Low"
+            status: isCritical ? "Critical" : "Low",
+            ...(safetyStockRisk ? { safetyStock } : {})
           }
         }
       });
-    } else if (baselineUsage > 0 && projectedQuantity > baselineUsage * 3) {
-      insights.push({
-        id: `insight_overstock_${item.id}`,
-        restaurant_id: snapshot.restaurantId,
-        insight_type: "waste",
-        title: `${item.item_name} may be overstocked`,
-        description: `${round(projectedQuantity)} ${item.unit} is more than three service days of mapped demand.`,
-        why_it_matters: "Extra on hand can spoil or tie up cash before the next rush needs it.",
-        recommended_action: `Skip or trim the next ${item.item_name.toLowerCase()} order unless tonight’s sales stay hot.`,
-        severity: "info",
-        created_at: now,
-        presentation: {
-          code: "insight.rule.waste.overstock",
-          values: {
-            itemName: item.item_name,
-            quantity: projectedQuantity,
-            unit: item.unit
+    } else if (baselineUsage > 0) {
+      const coverage = projectedQuantity / baselineUsage;
+      const shelfLifeDays = normalizeShelfLifeDays(item.shelf_life_days);
+      const overstockedByShelfLife = coverageExceedsShelfLife(coverage, shelfLifeDays);
+      const overstockedByHeuristic = shelfLifeDays <= 0 && projectedQuantity > baselineUsage * 3;
+      if (overstockedByShelfLife || overstockedByHeuristic) {
+        insights.push({
+          id: `insight_overstock_${item.id}`,
+          restaurant_id: snapshot.restaurantId,
+          insight_type: "waste",
+          title: `${item.item_name} may be overstocked`,
+          description: overstockedByShelfLife
+            ? `${round(projectedQuantity)} ${item.unit} is about ${round(coverage)} service days of mapped demand, above the ${shelfLifeDays}-day shelf life.`
+            : `${round(projectedQuantity)} ${item.unit} is more than three service days of mapped demand.`,
+          why_it_matters: overstockedByShelfLife
+            ? "Projected coverage exceeds the configured shelf life, so spoilage risk is rising."
+            : "Extra on hand can spoil or tie up cash before the next rush needs it.",
+          recommended_action: `Skip or trim the next ${item.item_name.toLowerCase()} order unless tonight’s sales stay hot.`,
+          severity: "info",
+          created_at: now,
+          presentation: {
+            code: "insight.rule.waste.overstock",
+            values: {
+              itemName: item.item_name,
+              quantity: projectedQuantity,
+              unit: item.unit,
+              ...(overstockedByShelfLife ? { shelfLifeDays, daysCoverage: coverage } : {})
+            }
           }
-        }
-      });
+        });
+      }
     }
   }
 
@@ -351,7 +452,8 @@ export function buildRecommendationInserts(
     ledgerComplete?: boolean;
     timeZone?: string | null;
   } = {},
-  providerMappings: readonly VerifiedProviderSaleMapping[] = []
+  providerMappings: readonly VerifiedProviderSaleMapping[] = [],
+  supplierSchedules: readonly OperationalSupplierSchedule[] = []
 ) {
   return calculateOperationalSignals({
     restaurantId,
@@ -363,7 +465,8 @@ export function buildRecommendationInserts(
     inventoryLedgerEvents: countEvidence.inventoryLedgerEvents,
     ledgerComplete: countEvidence.ledgerComplete,
     timeZone: countEvidence.timeZone,
-    providerMappings
+    providerMappings,
+    supplierSchedules
   }).recommendations;
 }
 
@@ -378,7 +481,8 @@ export function buildInsightsFromData(
     ledgerComplete?: boolean;
     timeZone?: string | null;
   } = {},
-  providerMappings: readonly VerifiedProviderSaleMapping[] = []
+  providerMappings: readonly VerifiedProviderSaleMapping[] = [],
+  supplierSchedules: readonly OperationalSupplierSchedule[] = []
 ) {
   return calculateOperationalSignals({
     restaurantId,
@@ -390,8 +494,23 @@ export function buildInsightsFromData(
     inventoryLedgerEvents: countEvidence.inventoryLedgerEvents,
     ledgerComplete: countEvidence.ledgerComplete,
     timeZone: countEvidence.timeZone,
-    providerMappings
+    providerMappings,
+    supplierSchedules
   }).insights;
+}
+
+function supplierScheduleMap(
+  schedules: readonly OperationalSupplierSchedule[] | undefined
+): Map<string, SupplierDeliverySchedule> {
+  const result = new Map<string, SupplierDeliverySchedule>();
+  for (const entry of schedules ?? []) {
+    if (!entry?.supplierId || typeof entry.supplierId !== "string") continue;
+    result.set(entry.supplierId, {
+      deliveryDays: normalizeDeliveryDays(entry.deliveryDays),
+      orderCutoffMinutes: normalizeOrderCutoffMinutes(entry.orderCutoffMinutes)
+    });
+  }
+  return result;
 }
 
 function historicalDailyDemand(
