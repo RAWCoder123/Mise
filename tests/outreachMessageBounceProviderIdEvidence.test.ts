@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachMessageBounceProviderIdEvidence } from "../services/domain/outreachMessageBounceProviderIdEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261210140000_outreach_message_bounce_provider_id_evidence.sql";
+  "supabase/migrations/20261210210000_outreach_message_bounce_provider_id_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_message_bounce_provider_id_evidence.test.sql",

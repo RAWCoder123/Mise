@@ -33,16 +33,18 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite outreach-agent / outreach-webhook writers. History is
 -- never rewritten. Nothing is relaxed.
--- Alone-OK vs tip stacks through #1681, including outreach message
--- provider_message_id on sent/delivered (#1352) and suppressed (#1354 /
--- ready #1681), bounce/complaint sent_at (#1350) / approved_at (#1351) /
--- last_event_at (#1341 / ready #1666) / last_error (#1342), cancelled
--- last_error (#1357 / ready #1678), failed last_error (#1326 / ready
--- #1661), suppressed sent_at (#1355) / approved_at (#1356 / ready #1680),
--- and openai model_name (#1359 / ready #1679). Soft contested merge: fail
--- fixtures stamp sent_at, approved_at, last_event_at, and non-blank
--- last_error so #1350 / #1351 / #1341 / #1342 / #1666 do not shadow this
--- tip's exact error; suppressed leave-alone stamps provider_message_id,
+-- Soft-seq onto tip #1773 / ready #1686 bounce/complaint sent_at. Alone-OK
+-- vs tip stacks through #1773, including bounce/complaint sent_at
+-- (#1350 / ready #1686 / soft-seq #1773), provider_message_id on
+-- sent/delivered (#1352) and suppressed (#1354 / ready #1681),
+-- bounce/complaint approved_at (#1351) / last_event_at (#1341 / ready
+-- #1666) / last_error (#1342), cancelled last_error (#1357 / ready
+-- #1678), failed last_error (#1326 / ready #1661), suppressed sent_at
+-- (#1355) / approved_at (#1356 / ready #1680), and openai model_name
+-- (#1359 / ready #1679). Soft contested merge: fail fixtures stamp
+-- sent_at, approved_at, last_event_at, and non-blank last_error so
+-- #1773 / #1350 / #1351 / #1341 / #1342 / #1666 do not shadow this tip's
+-- exact error; suppressed leave-alone stamps provider_message_id,
 -- sent_at, approved_at, last_error, and last_event_at for #1681 / #1355 /
 -- #1680 / #1341 / #1342 / #1666; cancelled leave-alone stamps last_error
 -- for #1357 / #1678; webhook UPDATE sent bases stamp provider_message_id,
@@ -50,6 +52,8 @@
 -- Leave sent / delivered without provider_message_id under #1352. Leave
 -- cancelled / failed / send_unknown alone for provider identity. Leave
 -- deterministic_fallback openai model_name alone under #1679.
+-- Migration renamed 20261210140000 → 20261210210000 past tip
+-- 20261210200000 bounce/complaint sent_at.
 
 create or replace function private.enforce_outreach_message_bounce_provider_id_evidence()
 returns trigger
