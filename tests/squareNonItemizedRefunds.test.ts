@@ -10,7 +10,7 @@ import {
 } from "../supabase/functions/_shared/square.ts";
 
 const migration = readFileSync(
-  "supabase/migrations/20261205130000_square_non_itemized_refund_attention.sql",
+  "supabase/migrations/20261207210000_square_non_itemized_refund_attention.sql",
   "utf8",
 );
 const syncPos = readFileSync("supabase/functions/sync-pos-sales/index.ts", "utf8");
