@@ -8,7 +8,7 @@ import {
 } from "../services/domain/inventoryCountAuthority";
 
 const migration = readFileSync(
-  "supabase/migrations/20260902220000_pos_sales_sold_at.sql",
+  "supabase/migrations/20261126210000_pos_sales_sold_at.sql",
   "utf8"
 );
 
