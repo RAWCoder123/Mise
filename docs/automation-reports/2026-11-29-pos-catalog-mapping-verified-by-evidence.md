@@ -2,7 +2,10 @@
 
 Date: 2026-11-29  
 Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-pos-catalog-mapping-verified-by-evidence-main`
+Branch: `cursor/mise-pos-catalog-mapping-verified-by-evidence-main`  
+**Superseded by soft-seq ready cut** on
+`cursor/mise-pos-catalog-mapping-verified-by-evidence-soft-seq-ready`
+(stacked on tip #1798). Do not also merge this alone-OK tip.
 
 ## Gap
 
