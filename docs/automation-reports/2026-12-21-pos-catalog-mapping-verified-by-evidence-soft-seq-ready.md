@@ -51,11 +51,15 @@ Soft contested fixtures:
 
 ## Verification
 
-- `npm run typecheck` — pending in this cut commit; recorded after focused run
-- Focused: `tests/posCatalogMappingVerifiedByEvidence.test.ts`
+- `npm run typecheck` — passed
+- Focused: `tests/posCatalogMappingVerifiedByEvidence.test.ts` — **5/5**
 - Assertion call sites from source (TS `assert.*`): **33**
 - pgTAP plan from source: **9** (assertion call sites: **9**)
-- `npm test` / security gates — recorded in follow-up verification commit
+- `npm test` — 1179 total / 1172 pass / 0 fail / 7 cancelled
+  (inherited `recalculationCycles.test.ts` timeout-harness cancellations;
+  unrelated to this tip; same pattern as prior soft-seq tips)
+- `npm run security:static` / `security:backend` / `design:static` — passed
+- Docker unavailable for `npm run supabase:test` (pgTAP source committed, plan=9)
 
 ## Supersedes
 
