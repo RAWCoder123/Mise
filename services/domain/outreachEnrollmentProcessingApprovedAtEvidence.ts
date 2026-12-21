@@ -7,10 +7,11 @@
  * legitimately leave it null until a later lead-approval UPDATE stamps the
  * timestamp (and webhook reply paths may leave it null forever). Soft table
  * constraints do not require `approved_at` when `status` claims `processing`.
- * Tip #1338 / ready #1668 close null `approved_at` on ready / contacted /
- * completed INSERT only; tips #1335 / #1336 close null `claimed_at` /
- * `claimed_from_status` on processing INSERT only. Processing approval-time
- * inserts remain unconstrained on current main and on those tips.
+ * Tip #1786 / alone-OK #1668 close null `approved_at` on ready / contacted /
+ * completed INSERT only; tips #1672 / #1673 (drafts #1335 / #1336) close null
+ * `claimed_at` / `claimed_from_status` on processing INSERT only. Processing
+ * approval-time inserts remain unconstrained on tip #1788 until this tip
+ * lands.
  *
  * Hosted lead approval stamps `approved_at` on UPDATE while status is still
  * `queued`. Claim selection already requires `enrollment.approved_at is not
@@ -28,17 +29,15 @@
  * outreach-agent / outreach-webhook writers, or require approval time when
  * status is still queued / awaiting_review or already ready / contacted /
  * completed / replied / interested / not_interested / suppressed. Ready /
- * contacted / completed approval-time inserts stay with tip #1338 / ready
- * #1668. Orthogonal to tip stacks through #1670, including outreach
- * enrollment ready/contacted/completed approved_at (#1338 / #1668),
- * processing claimed_at / claimed_from_status (#1335/#1336), completed
- * last_sent_at (#1334 / #1670), and outreach message tips through #1667.
+ * contacted / completed approval-time inserts stay with tip #1786 / alone-OK
+ * #1668. Soft-seq onto tip #1788 (outreach enrollment completed last_sent_at).
  * Soft contested merge: stamp claimed_at / claimed_from_status on processing
- * fixtures so this tip coexists with #1335/#1336; stamp approved_at on the
- * sibling ready fixture so this tip coexists with #1668; leave
- * awaiting_review alone — that status precedes lead approval. Leave replied /
- * interested / not_interested alone — webhook can reply from queued without a
- * prior approval stamp.
+ * fixtures so this tip coexists with #1672 / #1673; stamp approved_at on the
+ * sibling ready fixture so this tip coexists with tip #1786 / alone-OK #1668;
+ * leave awaiting_review alone — that status precedes lead approval. Leave
+ * replied / interested / not_interested alone — webhook can reply from queued
+ * without a prior approval stamp. Tip stacks through #1788 already include
+ * enrollment approved_at and contacted/completed last_sent_at.
  */
 
 export type OutreachEnrollmentProcessingApprovedAtStatus =

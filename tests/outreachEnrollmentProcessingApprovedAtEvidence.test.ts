@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachEnrollmentProcessingApprovedAtEvidence } from "../services/domain/outreachEnrollmentProcessingApprovedAtEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261210030000_outreach_enrollment_processing_approved_at_evidence.sql";
+  "supabase/migrations/20261210340000_outreach_enrollment_processing_approved_at_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_enrollment_processing_approved_at_evidence.test.sql",
@@ -125,7 +125,7 @@ test("additive migration pins the BEFORE INSERT processing approved_at guard wit
   );
   assert.match(migration, /new\.status = 'processing'/);
   assert.match(migration, /new\.approved_at is null/);
-  // Ready/contacted/completed remain #1668's boundary; this tip must not absorb them.
+  // Ready/contacted/completed remain tip #1786 / #1668's boundary; this tip must not absorb them.
   assert.doesNotMatch(migration, /new\.status = 'ready'/);
   assert.doesNotMatch(migration, /new\.status = 'contacted'/);
   assert.doesNotMatch(migration, /new\.status = 'completed'/);
@@ -181,7 +181,7 @@ test("pgTAP plan equals assertion call sites and covers null approval insert plu
   assert.match(pgTap, /processing status without approved_at/);
   assert.match(pgTap, /INSERT-only tip/);
   assert.match(pgTap, /pg_temp\.error_of/);
-  // Soft-seq stamps for #1335/#1336 and #1668 coexistence.
+  // Soft-seq stamps for #1672/#1673 and tip #1786 / alone-OK #1668 coexistence.
   assert.match(pgTap, /Soft-seq: stamp claimed_at \/ claimed_from_status on processing null-reject/);
   assert.match(pgTap, /Soft-seq: stamp claimed_at \/ claimed_from_status on processing success/);
   assert.match(pgTap, /Soft-seq: stamp approved_at on sibling ready fixture/);

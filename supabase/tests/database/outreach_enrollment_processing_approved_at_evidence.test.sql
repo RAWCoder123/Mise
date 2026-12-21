@@ -106,7 +106,7 @@ insert into public.outreach_leads (
   );
 
 -- Soft-seq: stamp claimed_at / claimed_from_status on processing null-reject
--- so #1335 / #1336 do not fire first with a different error.
+-- so #1672 / #1673 do not fire first with a different error.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_enrollments (
@@ -125,7 +125,7 @@ select is(
 );
 
 -- Soft-seq: stamp claimed_at / claimed_from_status on processing success for
--- coexistence with #1335 / #1336.
+-- coexistence with #1672 / #1673.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_enrollments (
@@ -159,7 +159,8 @@ select is(
   'direct outreach_enrollments insert can open queued without approval time'
 );
 
--- Soft-seq: stamp approved_at on sibling ready fixture for #1668 coexistence.
+-- Soft-seq: stamp approved_at on sibling ready fixture for tip #1786 /
+-- alone-OK #1668 coexistence.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_enrollments (
@@ -240,7 +241,7 @@ select is(
 );
 
 -- Soft-seq: stamp claimed_at / claimed_from_status on explicit-null approved_at
--- reject for #1335 / #1336 coexistence.
+-- reject for #1672 / #1673 coexistence.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_enrollments (
