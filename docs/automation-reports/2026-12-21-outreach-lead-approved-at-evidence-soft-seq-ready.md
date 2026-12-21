@@ -50,9 +50,9 @@ Alone soft contested fixtures already stamp coexistence evidence:
 
 - `npm run typecheck` — passed
 - Focused: `tests/outreachLeadApprovedAtEvidence.test.ts` — **4/4**
-- Assertion call sites from source (TS `assert.*`): counted at verification
+- Assertion call sites from source (TS `assert.*`): **40**
 - pgTAP plan from source: **9** (assertion call sites: **9**)
-- `npm test` — recorded at verification
+- `npm test` — 1122 total / 1115 pass / 0 fail / 7 cancelled
 - `npm run security:static` / `security:backend` / `design:static` — passed
 - Docker unavailable for `npm run supabase:test` (pgTAP source committed, plan=9)
 
