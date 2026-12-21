@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachMessageOpenaiModelEvidence } from "../services/domain/outreachMessageOpenaiModelEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261210110000_outreach_message_openai_model_evidence.sql";
+  "supabase/migrations/20261210270000_outreach_message_openai_model_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_message_openai_model_evidence.test.sql",

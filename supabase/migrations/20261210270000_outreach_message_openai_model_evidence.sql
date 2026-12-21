@@ -26,8 +26,9 @@
 -- #1352/#1328/#1663/#1337/#1665. Leave failed/send_unknown under #1326/#1661;
 -- leave bounced/complained/suppressed under #1342; leave cancelled last_error
 -- under #1357/#1678. Leave deterministic_fallback alone (intentionally null
--- model_name). Ready re-cut of draft #1359. Forward-dated past
--- 20261210100000 outreach message cancelled last_error tip.
+-- model_name). Ready re-cut of draft #1359. Soft-seq forward-dated past tip
+-- 20261210260000 outreach campaign paused activated_at evidence
+-- (and alone 20261210110000 / cancelled last_error 20261210100000).
 
 create or replace function private.enforce_outreach_message_openai_model_evidence()
 returns trigger
