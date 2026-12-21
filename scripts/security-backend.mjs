@@ -50,7 +50,12 @@ const restaurantOwnedTables = new Set([
   "recalculation_runs",
   "inventory_count_sessions",
   "inventory_count_lines",
-  "purchase_lines"
+  "purchase_lines",
+  "storage_locations",
+  "inventory_location_balances",
+  "purchase_line_item_links",
+  "purchase_line_credit_attachments",
+  "purchase_line_item_key_aliases"
 ]);
 
 const tenantAuthorizationTables = new Set(["restaurant_memberships"]);
@@ -165,7 +170,12 @@ const selectOnlyAuthenticatedTables = new Set([
   "setup_attachments",
   "inventory_count_sessions",
   "inventory_count_lines",
-  "purchase_lines"
+  "purchase_lines",
+  "storage_locations",
+  "inventory_location_balances",
+  "purchase_line_item_links",
+  "purchase_line_credit_attachments",
+  "purchase_line_item_key_aliases"
 ]);
 
 runRequired("Running existing static security checks...", process.execPath, ["scripts/security-static.mjs"]);
