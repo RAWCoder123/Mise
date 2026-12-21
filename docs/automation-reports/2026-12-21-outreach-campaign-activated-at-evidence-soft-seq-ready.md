@@ -49,7 +49,7 @@ coexistence.
 - Focused: `tests/outreachCampaignActivatedAtEvidence.test.ts` — **4/4**
 - Assertion call sites from source (TS `assert.*`): **33**
 - pgTAP plan from source: **9** (assertion call sites: **9**)
-- `npm test` — see commit evidence
+- `npm test` — 1089 total / 1082 pass / 0 fail / 7 cancelled
 - `npm run security:static` / `security:backend` / `design:static` — passed
 - Docker unavailable for `npm run supabase:test` (pgTAP source committed, plan=9)
 
