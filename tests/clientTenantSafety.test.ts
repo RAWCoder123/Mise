@@ -22,7 +22,10 @@ test("operational screens reject late requests and render only active-restaurant
     inventoryDetail: source("app/inventory/[id].tsx"),
     orderDetail: source("app/orders/[id].tsx"),
     restaurantMemory: source("app/more/restaurant-memory.tsx"),
+    posDepletion: source("app/more/pos-depletion.tsx"),
     logDelivery: source("app/more/log-delivery.tsx"),
+    purchaseLineEntry: source("app/more/purchase-line-entry.tsx"),
+    purchaseLineCorrection: source("app/more/purchase-line-correction.tsx"),
     createTask: source("app/more/create-task.tsx")
   };
 
@@ -55,8 +58,13 @@ test("operational screens reject late requests and render only active-restaurant
   assert.match(screens.autonomy, /hubReady\s*\?\s*rules\s*:\s*\[\]/);
   assert.match(screens.autonomy, /presentRestaurantScopedHubActionsEditable/);
   assert.match(screens.restaurantMemory, /hubReady\s*\?\s*memories\s*:\s*\[\]/);
+  assert.match(screens.posDepletion, /hubReady\s*\?\s*diagnostics\s*:\s*null/);
   assert.match(screens.logDelivery, /hubReady\s*\?\s*items\s*:\s*\[\]/);
   assert.match(screens.logDelivery, /hubReady\s*\?\s*history\s*:\s*\[\]/);
+  assert.match(screens.purchaseLineEntry, /hubReady\s*\?\s*suppliers\s*:\s*\[\]/);
+  assert.match(screens.purchaseLineEntry, /presentRestaurantScopedHubActionsEditable/);
+  assert.match(screens.purchaseLineCorrection, /hubReady\s*\?\s*history\s*:\s*\[\]/);
+  assert.match(screens.purchaseLineCorrection, /presentRestaurantScopedHubActionsEditable/);
   assert.match(screens.pos, /visibleIntegration/);
   assert.match(screens.pos, /presentRestaurantScopedHubActionsEditable/);
   assert.match(screens.createTask, /presentRestaurantScopedHubActionsEditable/);
