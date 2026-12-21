@@ -22,8 +22,8 @@ expiry index. Client and service_role DML are already revoked.
 - Domain helper `validateSquareOauthFailedAtEvidence`
   (`missing_failed_at`)
 - Additive migration
-  `20261209150000_square_oauth_failed_at_evidence.sql`
-  (forward-dated past `20261209140000` Gmail OAuth failed_at tip)
+  `20261210430000_square_oauth_failed_at_evidence.sql`
+  (soft-seq renamed past tip `20261210420000` Gmail OAuth failed_at)
 - BEFORE INSERT tip only — intentionally **no** NOT NULL /
   failure_code-implies-failed_at CHECK
 - Does not rewrite Square OAuth begin / fail / complete writers
