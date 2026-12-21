@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachLeadVerifiedAtEvidence } from "../services/domain/outreachLeadVerifiedAtEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261210090000_outreach_lead_verified_at_evidence.sql";
+  "supabase/migrations/20261210290000_outreach_lead_verified_at_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_lead_verified_at_evidence.test.sql",
