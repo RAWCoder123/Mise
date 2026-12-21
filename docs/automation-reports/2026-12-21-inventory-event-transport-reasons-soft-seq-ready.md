@@ -33,11 +33,14 @@ Soft-seq ready-cut of alone-OK **#1689** (draft **#1103**) onto tip **#1780**
 
 ## Verification
 
-- Assertion call sites from source (focused TS `assert.*`): see run notes
-- `npm run typecheck`
-- focused: `inventoryEventTransport`, `inventoryEventTransportReasonsUi`
-- `npm test`
-- `npm run security:static` / `security:backend` / `design:static`
+- Assertion call sites from source (focused TS `assert.*` in
+  `inventoryEventTransport.test.ts` + `inventoryEventTransportReasonsUi.test.ts`):
+  **44**
+- `npm run typecheck` — passed
+- focused transport + UI — **10/10**
+- `npm test` — 1106 total / 1099 pass / 0 fail / 7 cancelled (inherited
+  `withTimeout` flakiness; unchanged by this tip)
+- `npm run security:static` / `security:backend` / `design:static` — passed
 
 ## Close when merged
 
