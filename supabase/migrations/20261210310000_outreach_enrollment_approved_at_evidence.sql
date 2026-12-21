@@ -28,15 +28,16 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite outreach-agent / outreach-webhook writers. History is never
 -- rewritten. Nothing is relaxed.
--- Alone-OK vs tip stacks through #1667, including outreach enrollment
--- contacted/completed last_sent_at (#1333/#1334), processing claimed_at /
--- claimed_from_status (#1335/#1336), and outreach message approved_at
--- (#1337 / ready #1665). Soft contested merge: stamp last_sent_at on
--- contacted / completed null-reject fixtures so this tip coexists with
--- #1333 / #1334; those tips' contacted / completed success fixtures and
--- sibling ready fixtures that omit approved_at need the approval timestamp
--- once this lands. Leave replied / interested / not_interested alone —
--- webhook can reply from queued without a prior approval stamp.
+-- Soft-seq onto tip #1785 (outreach lead post-funnel approved_at evidence).
+-- Ready re-cut of alone-OK #1668 / draft #1338. Forward-dated past tip
+-- 20261210300000 outreach lead approved_at evidence. Soft contested merge:
+-- stamp last_sent_at on contacted / completed null-reject fixtures so this
+-- tip coexists with alone-OK #1669 / #1670 (draft #1333 / #1334); those
+-- tips' contacted / completed success fixtures and sibling ready fixtures
+-- that omit approved_at need the approval timestamp once this lands.
+-- Leave replied / interested / not_interested alone — webhook can reply
+-- from queued without a prior approval stamp. Tip stacks through #1785
+-- are leads / messages / campaigns / inventory; no enrollment evidence yet.
 
 create or replace function private.enforce_outreach_enrollment_approved_at_evidence()
 returns trigger
