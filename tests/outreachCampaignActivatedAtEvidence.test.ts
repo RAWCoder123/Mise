@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachCampaignActivatedAtEvidence } from "../services/domain/outreachCampaignActivatedAtEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261210160000_outreach_campaign_activated_at_evidence.sql";
+  "supabase/migrations/20261210250000_outreach_campaign_activated_at_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_campaign_activated_at_evidence.test.sql",
