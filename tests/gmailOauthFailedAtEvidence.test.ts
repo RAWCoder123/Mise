@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateGmailOauthFailedAtEvidence } from "../services/domain/gmailOauthFailedAtEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261209140000_gmail_oauth_failed_at_evidence.sql";
+  "supabase/migrations/20261210420000_gmail_oauth_failed_at_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/gmail_oauth_failed_at_evidence.test.sql",
