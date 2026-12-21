@@ -21,9 +21,10 @@
  * status-implies-timestamp CHECK (that would expand beyond this INSERT-only
  * tip boundary), rewrite outreach-agent writers, or require activation time
  * when status is still draft / paused / completed. Soft-seq onto tip stacks
- * through #1777. Soft contested merge: leave paused without `activated_at`
- * to tip #1343; paused leave-alone already stamps `approved_at` for tip
- * #1349 coexistence. Create writers stay draft-only. UPDATE escapes remain
+ * through #1778 with stacked #1685. Soft contested merge: stamp
+ * `activated_at` on paused leave-alone for coexistence with tip #1685;
+ * paused leave-alone already stamps `approved_at` for tip #1349
+ * coexistence. Create writers stay draft-only. UPDATE escapes remain
  * allowed (INSERT-only).
  */
 

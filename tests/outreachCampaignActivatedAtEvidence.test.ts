@@ -153,8 +153,8 @@ test("pgTAP plan equals assertion call sites and covers null activate insert plu
   assert.match(pgTap, /active status without activated_at/);
   assert.match(pgTap, /INSERT-only tip/);
   assert.match(pgTap, /pg_temp\.error_of/);
-  // Soft-seq: paused leave-alone stays owned by #1343 (no activated_at) while
-  // already stamping approved_at for #1349 coexistence.
-  assert.match(pgTap, /mint paused without activated_at/);
-  assert.match(pgTap, /Soft contested merge with tip #1343/);
+  // Soft-seq: paused leave-alone stamps activated_at for stacked #1685
+  // coexistence while already stamping approved_at for #1349.
+  assert.match(pgTap, /mint paused with activated_at under stacked #1685/);
+  assert.match(pgTap, /Soft contested merge with tip #1685/);
 });

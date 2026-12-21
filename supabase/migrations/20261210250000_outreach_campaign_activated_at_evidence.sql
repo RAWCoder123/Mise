@@ -24,8 +24,9 @@
 -- Does not rewrite outreach-agent writers. History is never rewritten.
 -- Nothing is relaxed.
 -- Soft-seq ready cut of alone-OK #1684 / draft #1332 onto tip #1777.
--- Soft contested merge: leave paused without activated_at to tip #1343;
--- paused leave-alone already stamps approved_at for tip #1349 coexistence.
+-- Soft contested merge with stacked #1685: stamp activated_at on paused
+-- leave-alone for coexistence; paused leave-alone already stamps
+-- approved_at for tip #1349 coexistence.
 -- Forward-dated past tip 20261210240000 outreach message suppressed
 -- approved_at evidence.
 

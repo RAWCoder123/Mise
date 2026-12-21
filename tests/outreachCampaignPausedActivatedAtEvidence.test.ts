@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachCampaignPausedActivatedAtEvidence } from "../services/domain/outreachCampaignPausedActivatedAtEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261210170000_outreach_campaign_paused_activated_at_evidence.sql";
+  "supabase/migrations/20261210260000_outreach_campaign_paused_activated_at_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_campaign_paused_activated_at_evidence.test.sql",
@@ -159,7 +159,7 @@ test("pgTAP plan equals assertion call sites and covers null paused insert plus 
   assert.match(pgTap, /paused status without activated_at/);
   assert.match(pgTap, /INSERT-only tip/);
   assert.match(pgTap, /pg_temp\.error_of/);
-  // Soft-seq: active leave-alone stamps activated_at for #1684 coexistence.
+  // Soft-seq: active leave-alone stamps activated_at for #1778 / #1684 coexistence.
   assert.match(pgTap, /Soft contested merge with tip #1684/);
   assert.match(pgTap, /mint active with activated_at under this tip/);
 });

@@ -88,10 +88,10 @@ select is(
 );
 
 -- Soft CHECK requires approved_at when status = 'active'. Soft contested merge with tip #1684:
--- stamp activated_at on active leave-alone so #1684 does not shadow this tip's
--- leave-alone when both land alongside this INSERT-only tip. Active without
--- activated_at remains owned by #1684; this tip only proves active with
--- activation time remains outside its paused fail boundary.
+-- stamp activated_at on active leave-alone so tip #1778 / #1684 does not shadow
+-- this tip's leave-alone when both land alongside this INSERT-only tip. Active
+-- without activated_at remains owned by #1778 / #1684; this tip only proves
+-- active with activation time remains outside its paused fail boundary.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_campaigns (

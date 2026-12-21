@@ -24,11 +24,12 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite outreach-agent writers. History is never rewritten.
 -- Nothing is relaxed.
--- Ready re-cut of draft #1343 onto origin/main. Alone-OK vs tip stacks through
--- #1684. Soft contested merge: stamp activated_at on active leave-alone for
--- tip #1684 coexistence; paused fixtures already stamp approved_at for tip
--- #1349. Forward-dated past 20261210160000 outreach campaign active
--- activated_at tip.
+-- Soft-seq ready cut of alone-OK #1685 / draft #1343 onto tip #1778.
+-- Soft contested merge: stamp activated_at on active leave-alone for tip
+-- #1778 / #1684 coexistence; stamp activated_at on tip #1778 paused
+-- leave-alone so stacked paused guard does not fail tip fixtures; paused
+-- fixtures already stamp approved_at for tip #1349. Forward-dated past tip
+-- 20261210250000 outreach campaign active activated_at evidence.
 
 create or replace function private.enforce_outreach_campaign_paused_activated_at_evidence()
 returns trigger

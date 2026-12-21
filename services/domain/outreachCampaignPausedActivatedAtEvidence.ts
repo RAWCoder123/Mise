@@ -25,11 +25,12 @@
  * status-implies-timestamp CHECK (that would also force activation time on
  * UPDATE paths outside this tip's INSERT boundary and block legitimate draft /
  * completed rows), rewrite outreach-agent writers, or require activation time
- * when status is still draft / active / completed. Ready re-cut of draft
- * #1343 onto origin/main. Alone-OK vs tip stacks through #1684. Soft contested
- * merge: stamp `activated_at` on active leave-alone for coexistence with tip
- * #1684; paused fixtures already stamp `approved_at` for tip #1349. Leave
- * draft / completed alone. UPDATE escapes remain allowed (INSERT-only).
+ * when status is still draft / active / completed. Soft-seq onto tip stacks
+ * through #1778. Soft contested merge: stamp `activated_at` on active
+ * leave-alone for coexistence with tip #1778 / #1684; tip #1778 paused
+ * leave-alone also stamps `activated_at` once this tip stacks; paused
+ * fixtures already stamp `approved_at` for tip #1349. Leave draft /
+ * completed alone. UPDATE escapes remain allowed (INSERT-only).
  */
 
 export type OutreachCampaignPausedActivatedAtStatus =

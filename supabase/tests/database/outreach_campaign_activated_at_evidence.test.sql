@@ -90,14 +90,17 @@ select is(
   'direct outreach_campaigns insert can open draft without activation time'
 );
 
--- Soft contested merge with tip #1343 / tip #1349: leave paused without
--- activated_at under #1343 ownership; stamp approved_at so #1349 does not
--- shadow this tip's leave-alone when both land alongside this INSERT-only tip.
+-- Soft contested merge with tip #1685 / tip #1349: stamp activated_at on paused
+-- leave-alone so stacked #1685 does not fail this tip's leave-alone; stamp
+-- approved_at so #1349 does not shadow this tip's leave-alone when both land
+-- alongside this INSERT-only tip. Paused without activated_at remains owned by
+-- #1685; this tip only proves paused with activation time remains outside its
+-- active fail boundary.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_campaigns (
       id, name, sender_name, sender_email, reply_to, company_postal_address,
-      audience_description, value_proposition, status, approved_at
+      audience_description, value_proposition, status, approved_at, activated_at
     ) values (
       'd0000000-0000-4000-8000-000000000004',
       'Outreach Activated-At Evidence Paused',
@@ -108,11 +111,12 @@ select is(
       'Independent restaurants that need inventory ops',
       'Calm operating intelligence for independent restaurants',
       'paused',
+      now(),
       now()
     )
   $sql$),
   null,
-  'direct outreach_campaigns insert can mint paused without activated_at'
+  'direct outreach_campaigns insert can mint paused with activated_at under stacked #1685'
 );
 
 select is(
