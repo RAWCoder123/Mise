@@ -23,13 +23,16 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite outreach-agent / outreach-webhook writers. History is never
 -- rewritten. Nothing is relaxed.
--- Alone-OK vs tip stacks through #1677. Soft contested merge: stamp
--- provider_message_id, sent_at, and approved_at on sent leave-alone for
--- #1352/#1328/#1663/#1337/#1665; stamp last_error and last_event_at on failed
--- leave-alone for #1326/#1661/#1341/#1666. Leave failed / send_unknown under
--- #1326/#1661. Leave bounced / complained / suppressed under #1342.
--- Ready re-cut of draft #1357. Forward-dated past 20261210090000 outreach lead
--- verified_at tip.
+-- Soft-seq onto tip #1782 (openai model evidence). Soft contested merge: stamp
+-- provider_message_id, sent_at, and approved_at on sent leave-alone for tip
+-- stacks through #1775/#1776/#1777; stamp last_error and last_event_at on
+-- failed leave-alone for #1773/#1774 and tip failed/send_unknown evidence.
+-- Leave failed / send_unknown under tip #1326/#1661 lineage. Leave bounced /
+-- complained / suppressed under tip #1342 lineage. Campaign fixtures stay
+-- draft so tip activated_at tips (#1778/#1779) do not fire. Message fixtures
+-- use deterministic_fallback so tip openai model tip (#1782) does not fire.
+-- Ready re-cut of alone-OK #1678 / draft #1357. Forward-dated past tip
+-- 20261210270000 openai model evidence.
 
 create or replace function private.enforce_outreach_message_cancelled_error_evidence()
 returns trigger

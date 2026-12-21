@@ -21,12 +21,13 @@
  * rewrite outreach-agent / outreach-webhook writers, or require cancellation
  * evidence when status is still draft / approved / sending / sent / delivered
  * / failed / send_unknown or already bounced / complained / suppressed.
- * Alone-OK vs tip stacks through #1677. Soft contested merge: stamp
+ * Soft-seq onto tip #1782. Soft contested merge: stamp
  * `provider_message_id`, `sent_at`, and `approved_at` on sent leave-alone for
- * #1352/#1328/#1663/#1337/#1665; stamp `last_error` and `last_event_at` on
- * failed leave-alone for #1326/#1661/#1341/#1666. Leave failed / send_unknown
- * under #1326/#1661; leave bounced / complained / suppressed under #1342.
- * Ready re-cut of draft #1357.
+ * tip stacks through #1775/#1776/#1777; stamp `last_error` and
+ * `last_event_at` on failed leave-alone for tip failed/bounce evidence.
+ * Leave failed / send_unknown under tip #1326/#1661 lineage; leave bounced /
+ * complained / suppressed under tip #1342 lineage. Ready re-cut of alone-OK
+ * #1678 / draft #1357.
  */
 
 export type OutreachMessageCancelledErrorStatus =
