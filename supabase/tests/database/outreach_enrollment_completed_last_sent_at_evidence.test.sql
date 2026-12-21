@@ -156,23 +156,25 @@ select is(
   'direct outreach_enrollments insert can open queued without send time'
 );
 
--- Soft-seq: stamp approved_at on sibling contacted fixture for #1668
--- coexistence. Contacted-without-last_sent_at remains #1669's boundary under
--- this tip (soft contested when that tip is also applied).
+-- Soft-seq: stamp approved_at and last_sent_at on sibling contacted fixture
+-- for tip #1786 / alone-OK #1668 and tip #1787 / alone-OK #1669 coexistence.
+-- Contacted-without-last_sent_at is tip #1787's boundary; this tip leaves
+-- contacted alone once soft contested stamps are present.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_enrollments (
-      id, campaign_id, lead_id, status, approved_at
+      id, campaign_id, lead_id, status, approved_at, last_sent_at
     ) values (
       'e1000000-0000-4000-8000-000000000204',
       'e1000000-0000-4000-8000-000000000001',
       'e1000000-0000-4000-8000-000000000104',
       'contacted',
+      now(),
       now()
     )
   $sql$),
   null,
-  'direct outreach_enrollments insert can mint contacted without last_sent_at under this tip'
+  'direct outreach_enrollments insert can mint contacted with soft-seq send and approval stamps'
 );
 
 -- Soft-seq: stamp approved_at on sibling ready fixture for #1668 coexistence.

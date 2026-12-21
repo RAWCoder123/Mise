@@ -6,10 +6,10 @@
  * awaiting_review / ready / processing / suppressed / attention_required rows
  * legitimately leave it null until a later send UPDATE stamps the timestamp.
  * Soft table constraints do not require `last_sent_at` when `status` claims
- * `completed`. Tip #1333 / ready #1669 close the contacted INSERT gap only;
- * tip #1668 / draft #1338 close null `approved_at` on ready/contacted/completed
- * INSERT only. Completed inserts remain unconstrained on current main and on
- * those tips.
+ * `completed`. Tip #1787 / alone-OK #1669 close the contacted INSERT gap only;
+ * tip #1786 / alone-OK #1668 close null `approved_at` on ready/contacted/
+ * completed INSERT only. Completed inserts remain unconstrained on tip #1787
+ * until this tip lands.
  *
  * Hosted send transitions already stamp `last_sent_at` when UPDATEing into
  * `completed` after the final follow-up. On current main, any INSERT that
@@ -25,15 +25,14 @@
  * status-implies-timestamp CHECK (that would expand beyond this INSERT-only
  * tip boundary), rewrite outreach-agent writers, or require send time when
  * status is still queued / ready / processing / contacted / replied /
- * suppressed. Orthogonal to tip stacks through #1669, including outreach
- * enrollment contacted last_sent_at (#1333 / ready #1669), ready/contacted/
- * completed approved_at (#1338 / ready #1668), processing claimed_at /
- * claimed_from_status (#1335/#1336), and outreach message tips through
- * #1667. Soft contested merge: stamp `approved_at` on completed null-reject
- * fixtures, completed success fixtures, and sibling ready / contacted
- * fixtures so this tip coexists with #1668; leave queued alone. Hosted
- * writers INSERT queued and stamp send time on UPDATE. Contacted-without-
- * last_sent_at INSERT remains #1669's boundary under this tip.
+ * suppressed. Soft-seq onto tip #1787 (outreach enrollment contacted
+ * last_sent_at). Soft contested merge: stamp `approved_at` on completed
+ * null-reject / success / explicit-null and sibling ready fixtures so this
+ * tip coexists with tip #1786 / alone-OK #1668; stamp `approved_at` and
+ * `last_sent_at` on the sibling contacted fixture so this tip coexists with
+ * tip #1787 / alone-OK #1669; leave queued alone. Hosted writers INSERT
+ * queued and stamp send time on UPDATE. Contacted-without-last_sent_at
+ * INSERT remains tip #1787's boundary under this tip.
  */
 
 export type OutreachEnrollmentCompletedLastSentAtStatus =

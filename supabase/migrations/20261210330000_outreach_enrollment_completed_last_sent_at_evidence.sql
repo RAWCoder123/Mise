@@ -4,8 +4,9 @@
 -- awaiting_review / ready / processing / suppressed / attention_required rows
 -- legitimately leave it null until a later send UPDATE stamps the timestamp.
 -- Soft table constraints do not require last_sent_at when status claims
--- completed. Tip #1333 / ready #1669 close contacted INSERT only; tip #1668 /
--- draft #1338 close null approved_at on ready/contacted/completed INSERT only.
+-- completed. Tip #1787 / alone-OK #1669 close contacted INSERT only; tip
+-- #1786 / alone-OK #1668 close null approved_at on ready/contacted/completed
+-- INSERT only.
 -- Hosted send transitions already stamp last_sent_at on UPDATE into
 -- status = 'completed' after the final follow-up, but any INSERT that reaches
 -- the table can still mint a completed enrollment with last_sent_at null.
@@ -25,13 +26,12 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite outreach-agent writers. History is never rewritten.
 -- Nothing is relaxed.
--- Alone-OK vs tip stacks through #1669, including outreach enrollment
--- contacted last_sent_at (#1333 / ready #1669), ready/contacted/completed
--- approved_at (#1338 / ready #1668), processing claimed_at /
--- claimed_from_status (#1335/#1336), and outreach message tips through
--- #1667. Soft contested merge: stamp approved_at on completed null-reject
--- fixtures, completed success fixtures, and sibling ready / contacted
--- fixtures so this tip coexists with #1668; leave queued alone.
+-- Soft-seq onto tip #1787 (outreach enrollment contacted last_sent_at). Soft
+-- contested merge: stamp approved_at on completed null-reject / success /
+-- explicit-null and sibling ready fixtures so this tip coexists with tip
+-- #1786 / alone-OK #1668; stamp approved_at and last_sent_at on the sibling
+-- contacted fixture so this tip coexists with tip #1787 / alone-OK #1669;
+-- leave queued alone.
 
 create or replace function private.enforce_outreach_enrollment_completed_last_sent_at_evidence()
 returns trigger

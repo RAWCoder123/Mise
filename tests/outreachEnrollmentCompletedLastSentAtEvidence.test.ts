@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachEnrollmentCompletedLastSentAtEvidence } from "../services/domain/outreachEnrollmentCompletedLastSentAtEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261210020000_outreach_enrollment_completed_last_sent_at_evidence.sql";
+  "supabase/migrations/20261210330000_outreach_enrollment_completed_last_sent_at_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_enrollment_completed_last_sent_at_evidence.test.sql",
@@ -158,10 +158,14 @@ test("pgTAP plan equals assertion call sites and covers null completed insert pl
   assert.match(pgTap, /completed status without last_sent_at/);
   assert.match(pgTap, /INSERT-only tip/);
   assert.match(pgTap, /pg_temp\.error_of/);
-  // Soft-seq stamps for #1668 coexistence must be present on completed and
-  // sibling ready/contacted fixtures; queued stays unstamped.
+  // Soft-seq stamps for #1668/#1786 and #1669/#1787 coexistence must be
+  // present on completed and sibling ready/contacted fixtures; queued stays
+  // unstamped.
   assert.match(pgTap, /Soft-seq: stamp approved_at on completed null-reject/);
   assert.match(pgTap, /Soft-seq: stamp approved_at on completed success/);
   assert.match(pgTap, /Soft-seq: stamp approved_at on sibling ready fixture/);
-  assert.match(pgTap, /Soft-seq: stamp approved_at on sibling contacted fixture/);
+  assert.match(
+    pgTap,
+    /Soft-seq: stamp approved_at and last_sent_at on sibling contacted fixture/
+  );
 });
