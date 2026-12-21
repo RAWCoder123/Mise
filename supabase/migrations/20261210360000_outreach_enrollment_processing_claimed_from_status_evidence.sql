@@ -6,8 +6,11 @@
 -- UPDATE stamps the prior status (and claim-release / timeout paths clear it
 -- again). Soft table constraints only validate the enum when the column is
 -- set; they do not require claimed_from_status when status claims processing.
--- Tip #1335 / ready #1672 closes null claimed_at on processing INSERT only;
--- tip #1340 / ready #1671 closes null approved_at on processing INSERT only.
+-- Tip #1790 / alone-OK #1672 closes null claimed_at on processing INSERT only;
+-- tip #1789 / alone-OK #1671 closes null approved_at on processing INSERT only;
+-- tip #1787 / alone-OK #1669 and tip #1788 / alone-OK #1670 close
+-- contacted/completed last_sent_at INSERT only; tip #1786 / alone-OK #1668
+-- close null approved_at on ready / contacted / completed INSERT only.
 -- Hosted claim transitions already stamp claimed_from_status on UPDATE into
 -- status = 'processing', but any INSERT that reaches the table can still mint
 -- a processing enrollment with claimed_from_status null.
@@ -27,13 +30,16 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite outreach-agent writers. History is never rewritten.
 -- Nothing is relaxed.
--- Alone-OK vs tip stacks through #1672, including processing claimed_at
--- (#1335 / #1672), processing approved_at (#1340 / #1671),
--- ready/contacted/completed approved_at (#1338 / #1668), and
--- contacted/completed last_sent_at (#1333/#1334 / #1669/#1670). Soft contested
--- merge: stamp claimed_at and approved_at on processing fixtures so this tip
--- coexists with #1672/#1671; stamp approved_at/last_sent_at on sibling
--- contacted/ready fixtures for #1668/#1669.
+-- Soft-seq onto tip #1790 (outreach enrollment processing claimed_at).
+-- Soft contested merge: stamp claimed_at and approved_at on processing
+-- null-reject / success / explicit-null fixtures so this tip coexists with
+-- tip #1790 / alone-OK #1672 and tip #1789 / alone-OK #1671; stamp
+-- approved_at and last_sent_at on the sibling contacted fixture so this tip
+-- coexists with tip #1786 / #1787 / alone-OK #1668/#1669; stamp approved_at
+-- on the sibling ready fixture so this tip coexists with tip #1786 /
+-- alone-OK #1668; leave queued alone. Tip stacks through #1790 already
+-- include enrollment approved_at, contacted/completed last_sent_at,
+-- processing approved_at, and processing claimed_at.
 
 create or replace function private.enforce_outreach_enrollment_processing_claimed_from_status_evidence()
 returns trigger

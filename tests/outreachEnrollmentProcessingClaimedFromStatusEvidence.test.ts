@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachEnrollmentProcessingClaimedFromStatusEvidence } from "../services/domain/outreachEnrollmentProcessingClaimedFromStatusEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261210050000_outreach_enrollment_processing_claimed_from_status_evidence.sql";
+  "supabase/migrations/20261210360000_outreach_enrollment_processing_claimed_from_status_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_enrollment_processing_claimed_from_status_evidence.test.sql",
@@ -118,12 +118,17 @@ test("additive migration pins the BEFORE INSERT processing claimed_from_status g
   assert.match(migration, /Outreach enrollment claim source is required/);
   assert.match(migration, /new\.status = 'processing'/);
   assert.match(migration, /new\.claimed_from_status is null/);
-  // Claimed_at remains #1335/#1672's boundary; this tip must not absorb it.
+  // Claimed_at remains tip #1790 / alone-OK #1672's boundary; this tip must
+  // not absorb it.
   assert.doesNotMatch(migration, /new\.claimed_at/);
-  // Contacted/completed last_sent_at remain #1333/#1334 / #1669/#1670 boundaries.
+  // Contacted/completed last_sent_at remain tip #1787 / #1788 / #1669/#1670
+  // boundaries; this tip must not absorb them in the trigger body.
   assert.doesNotMatch(migration, /new\.status = 'contacted'/);
   assert.doesNotMatch(migration, /new\.status = 'completed'/);
   assert.doesNotMatch(migration, /new\.last_sent_at/);
+  // Processing approved_at remains tip #1789 / #1671 — this tip must not
+  // absorb that column in the trigger body.
+  assert.doesNotMatch(migration, /new\.approved_at/);
   // No table-level NOT NULL / status-implies-source CHECK — tip stays
   // INSERT-only and preserves queued/ready/contacted rows and UPDATE escapes.
   assert.doesNotMatch(
@@ -147,6 +152,11 @@ test("additive migration pins the BEFORE INSERT processing claimed_from_status g
     /revoke all on function private\.enforce_outreach_enrollment_processing_claimed_from_status_evidence\(\)[\s\S]*service_role/
   );
   assert.match(evidence, /missing_claimed_from_status/);
+  // Soft-seq documentation for tip-stack coexistence.
+  assert.match(migration, /Soft contested merge/);
+  assert.match(pgTap, /Soft-seq: stamp claimed_at/);
+  assert.match(pgTap, /approved_at/);
+  assert.match(pgTap, /last_sent_at/);
   // Column stays nullable; enrollment writers INSERT queued without claim source.
   assert.match(
     outreachMigration,
@@ -175,8 +185,4 @@ test("pgTAP plan equals assertion call sites and covers null processing insert p
   assert.match(pgTap, /processing status without claimed_from_status/);
   assert.match(pgTap, /INSERT-only tip/);
   assert.match(pgTap, /pg_temp\.error_of/);
-  // Soft-seq stamps for sibling tip coexistence.
-  assert.match(pgTap, /Soft-seq: stamp claimed_at \(#1672\)/);
-  assert.match(pgTap, /approved_at \(#1671\)/);
-  assert.match(pgTap, /#1668 \/ #1669/);
 });
