@@ -6,6 +6,7 @@ import type {
   InventoryItem,
   InventoryCountLine,
   InventoryCountSessionDetail,
+  InventoryLocationBalance,
   MenuItemIngredient,
   PosIntegration,
   PosProvider,
@@ -18,6 +19,7 @@ import type {
   RestaurantMembership,
   RestaurantTeamMember,
   SetupAttachment,
+  StorageLocation,
   Supplier,
   SupplierItem,
   SupplierOrder,
@@ -34,6 +36,10 @@ import {
   type ActivityFeedFilter,
   type PersistedActivityEventRow
 } from "../domain/activityEvents";
+import {
+  normalizeSupplierOrderConfirmationRecord,
+  type ConfirmationDeliveryApplyResult
+} from "../domain/supplierConfirmationDeliveryApply";
 import {
   miseActionFromPersistedRow,
   type PersistedMiseActionRow
@@ -68,6 +74,8 @@ import {
   inventoryEventRpcArguments,
   normalizeInventoryEventRecord
 } from "../domain/inventoryEventTransport";
+import { OPERATOR_RECEIPT_SOURCE } from "../domain/inventoryLedger";
+import { applyOperatorReceiptSupplierAttribution } from "../domain/receiptSupplierAttribution";
 import {
   normalizeOperationalFindingDecision,
   operationalFindingDecisionRpcArguments
@@ -82,6 +90,9 @@ import {
   normalizePurchaseLineRow,
   toPurchaseLinePayload
 } from "../domain/purchaseLines";
+import { normalizePurchaseLineItemLinkRow } from "../domain/purchaseLineItemLinks";
+import { normalizePurchaseLineCreditAttachmentRow } from "../domain/purchaseLineCreditAttachments";
+import { normalizePurchaseLineItemKeyAliasRow } from "../domain/purchaseLineItemKeyAliases";
 import {
   normalizeAppUser,
   normalizeInsight,
@@ -503,14 +514,38 @@ function parseSquareSyncWorkflowResponse(data: unknown): SquareSyncWorkflowResul
   }
   const recordsProcessed = Number(payload.recordsProcessed ?? 0);
   const catalogProcessed = Number(payload.catalogProcessed ?? 0);
+  const nonItemizedRefundOrderCount = Number(payload.nonItemizedRefundOrderCount ?? 0);
+  const nonItemizedRefundAmountTotal = Number(payload.nonItemizedRefundAmountTotal ?? 0);
   if (!Number.isFinite(recordsProcessed) || recordsProcessed < 0 || !Number.isFinite(catalogProcessed) || catalogProcessed < 0) {
     throw new SquareIntegrationError("unknown", "Square sync returned invalid counts.");
+  }
+  if (
+    !Number.isFinite(nonItemizedRefundOrderCount) ||
+    nonItemizedRefundOrderCount < 0 ||
+    nonItemizedRefundOrderCount > 100000 ||
+    !Number.isFinite(nonItemizedRefundAmountTotal) ||
+    nonItemizedRefundAmountTotal < 0 ||
+    nonItemizedRefundAmountTotal > 10_000_000
+  ) {
+    throw new SquareIntegrationError("unknown", "Square sync returned invalid refund diagnostics.");
+  }
+  const sampleIdsRaw = Array.isArray(payload.nonItemizedRefundSampleOrderIds)
+    ? payload.nonItemizedRefundSampleOrderIds
+    : [];
+  const nonItemizedRefundSampleOrderIds: string[] = [];
+  for (const entry of sampleIdsRaw) {
+    if (typeof entry !== "string" || entry.length < 1 || entry.length > 128) continue;
+    nonItemizedRefundSampleOrderIds.push(entry);
+    if (nonItemizedRefundSampleOrderIds.length >= 5) break;
   }
   return {
     status: "completed",
     importId: typeof payload.importId === "string" ? payload.importId : null,
     recordsProcessed: Math.floor(recordsProcessed),
-    catalogProcessed: Math.floor(catalogProcessed)
+    catalogProcessed: Math.floor(catalogProcessed),
+    nonItemizedRefundOrderCount: Math.floor(nonItemizedRefundOrderCount),
+    nonItemizedRefundAmountTotal: Math.round(nonItemizedRefundAmountTotal * 100) / 100,
+    nonItemizedRefundSampleOrderIds
   };
 }
 
@@ -1195,6 +1230,26 @@ export function createSupabaseRepository(): MiseRepository {
       return normalizedSupplier;
     },
 
+    async updateSupplierDeliverySchedule(restaurantId, supplierId, deliveryDays, orderCutoffMinutes) {
+      const expectedSupplierId = requireHostedUuid(supplierId, "supplier");
+      const { data, error } = await client.rpc("update_supplier_delivery_schedule", {
+        p_restaurant_id: requireHostedUuid(restaurantId, "restaurant"),
+        p_supplier_id: expectedSupplierId,
+        p_delivery_days: deliveryDays,
+        p_order_cutoff_minutes: orderCutoffMinutes
+      });
+      if (error) throwRepositoryError(error, restaurantId);
+      const supplier = Array.isArray(data) ? data[0] : data;
+      if (!supplier || typeof supplier !== "object") {
+        throw new Error("Supplier delivery schedule update returned an invalid response.");
+      }
+      const normalizedSupplier = normalizeHostedSupplier(supplier as Supplier, restaurantId);
+      if (normalizedSupplier.id !== expectedSupplierId) {
+        throw new Error("Supplier delivery schedule update returned mismatched authority.");
+      }
+      return normalizedSupplier;
+    },
+
     async reassignInventoryItemSupplier(restaurantId, itemId, supplierId) {
       const expectedRestaurantId = requireHostedUuid(restaurantId, "restaurant");
       const expectedItemId = requireHostedUuid(itemId, "inventory item");
@@ -1247,19 +1302,101 @@ export function createSupabaseRepository(): MiseRepository {
     },
 
     async recordInventoryEvent(input) {
+      // Stamp durable supplier_id onto ad-hoc operator receipts before the RPC
+      // so idempotent retries compare equal metadata and the BEFORE INSERT
+      // validator sees authoritative attribution. Order-path receives are left alone.
+      let prepared = input;
+      if (input.eventType === "receipt" && input.source === OPERATOR_RECEIPT_SOURCE) {
+        const { data: itemRow, error: itemError } = await client
+          .from("inventory_items")
+          .select("supplier_id")
+          .eq("restaurant_id", input.restaurantId)
+          .eq("id", input.inventoryItemId)
+          .maybeSingle();
+        if (itemError) throwRepositoryError(itemError, input.restaurantId);
+        const attributed = applyOperatorReceiptSupplierAttribution({
+          eventType: input.eventType,
+          source: input.source,
+          metadata: input.metadata ?? {},
+          inventoryItemSupplierId: itemRow?.supplier_id
+        });
+        if (!attributed.ok) {
+          return { status: "rejected" as const, reason: attributed.reason };
+        }
+        prepared = { ...input, metadata: attributed.metadata };
+      }
+
       const { data, error } = await client.rpc(
         "record_inventory_event",
-        inventoryEventRpcArguments(input)
+        inventoryEventRpcArguments(prepared)
       );
       if (error) {
         const terminal = inventoryEventRejectionFromRpcError(error);
         if (terminal) return terminal;
-        throwRepositoryError(error, input.restaurantId);
+        throwRepositoryError(error, prepared.restaurantId);
       }
       return {
         status: "accepted",
         event: normalizeInventoryEventRecord(data)
       };
+    },
+
+    async fetchStorageLocations(restaurantId) {
+      const { data, error } = await client.rpc("ensure_restaurant_storage_locations", {
+        p_restaurant_id: restaurantId
+      });
+      if (error) throwRepositoryError(error, restaurantId);
+      return ((data ?? []) as StorageLocation[]).slice().sort(
+        (left, right) => left.sort_order - right.sort_order || left.name.localeCompare(right.name)
+      );
+    },
+
+    async createStorageLocation(restaurantId, name) {
+      const { data, error } = await client.rpc("create_storage_location", {
+        p_restaurant_id: restaurantId,
+        p_name: name
+      });
+      if (error) throwRepositoryError(error, restaurantId);
+      const location = Array.isArray(data) ? data[0] : data;
+      if (!location || typeof location !== "object") {
+        throw new Error("Storage location create returned an invalid response.");
+      }
+      return location as StorageLocation;
+    },
+
+    async fetchInventoryLocationBalances(restaurantId, itemId) {
+      const { data, error } = await client
+        .from("inventory_location_balances")
+        .select("*")
+        .eq("restaurant_id", restaurantId)
+        .eq("inventory_item_id", itemId)
+        .order("storage_location_id", { ascending: true });
+      if (error) throwRepositoryError(error, restaurantId);
+      return (data ?? []) as InventoryLocationBalance[];
+    },
+
+    async transferInventory(
+      restaurantId,
+      itemId,
+      fromStorageLocationId,
+      toStorageLocationId,
+      quantity,
+      note
+    ) {
+      const { data, error } = await client.rpc("transfer_inventory", {
+        p_restaurant_id: restaurantId,
+        p_inventory_item_id: itemId,
+        p_from_storage_location_id: fromStorageLocationId,
+        p_to_storage_location_id: toStorageLocationId,
+        p_quantity: quantity,
+        p_note: note
+      });
+      if (error) throwRepositoryError(error, restaurantId);
+      const payload = Array.isArray(data) ? data[0] : data;
+      if (!payload || typeof payload !== "object") {
+        throw new Error("Inventory transfer returned an invalid response.");
+      }
+      return normalizeInventoryItem(payload as InventoryItem);
     },
 
     async verifyInventoryItemCanonicalUnit(
@@ -1286,17 +1423,22 @@ export function createSupabaseRepository(): MiseRepository {
     },
 
     async fetchPlanningData(restaurantId) {
-      const [inventoryResult, sales, mappingResult, restaurantResult] = await Promise.all([
+      const [inventoryResult, sales, mappingResult, restaurantResult, suppliersResult] = await Promise.all([
         client.from("inventory_items").select(inventorySupplierSelect).eq("restaurant_id", restaurantId).order("item_name"),
         fetchBoundedPlanningSales(restaurantId),
         client.from("menu_item_ingredients").select("*").eq("restaurant_id", restaurantId),
-        client.from("restaurants").select("timezone").eq("id", restaurantId).single()
+        client.from("restaurants").select("timezone").eq("id", restaurantId).single(),
+        client.from("suppliers").select("*").eq("restaurant_id", restaurantId).order("display_name").order("id")
       ]);
       if (inventoryResult.error) throw inventoryResult.error;
       if (mappingResult.error) throw mappingResult.error;
       if (restaurantResult.error) throw restaurantResult.error;
+      if (suppliersResult.error) throw suppliersResult.error;
       const timeZone = (restaurantResult.data as Pick<Restaurant, "timezone">).timezone;
       const providerMappings = await fetchVerifiedProviderMappings(restaurantId);
+      const suppliers = ((suppliersResult.data ?? []) as Supplier[]).map((supplier) =>
+        normalizeHostedSupplier(supplier, restaurantId)
+      );
       return {
         inventoryItems: (inventoryResult.data ?? []).map((row) =>
           normalizeInventoryItem(withCurrentSupplierDisplay(row, "Inventory item") as unknown as InventoryItem)
@@ -1305,7 +1447,12 @@ export function createSupabaseRepository(): MiseRepository {
         menuItemIngredients: ((mappingResult.data ?? []) as MenuItemIngredient[]).map(normalizeMenuItemIngredient),
         providerMappings,
         operatingDate: toDateKeyInTimeZone(new Date(), timeZone),
-        timeZone
+        timeZone,
+        supplierSchedules: suppliers.map((supplier) => ({
+          supplierId: supplier.id,
+          deliveryDays: supplier.delivery_days ?? [],
+          orderCutoffMinutes: supplier.order_cutoff_minutes ?? null
+        }))
       };
     },
 
@@ -1432,6 +1579,14 @@ export function createSupabaseRepository(): MiseRepository {
         unit: input.unit
       });
       return normalizeMenuItemIngredient(response.result as MenuItemIngredient);
+    },
+
+    async deleteRecipeMappingAndSignals(input) {
+      await invokeOperationalWorkflow({
+        action: "delete_recipe",
+        restaurantId: input.restaurantId,
+        mappingId: input.mappingId
+      });
     },
 
     async fetchRecipeAuthorities(restaurantId) {
@@ -1621,12 +1776,115 @@ export function createSupabaseRepository(): MiseRepository {
       return normalizePurchaseLineRow(data as Record<string, unknown>);
     },
 
+    async fetchPurchaseLineItemKeyAliases(restaurantId) {
+      const { data, error } = await client
+        .from("purchase_line_item_key_aliases")
+        .select("*")
+        .eq("restaurant_id", restaurantId)
+        .order("aliased_at", { ascending: false })
+        .limit(500);
+      if (error) throw error;
+      return ((data ?? []) as Record<string, unknown>[]).map(normalizePurchaseLineItemKeyAliasRow);
+    },
+
+    async aliasPurchaseLineItemKey(input) {
+      const { data, error } = await client.rpc("alias_purchase_line_item_key", {
+        p_restaurant_id: input.restaurantId,
+        p_alias_item_key: input.aliasItemKey,
+        p_canonical_item_key: input.canonicalItemKey,
+        p_supplier_id: input.supplierId ?? null
+      });
+      if (error) throw error;
+      return normalizePurchaseLineItemKeyAliasRow(data as Record<string, unknown>);
+    },
+
+    async revokePurchaseLineItemKeyAlias(restaurantId, aliasId) {
+      const { data, error } = await client.rpc("revoke_purchase_line_item_key_alias", {
+        p_restaurant_id: restaurantId,
+        p_alias_id: aliasId
+      });
+      if (error) throw error;
+      return normalizePurchaseLineItemKeyAliasRow(data as Record<string, unknown>);
+    },
+
     async fetchPurchaseLineNetByItem(restaurantId) {
       const { data, error } = await client.rpc("list_purchase_line_net_by_item", {
         p_restaurant_id: restaurantId
       });
       if (error) throw error;
       return ((data ?? []) as Record<string, unknown>[]).map(normalizePurchaseLineNetRow);
+    },
+
+    async fetchPurchaseLineItemLinks(restaurantId) {
+      const { data, error } = await client
+        .from("purchase_line_item_links")
+        .select("*")
+        .eq("restaurant_id", restaurantId)
+        .order("linked_at", { ascending: false })
+        .limit(500);
+      if (error) throw error;
+      return ((data ?? []) as Record<string, unknown>[]).map(normalizePurchaseLineItemLinkRow);
+    },
+
+    async linkPurchaseLineItem(input) {
+      const { data, error } = await client.rpc("link_purchase_line_item", {
+        p_restaurant_id: input.restaurantId,
+        p_normalized_item_key: input.normalizedItemKey,
+        p_inventory_item_id: input.inventoryItemId,
+        p_supplier_id: input.supplierId ?? null
+      });
+      if (error) throw error;
+      return normalizePurchaseLineItemLinkRow(data as Record<string, unknown>);
+    },
+
+    async revokePurchaseLineItemLink(restaurantId, linkId) {
+      const { data, error } = await client.rpc("revoke_purchase_line_item_link", {
+        p_restaurant_id: restaurantId,
+        p_link_id: linkId
+      });
+      if (error) throw error;
+      return normalizePurchaseLineItemLinkRow(data as Record<string, unknown>);
+    },
+
+    async applyPurchaseLineLinkedUnitCost(restaurantId, linkId) {
+      const { data, error } = await client.rpc("apply_purchase_line_linked_unit_cost", {
+        p_restaurant_id: restaurantId,
+        p_link_id: linkId
+      });
+      if (error) throw error;
+      return normalizeInventoryItem(data as InventoryItem);
+    },
+
+    async fetchPurchaseLineCreditAttachments(restaurantId) {
+      const { data, error } = await client
+        .from("purchase_line_credit_attachments")
+        .select("*")
+        .eq("restaurant_id", restaurantId)
+        .order("linked_at", { ascending: false })
+        .limit(500);
+      if (error) throw error;
+      return ((data ?? []) as Record<string, unknown>[]).map(
+        normalizePurchaseLineCreditAttachmentRow
+      );
+    },
+
+    async attachPurchaseLineCredit(input) {
+      const { data, error } = await client.rpc("attach_purchase_line_credit", {
+        p_restaurant_id: input.restaurantId,
+        p_credit_line_id: input.creditLineId,
+        p_purchase_line_id: input.purchaseLineId
+      });
+      if (error) throw error;
+      return normalizePurchaseLineCreditAttachmentRow(data as Record<string, unknown>);
+    },
+
+    async revokePurchaseLineCreditAttachment(restaurantId, attachmentId) {
+      const { data, error } = await client.rpc("revoke_purchase_line_credit_attachment", {
+        p_restaurant_id: restaurantId,
+        p_attachment_id: attachmentId
+      });
+      if (error) throw error;
+      return normalizePurchaseLineCreditAttachmentRow(data as Record<string, unknown>);
     },
 
     async replacePendingRecommendations(restaurantId, _inserts) {
@@ -1684,6 +1942,33 @@ export function createSupabaseRepository(): MiseRepository {
         .single();
       if (error) throw error;
       return normalizeSupplierOrder(data as SupplierOrder);
+    },
+
+    async fetchSupplierOrderConfirmations(restaurantId, options = {}) {
+      let query = client
+        .from("supplier_order_confirmations")
+        .select(
+          "id, restaurant_id, supplier_order_id, confirmation_status, confirmation_reference, expected_delivery_at, received_at, source, idempotency_key, created_at"
+        )
+        .eq("restaurant_id", restaurantId)
+        .order("received_at", { ascending: false })
+        .limit(100);
+      if (options.supplierOrderId) {
+        query = query.eq("supplier_order_id", options.supplierOrderId);
+      }
+      const { data, error } = await query;
+      if (error) throwRepositoryError(error, restaurantId);
+      return ((data ?? []) as unknown[]).map((row) => normalizeSupplierOrderConfirmationRecord(row));
+    },
+
+    async applySupplierConfirmationDeliveryDate(restaurantId, input) {
+      const { data, error } = await client.rpc("apply_supplier_confirmation_delivery_date", {
+        p_restaurant_id: restaurantId,
+        p_supplier_order_id: input.supplierOrderId,
+        p_confirmation_id: input.confirmationId
+      });
+      if (error) throwRepositoryError(error, restaurantId);
+      return parseConfirmationDeliveryApplyResult(data);
     },
 
     async updateSupplierOrder(restaurantId, orderId, patch) {
@@ -2267,7 +2552,10 @@ export function createSupabaseRepository(): MiseRepository {
           canonicalUnit: line.canonicalUnit,
           substitutionInventoryItemId: line.substitutionInventoryItemId ?? null,
           unitPrice: line.unitPrice ?? null,
-          discrepancyReason: line.discrepancyReason ?? null
+          discrepancyReason: line.discrepancyReason ?? null,
+          ...(line.storageLocationId
+            ? { storageLocationId: line.storageLocationId }
+            : {})
         })),
         p_invoice_total: input.invoiceTotal ?? null,
         p_notes: input.notes ?? null
@@ -2399,6 +2687,41 @@ function parseCountSessionWorkflowResult(value: unknown) {
     session: payload.session as InventoryCountSessionDetail["session"],
     lines: (payload.lines ?? []) as InventoryCountLine[]
   });
+}
+
+function parseConfirmationDeliveryApplyResult(value: unknown): ConfirmationDeliveryApplyResult {
+  if (!value || typeof value !== "object") {
+    throw new Error("Confirmation delivery apply returned an invalid response.");
+  }
+  const payload = value as Record<string, unknown>;
+  const outcome = payload.outcome;
+  if (outcome !== "applied" && outcome !== "already_applied") {
+    throw new Error("Confirmation delivery apply returned an invalid outcome.");
+  }
+  const supplierOrderId =
+    typeof payload.supplierOrderId === "string" ? payload.supplierOrderId.trim() : "";
+  const confirmationId =
+    typeof payload.confirmationId === "string" ? payload.confirmationId.trim() : "";
+  const deliveryDate =
+    typeof payload.deliveryDate === "string"
+      ? payload.deliveryDate.trim().slice(0, 10)
+      : "";
+  if (!supplierOrderId || !confirmationId || !/^\d{4}-\d{2}-\d{2}$/.test(deliveryDate)) {
+    throw new Error("Confirmation delivery apply returned incomplete evidence.");
+  }
+  const previous =
+    payload.previousDeliveryDate == null
+      ? null
+      : typeof payload.previousDeliveryDate === "string"
+        ? payload.previousDeliveryDate.trim().slice(0, 10)
+        : null;
+  return {
+    outcome,
+    supplierOrderId,
+    confirmationId,
+    deliveryDate,
+    previousDeliveryDate: previous && /^\d{4}-\d{2}-\d{2}$/.test(previous) ? previous : null
+  };
 }
 
 function normalizePosProviderFromIntegration(value: unknown): PosProvider | null {
