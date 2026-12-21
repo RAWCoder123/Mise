@@ -22,12 +22,13 @@
  * completed-implies-claimed CHECK (that would also force claim evidence on
  * UPDATE paths outside this tip's INSERT boundary), rewrite Gmail OAuth
  * writers, or require claimed_at for open or failed flows. Orthogonal to tip
- * stacks through #1655 / ready cuts of Gmail OAuth failure evidence (#1325 /
- * #1655) and Square OAuth failure evidence (#1324 / #1654). Soft contested
- * merge with #1655's "completed_at without failure evidence" fixture, which
- * currently omits claimed_at — landing order must stamp claimed_at on that
- * assertion. Sibling of Square OAuth claim-time evidence (draft #1331).
- * Ready re-cut of draft #1330.
+ * stacks through #1794 / #1655 / ready cuts of Gmail OAuth failure evidence
+ * (#1325 / #1655) and Square OAuth failure evidence (#1324 / #1654). Soft
+ * contested merge with #1655's "completed_at without failure evidence"
+ * fixture, which currently omits claimed_at — landing order must stamp
+ * claimed_at on that assertion. Sibling of Square OAuth claim-time evidence
+ * (draft #1331). Soft-seq ready-cut of alone-OK #1656 / draft #1330 onto tip
+ * #1794; migration renamed past tip claimed_at source.
  */
 
 function hasTimestamp(value: string | Date | null | undefined): boolean {

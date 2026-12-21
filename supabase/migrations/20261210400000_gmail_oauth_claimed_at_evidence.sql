@@ -21,12 +21,14 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite Gmail OAuth begin / claim / complete / fail writers.
 -- History is never rewritten. Nothing is relaxed.
--- Alone-OK vs tip stacks through #1655 / ready cuts of Gmail OAuth failure
--- evidence (#1325 / #1655) and Square OAuth failure evidence (#1324 / #1654).
--- Soft contested merge with #1655's completed_at-without-failure fixture
--- (must stamp claimed_at when both land). Begin writers INSERT open flows
--- without claimed_at / completed_at — no soft-seq fixture stamps required on
--- main. Ready re-cut of draft #1330.
+-- Soft-seq onto tip #1794 (claimed_at source). Alone-OK vs tip stacks through
+-- #1794 / #1655 / ready cuts of Gmail OAuth failure evidence (#1325 / #1655)
+-- and Square OAuth failure evidence (#1324 / #1654). Soft contested merge with
+-- #1655's completed_at-without-failure fixture (must stamp claimed_at when
+-- both land). Begin writers INSERT open flows without claimed_at /
+-- completed_at — no soft-seq fixture stamps required on tip #1794. Migration
+-- renamed 20261209120000 → 20261210400000 past tip claimed_at source
+-- 20261210390000. Soft-seq ready-cut of alone-OK #1656 / draft #1330.
 
 create or replace function private.enforce_gmail_oauth_claimed_at_evidence()
 returns trigger
