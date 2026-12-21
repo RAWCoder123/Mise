@@ -51,11 +51,14 @@ Soft contested fixtures:
 
 ## Verification
 
-- `npm run typecheck` — pending in this cut
-- Focused: `tests/gmailOauthFailedAtEvidence.test.ts` — pending
+- `npm run typecheck` — passed
+- Focused: `tests/gmailOauthFailedAtEvidence.test.ts` — **4/4**
 - Assertion call sites from source (TS `assert.*`): **33**
 - pgTAP plan from source: **9** (assertion call sites: **9**)
-- `npm test` / security / design gates — pending
+- `npm test` — 1170 total / 1163 pass / 0 fail / 7 cancelled
+  (inherited `recalculationCycles.test.ts` timeout-harness cancellations;
+  unrelated to this tip; same pattern as prior soft-seq tips)
+- `npm run security:static` / `security:backend` / `design:static` — passed
 - Docker unavailable for `npm run supabase:test` (pgTAP source committed, plan=9)
 
 ## Supersedes
