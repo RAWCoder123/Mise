@@ -30,10 +30,11 @@ import {
   fetchQueuedInventoryEvents,
   fetchStorageLocations,
   flushQueuedInventoryEvents,
-  queueInventoryOperation,
+  queueInventoryPurchaseUnitOperation,
   transferInventory,
   updateInventoryItem
 } from "../../services/miseService";
+import { isOperatorPurchaseUnitReady } from "../../services/domain/inventoryOperatorQuantity";
 import { reconcileLocationBalancesForDisplay } from "../../services/domain/inventoryTransfer";
 import {
   presentRestaurantScopedHubActionsEditable,
@@ -492,12 +493,12 @@ setLeadTimeDays("");
     setMessage(null);
     setMessageIsError(false);
     try {
-      await queueInventoryOperation({
+      await queueInventoryPurchaseUnitOperation({
         restaurantId,
         inventoryItemId: item.id,
         eventType: operation,
-        quantity,
-        canonicalUnit: item.canonical_unit,
+        purchaseQuantity: quantity,
+        item,
         effectiveAt: new Date().toISOString(),
         reasonCode: operation === "waste" ? wasteReason ?? undefined : undefined,
         note: noteText.trim() || undefined,
@@ -1249,7 +1250,7 @@ lead_time_days: Math.floor(parseNumber(leadTimeDays) ?? 0),
                     ) : (
                       <Field
                         label={t("inventory.ops.quantity", {
-                          unit: t(`inventory.ops.unit.${canonicalUnit}` as "inventory.ops.unit.g")
+                          unit: item.unit
                         })}
                         value={quantityText}
                         onChangeText={(value) => {
@@ -1563,10 +1564,7 @@ function validateTransferQuantity(
 }
 
 function isCanonicalUnitReady(item: InventoryItem) {
-  return (
-    item.canonical_unit_verification_status === "verified" &&
-    (item.canonical_unit === "g" || item.canonical_unit === "ml" || item.canonical_unit === "each")
-  );
+  return isOperatorPurchaseUnitReady(item);
 }
 
 function queueStatusKey(entry: InventoryOutboxEntry) {
