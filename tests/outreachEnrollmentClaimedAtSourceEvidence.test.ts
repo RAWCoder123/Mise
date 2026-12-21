@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachEnrollmentClaimedAtSourceEvidence } from "../services/domain/outreachEnrollmentClaimedAtSourceEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261129170000_outreach_enrollment_claimed_at_source_evidence.sql";
+  "supabase/migrations/20261210390000_outreach_enrollment_claimed_at_source_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_enrollment_claimed_at_source_evidence.test.sql",
@@ -172,4 +172,13 @@ test("pgTAP plan equals assertion call sites and covers claimed_at without sourc
   assert.match(pgTap, /claimed_at on queued without claimed_from_status/);
   assert.match(pgTap, /INSERT-only tip/);
   assert.match(pgTap, /pg_temp\.error_of/);
+  assert.match(
+    pgTap,
+    /Soft-seq: stamp approved_at \(tip #1789 \/ alone-OK #1671\)/
+  );
+  assert.match(pgTap, /Soft-seq: stamp approved_at on ready/);
+  assert.match(pgTap, /tip #1786/);
+  assert.match(pgTap, /Soft-seq tip-boundary escape/);
+  assert.match(pgTap, /Soft contested with tip #1790/);
+  assert.match(pgTap, /mint contacted without claimed_at/);
 });

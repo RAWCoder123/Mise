@@ -27,13 +27,12 @@
  * `claimed_from_status` is null. It does not restore a table-level NOT NULL /
  * claimed_at-implies-source CHECK (that would expand beyond this INSERT-only
  * tip boundary), rewrite outreach-agent writers, or require claim source when
- * claimed_at is still null. Orthogonal to tip stacks #1263–#1359, including
- * processing claimed_at (#1335) and processing claimed_from_status (#1336).
- * Soft contested merge: none expected — #1335/#1336 processing success
- * fixtures already stamp claimed_from_status alongside claimed_at, and their
- * overlapping processing+claimed_at+null-source reject path raises the same
- * exception message. Leave queued/ready/contacted inserts without claimed_at
- * alone.
+ * claimed_at is still null. Soft-seq onto tip #1793: soft contested stamps
+ * approved_at on processing/ready fixtures for tip #1789/#1786 coexistence;
+ * overlapping processing null-source reject shares tip #1791/#1673 exception
+ * message; Alone-OK processing-without-claimed_at escape is replaced by a
+ * contacted without-claimed_at tip-boundary escape. Leave queued inserts
+ * without claimed_at alone.
  */
 
 export type OutreachEnrollmentClaimedAtSourceStatus =

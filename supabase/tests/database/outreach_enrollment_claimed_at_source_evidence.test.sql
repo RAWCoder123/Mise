@@ -74,9 +74,9 @@ insert into public.outreach_leads (
   ),
   (
     'e3000000-0000-4000-8000-000000000105',
-    'Enrollment Claimed-At Source Processing Escape Cafe',
-    'enrollment-claimed-at-source-processing-escape@mise.test',
-    'https://example.com/enrollment-claimed-at-source-processing-escape',
+    'Enrollment Claimed-At Source Contacted Escape Cafe',
+    'enrollment-claimed-at-source-contacted-escape@mise.test',
+    'https://example.com/enrollment-claimed-at-source-contacted-escape',
     'public_business_contact',
     'new'
   ),
@@ -121,15 +121,21 @@ select is(
   'direct outreach_enrollments insert cannot mint claimed_at on queued without claimed_from_status'
 );
 
+-- Soft-seq: stamp approved_at (tip #1789 / alone-OK #1671) on processing
+-- null-source reject so sibling processing approved_at tip does not fire
+-- first. Overlapping reject shares tip #1791 / alone-OK #1673 exception
+-- message on the processing+claimed_at+null-source path. Tip #1790 /
+-- alone-OK #1672 does not fire (claimed_at is set).
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_enrollments (
-      id, campaign_id, lead_id, status, claimed_at
+      id, campaign_id, lead_id, status, claimed_at, approved_at
     ) values (
       'e3000000-0000-4000-8000-000000000202',
       'e3000000-0000-4000-8000-000000000001',
       'e3000000-0000-4000-8000-000000000102',
       'processing',
+      now(),
       now()
     )
   $sql$),
@@ -137,17 +143,21 @@ select is(
   'direct outreach_enrollments insert cannot mint claimed_at on processing without claimed_from_status'
 );
 
+-- Soft-seq: stamp approved_at on processing success for coexistence with tip
+-- #1789 / alone-OK #1671. Both claim fields already satisfy tip #1790 / #1791 /
+-- #1792 / alone-OK #1672 / #1673 / #1674.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_enrollments (
-      id, campaign_id, lead_id, status, claimed_at, claimed_from_status
+      id, campaign_id, lead_id, status, claimed_at, claimed_from_status, approved_at
     ) values (
       'e3000000-0000-4000-8000-000000000203',
       'e3000000-0000-4000-8000-000000000001',
       'e3000000-0000-4000-8000-000000000103',
       'processing',
       now(),
-      'ready'
+      'ready',
+      now()
     )
   $sql$),
   null,
@@ -169,30 +179,41 @@ select is(
   'direct outreach_enrollments insert can open queued without claim source'
 );
 
+-- Soft-seq tip-boundary escape: this tip does not require claimed_from_status
+-- when claimed_at is absent. Soft contested with tip #1790 / alone-OK #1672 —
+-- the Alone-OK processing-without-claimed_at escape cannot succeed under tip,
+-- so observe the INSERT-only claimed_at⇒source boundary on contacted instead.
+-- Stamp approved_at + last_sent_at for tip #1786 / #1787 / alone-OK #1668 /
+-- #1669 coexistence.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_enrollments (
-      id, campaign_id, lead_id, status
+      id, campaign_id, lead_id, status, approved_at, last_sent_at
     ) values (
       'e3000000-0000-4000-8000-000000000205',
       'e3000000-0000-4000-8000-000000000001',
       'e3000000-0000-4000-8000-000000000105',
-      'processing'
+      'contacted',
+      now(),
+      now()
     )
   $sql$),
   null,
-  'direct outreach_enrollments insert can mint processing without claimed_at under this tip'
+  'direct outreach_enrollments insert can mint contacted without claimed_at under this tip'
 );
 
+-- Soft-seq: stamp approved_at on ready null-source reject for tip #1786 /
+-- alone-OK #1668 coexistence so sibling ready approved_at tip does not fire first.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_enrollments (
-      id, campaign_id, lead_id, status, claimed_at
+      id, campaign_id, lead_id, status, claimed_at, approved_at
     ) values (
       'e3000000-0000-4000-8000-000000000206',
       'e3000000-0000-4000-8000-000000000001',
       'e3000000-0000-4000-8000-000000000106',
       'ready',
+      now(),
       now()
     )
   $sql$),

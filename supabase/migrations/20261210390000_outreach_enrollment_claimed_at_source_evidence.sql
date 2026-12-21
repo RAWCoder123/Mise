@@ -31,12 +31,17 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite outreach-agent writers. History is never rewritten.
 -- Nothing is relaxed.
--- Alone-OK vs tip stacks #1263–#1359, including processing claimed_at (#1335)
--- and processing claimed_from_status (#1336). Soft contested merge: none
--- expected — #1335/#1336 processing success fixtures already stamp
--- claimed_from_status alongside claimed_at, and their overlapping
--- processing+claimed_at+null-source reject path raises the same exception
--- message. Leave queued/ready/contacted inserts without claimed_at alone.
+-- Soft-seq onto tip #1793: rename past
+-- 20261210380000_outreach_enrollment_attention_approved_at_evidence.sql.
+-- Soft contested: stamp approved_at on processing null-source/success and
+-- ready null-source for tip #1789/#1786/#1671/#1668; overlapping processing
+-- null-source reject shares tip #1791/#1673 exception message; Alone-OK
+-- processing-without-claimed_at escape replaced by contacted without
+-- claimed_at (stamps approved_at + last_sent_at for tip #1786/#1787/#1668/
+-- #1669); leave queued alone. Tip stacks through #1793 already include
+-- enrollment approved_at, contacted/completed last_sent_at, processing
+-- approved_at, processing claimed_at, processing claimed_from_status,
+-- claimed_from_status⇒time, and attention approved_at.
 
 create or replace function private.enforce_outreach_enrollment_claimed_at_source_evidence()
 returns trigger
