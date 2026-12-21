@@ -105,9 +105,9 @@ insert into public.outreach_leads (
     'new'
   );
 
--- Soft-seq: stamp approved_at (#1671) and claimed_from_status (#1336) on
--- processing null-reject so sibling tips do not fire first with a different
--- error.
+-- Soft-seq: stamp approved_at (tip #1789 / alone-OK #1671) and
+-- claimed_from_status (#1673) on processing null-reject so sibling tips do
+-- not fire first with a different error.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_enrollments (
@@ -126,7 +126,7 @@ select is(
 );
 
 -- Soft-seq: stamp approved_at and claimed_from_status on processing success
--- for coexistence with #1671 / #1336.
+-- for coexistence with tip #1789 / alone-OK #1671 and #1673.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_enrollments (
@@ -161,7 +161,7 @@ select is(
 );
 
 -- Soft-seq: stamp approved_at and last_sent_at on sibling contacted fixture
--- for #1668 / #1669 coexistence.
+-- for tip #1786 / #1787 / alone-OK #1668 / #1669 coexistence.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_enrollments (
@@ -179,7 +179,8 @@ select is(
   'direct outreach_enrollments insert can mint contacted without claimed_at under this tip'
 );
 
--- Soft-seq: stamp approved_at on sibling ready fixture for #1668 coexistence.
+-- Soft-seq: stamp approved_at on sibling ready fixture for tip #1786 /
+-- alone-OK #1668 coexistence.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_enrollments (
@@ -243,7 +244,7 @@ select is(
 );
 
 -- Soft-seq: stamp approved_at and claimed_from_status on explicit-null
--- claimed_at reject for #1671 / #1336 coexistence.
+-- claimed_at reject for tip #1789 / alone-OK #1671 and #1673 coexistence.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_enrollments (

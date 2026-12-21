@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachEnrollmentProcessingClaimedAtEvidence } from "../services/domain/outreachEnrollmentProcessingClaimedAtEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261210040000_outreach_enrollment_processing_claimed_at_evidence.sql";
+  "supabase/migrations/20261210350000_outreach_enrollment_processing_claimed_at_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_enrollment_processing_claimed_at_evidence.test.sql",
@@ -108,13 +108,13 @@ test("additive migration pins the BEFORE INSERT processing claimed_at guard with
   assert.match(migration, /Outreach enrollment claim time is required/);
   assert.match(migration, /new\.status = 'processing'/);
   assert.match(migration, /new\.claimed_at is null/);
-  // Contacted/completed last_sent_at remain #1333/#1334 boundaries; this tip
-  // must not absorb them in the trigger body.
+  // Contacted/completed last_sent_at remain tip #1787 / #1788 / #1669/#1670
+  // boundaries; this tip must not absorb them in the trigger body.
   assert.doesNotMatch(migration, /new\.status = 'contacted'/);
   assert.doesNotMatch(migration, /new\.status = 'completed'/);
   assert.doesNotMatch(migration, /new\.last_sent_at/);
-  // Processing approved_at remains #1340 / #1671; claimed_from_status remains
-  // #1336 — this tip must not absorb those columns in the trigger body.
+  // Processing approved_at remains tip #1789 / #1671; claimed_from_status
+  // remains #1673 — this tip must not absorb those columns in the trigger body.
   assert.doesNotMatch(migration, /new\.approved_at/);
   assert.doesNotMatch(migration, /new\.claimed_from_status/);
   // No table-level NOT NULL / status-implies-timestamp CHECK — tip stays

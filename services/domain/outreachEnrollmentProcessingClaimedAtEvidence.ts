@@ -7,16 +7,16 @@
  * attention_required rows legitimately leave it null until a later claim
  * UPDATE stamps the timestamp (and claim-release / timeout paths clear it
  * again). Soft table constraints do not require `claimed_at` when `status`
- * claims `processing`. Tips #1333/#1334 / ready #1669/#1670 close
- * contacted/completed `last_sent_at` INSERT gaps only; tip #1338 / ready
- * #1668 close null `approved_at` on ready / contacted / completed INSERT
- * only; tip #1340 / ready #1671 close null `approved_at` on processing
- * INSERT only; tip #1336 closes null `claimed_from_status` on processing
- * INSERT only. Processing claim-time inserts remain unconstrained on
- * current main.
+ * claims `processing`. Tip #1787 / alone-OK #1669 and tip #1788 / alone-OK
+ * #1670 close contacted/completed `last_sent_at` INSERT gaps only; tip
+ * #1786 / alone-OK #1668 close null `approved_at` on ready / contacted /
+ * completed INSERT only; tip #1789 / alone-OK #1671 close null
+ * `approved_at` on processing INSERT only; tip #1673 (draft #1336) closes
+ * null `claimed_from_status` on processing INSERT only. Processing
+ * claim-time inserts remain unconstrained on tip #1789 until this tip lands.
  *
  * Hosted claim transitions already stamp `claimed_at` when UPDATEing into
- * `processing`. On current main, any INSERT that reaches the table can still
+ * `processing`. On tip #1789, any INSERT that reaches the table can still
  * mint `status = 'processing'` with `claimed_at` null — a "processing"
  * enrollment that audit analysis cannot place in claim time. Authenticated
  * client DML is already revoked; service_role retains INSERT and can still
@@ -29,16 +29,16 @@
  * status-implies-timestamp CHECK (that would expand beyond this INSERT-only
  * tip boundary), rewrite outreach-agent writers, or require claim time when
  * status is still queued / ready / contacted / completed / replied /
- * suppressed. Orthogonal to tip stacks through #1671, including outreach
- * enrollment contacted/completed last_sent_at (#1333/#1334 / #1669/#1670),
- * ready/contacted/completed approved_at (#1338 / #1668), processing
- * approved_at (#1340 / #1671), and processing claimed_from_status (#1336).
- * Soft contested merge: stamp approved_at on processing null-reject /
- * success / explicit-null fixtures so this tip coexists with #1671; stamp
- * claimed_from_status on those same fixtures so this tip coexists with
- * #1336; stamp approved_at and last_sent_at on the sibling contacted
- * fixture so this tip coexists with #1668/#1669; stamp approved_at on the
- * sibling ready fixture so this tip coexists with #1668; leave queued alone.
+ * suppressed. Soft-seq onto tip #1789 (outreach enrollment processing
+ * approved_at). Soft contested merge: stamp approved_at on processing
+ * null-reject / success / explicit-null fixtures so this tip coexists with
+ * tip #1789 / alone-OK #1671; stamp claimed_from_status on those same
+ * fixtures so this tip coexists with #1673; stamp approved_at and
+ * last_sent_at on the sibling contacted fixture so this tip coexists with
+ * tip #1786 / #1787 / alone-OK #1668/#1669; stamp approved_at on the sibling
+ * ready fixture so this tip coexists with tip #1786 / alone-OK #1668; leave
+ * queued alone. Tip stacks through #1789 already include enrollment
+ * approved_at, contacted/completed last_sent_at, and processing approved_at.
  */
 
 export type OutreachEnrollmentProcessingClaimedAtStatus =
