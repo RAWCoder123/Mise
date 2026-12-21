@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateSquareOauthClaimedAtEvidence } from "../services/domain/squareOauthClaimedAtEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261209130000_square_oauth_claimed_at_evidence.sql";
+  "supabase/migrations/20261210410000_square_oauth_claimed_at_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/square_oauth_claimed_at_evidence.test.sql",

@@ -21,13 +21,15 @@
  * non-null claimed_at. It does not restore a table-level NOT NULL /
  * completed-implies-claimed CHECK (that would also force claim evidence on
  * UPDATE paths outside this tip's INSERT boundary), rewrite Square OAuth
- * writers, or require claimed_at for open or failed flows. Orthogonal to tip
- * stacks through #1656 / ready cuts of Square OAuth failure evidence (#1324 /
- * #1654) and Gmail OAuth claim-time evidence (#1330 / #1656). Soft contested
+ * writers, or require claimed_at for open or failed flows. Soft-seq onto tip
+ * #1795 (Gmail OAuth claimed_at). Orthogonal to tip stacks through #1795 /
+ * ready cuts of Square OAuth failure evidence (#1324 / #1654) and Gmail
+ * OAuth claim-time evidence (#1330 / #1656 / soft-seq #1795). Soft contested
  * merge with #1654's "completed_at without failure evidence" fixture, which
  * currently omits claimed_at — landing order must stamp claimed_at on that
- * assertion. Sibling of Gmail OAuth claim-time evidence (ready #1656).
- * Ready re-cut of draft #1331.
+ * assertion. Sibling of Gmail OAuth claim-time evidence (soft-seq #1795).
+ * Soft-seq ready-cut of alone-OK #1657 / draft #1331. Tip #1795 does not
+ * touch square_oauth_flows, so no coexistence fixture stamps are required.
  */
 
 function hasTimestamp(value: string | Date | null | undefined): boolean {
