@@ -29,12 +29,13 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite outreach-agent / outreach-webhook writers. History is never
 -- rewritten. Nothing is relaxed.
--- Alone-OK vs tip stacks through #1675, including outreach enrollment
--- approved_at (#1338/#1668, #1340/#1671, #1358/#1675) and outreach message
--- approved_at (#1337/#1339). Soft contested merge: stamp verified_at on
--- null-reject fixtures so sibling tip #1348 does not shadow this tip's exact
+-- Soft-seq onto tip #1784 (verified_at evidence). Soft contested merge:
+-- stamp verified_at on null-reject fixtures so tip #1784 / alone-OK #1677 /
+-- draft #1348 (post-funnel verified_at) does not shadow this tip's exact
 -- error. Leave new / approved / bounced / unsubscribed / invalid inserts
--- without approved_at alone. Leave verified_at to sibling tip #1348.
+-- without approved_at alone. Leave verified_at enforcement to tip #1784.
+-- Ready re-cut of alone-OK #1676 / draft #1347. Forward-dated past tip
+-- 20261210290000 verified_at evidence.
 
 create or replace function private.enforce_outreach_lead_approved_at_evidence()
 returns trigger

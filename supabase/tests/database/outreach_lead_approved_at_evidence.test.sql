@@ -21,8 +21,8 @@ select has_function(
   'outreach lead approved_at evidence guard exists'
 );
 
--- Soft-seq vs sibling tip #1348: stamp verified_at on null-reject fixtures so
--- the verified_at tip does not shadow this tip's exact error message.
+-- Soft-seq onto tip #1784: stamp verified_at on null-reject fixtures so tip
+-- verified_at evidence does not shadow this tip's exact error message.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_leads (

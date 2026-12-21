@@ -26,13 +26,12 @@
  * bounce / unsubscribe rows), rewrite outreach-agent / outreach-webhook
  * writers, or require approval time when status is still new / approved
  * (approved already has a soft CHECK) or already bounced / unsubscribed /
- * invalid. Orthogonal to tip stacks through #1675, including outreach
- * enrollment approved_at (#1338/#1668, #1340/#1671, #1358/#1675) and outreach
- * message approved_at (#1337/#1339). Soft contested merge: stamp `verified_at`
- * on null-reject fixtures so sibling tip #1348 (post-funnel verified_at) does
- * not shadow this tip's exact error. Leave new / approved / bounced /
- * unsubscribed / invalid inserts without approved_at alone. Leave verified_at
- * enforcement to sibling tip #1348.
+ * invalid. Soft-seq onto tip #1784. Soft contested merge: stamp `verified_at`
+ * on null-reject fixtures so tip #1784 / alone-OK #1677 / draft #1348
+ * (post-funnel verified_at) does not shadow this tip's exact error. Leave new /
+ * approved / bounced / unsubscribed / invalid inserts without approved_at
+ * alone. Leave verified_at enforcement to tip #1784. Ready re-cut of alone-OK
+ * #1676 / draft #1347.
  */
 
 export type OutreachLeadApprovedAtStatus =

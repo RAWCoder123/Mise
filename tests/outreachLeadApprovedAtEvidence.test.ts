@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachLeadApprovedAtEvidence } from "../services/domain/outreachLeadApprovedAtEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261210080000_outreach_lead_approved_at_evidence.sql";
+  "supabase/migrations/20261210300000_outreach_lead_approved_at_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_lead_approved_at_evidence.test.sql",
@@ -191,7 +191,7 @@ test("pgTAP plan equals assertion call sites and covers null approval insert plu
   assert.match(pgTap, /not_interested status without approved_at/);
   assert.match(pgTap, /INSERT-only tip/);
   assert.match(pgTap, /pg_temp\.error_of/);
-  // Soft contested merge with #1348: fail fixtures stamp verified_at so the
-  // verified_at tip does not shadow this tip's exact error message.
+  // Soft contested merge with tip #1784 / #1677 / #1348: fail fixtures stamp
+  // verified_at so the verified_at tip does not shadow this tip's exact error.
   assert.match(pgTap, /status, verified_at/);
 });
