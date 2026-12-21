@@ -23,14 +23,14 @@
  * status-implies-timestamp CHECK (that would expand beyond this INSERT-only
  * tip boundary), rewrite outreach-agent writers, or require send time when
  * status is still queued / ready / processing or already completed /
- * replied / suppressed. Orthogonal to tip stacks through #1668, including
- * outreach enrollment ready/contacted/completed approved_at (#1338 / ready
- * #1668), completed last_sent_at (#1334), processing claimed_at /
- * claimed_from_status (#1335/#1336), and outreach message tips through
- * #1667. Soft contested merge: stamp `approved_at` on contacted null-reject
- * fixtures, contacted success fixtures, and sibling ready / completed
- * fixtures so this tip coexists with #1668; leave queued alone. Hosted
- * writers INSERT queued and stamp send time on UPDATE.
+ * replied / suppressed. Soft-seq onto tip #1786 (outreach enrollment
+ * ready/contacted/completed approved_at). Soft contested merge: stamp
+ * `approved_at` on contacted null-reject fixtures, contacted success
+ * fixtures, and sibling ready / completed fixtures so this tip coexists
+ * with tip #1786 / alone-OK #1668; leave queued alone. Completed
+ * last_sent_at remains owned by alone-OK #1670 / draft #1334. Tip stacks
+ * through #1786 already include enrollment approved_at. Hosted writers
+ * INSERT queued and stamp send time on UPDATE.
  */
 
 export type OutreachEnrollmentLastSentAtStatus =

@@ -26,13 +26,15 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite outreach-agent writers. History is never rewritten.
 -- Nothing is relaxed.
--- Alone-OK vs tip stacks through #1668, including outreach enrollment
--- ready/contacted/completed approved_at (#1338 / ready #1668), completed
--- last_sent_at (#1334), processing claimed_at / claimed_from_status
--- (#1335/#1336), and outreach message tips through #1667. Soft contested
--- merge: stamp approved_at on contacted null-reject fixtures, contacted
--- success fixtures, and sibling ready / completed fixtures so this tip
--- coexists with #1668; leave queued alone.
+-- Soft-seq onto tip #1786 (outreach enrollment ready/contacted/completed
+-- approved_at evidence). Ready re-cut of alone-OK #1669 / draft #1333.
+-- Forward-dated past tip 20261210310000 outreach enrollment approved_at
+-- evidence. Soft contested merge: stamp approved_at on contacted
+-- null-reject fixtures, contacted success fixtures, and sibling ready /
+-- completed fixtures so this tip coexists with tip #1786 / alone-OK #1668;
+-- leave queued alone. Tip stacks through #1786 already include enrollment
+-- approved_at; completed last_sent_at remains owned by alone-OK #1670 /
+-- draft #1334.
 
 create or replace function private.enforce_outreach_enrollment_last_sent_at_evidence()
 returns trigger
