@@ -25,12 +25,13 @@ import {
   dismissPurchaseRecommendation,
   fetchAdvisoryPurchaseDecisionPatterns,
   fetchEmailConnectionState,
+  fetchLatestSupplierOrderDeliveryEvidence,
   fetchPurchaseRecommendations,
   fetchPurchaseRecommendationAuthorities,
   fetchSupplierOrders,
   fetchSupplierSpendTrend,
   undoPurchaseRecommendationAction,
-  type SupplierSpendTrendPoint
+  type SupplierSpendTrend
 } from "../../services/miseService";
 import {
   isPurchaseAuthorityBlockedError,
@@ -39,6 +40,10 @@ import {
 } from "../../services/domain/purchaseAuthority";
 import type { MessageKey } from "../../i18n/catalog";
 import type { PurchaseDecisionPattern } from "../../services/domain/purchaseDecisionMemory";
+import {
+  supplierOrderLaneDeliveryAttentionStatus,
+  type SupplierOrderDeliveryEvidence
+} from "../../services/domain/supplierReliability";
 import {
   presentRestaurantScopedHubActionsEditable,
   resolveRestaurantScopedHubLoadState
@@ -69,7 +74,13 @@ export default function OrdersScreen() {
   const [recommendationAuthorities, setRecommendationAuthorities] = useState<Record<string, PurchaseAuthorityResult>>({});
   const [purchaseDecisionPatterns, setPurchaseDecisionPatterns] = useState<PurchaseDecisionPattern[]>([]);
   const [orders, setOrders] = useState<SupplierOrder[]>([]);
-  const [spendTrend, setSpendTrend] = useState<SupplierSpendTrendPoint[]>([]);
+  const [orderDeliveryEvidence, setOrderDeliveryEvidence] = useState<
+    Record<string, SupplierOrderDeliveryEvidence>
+  >({});
+  const [spendTrend, setSpendTrend] = useState<SupplierSpendTrend>({
+    basis: "estimated_orders",
+    points: []
+  });
   const [emailConnection, setEmailConnection] = useState<RestaurantEmailConnection | null>(null);
   const [lane, setLane] = useState<OrderLane>("drafts");
   const [quantities, setQuantities] = useState<Record<string, string>>({});
@@ -114,11 +125,20 @@ export default function OrdersScreen() {
       setLoadError(null);
 
       try {
-        const [nextRecommendations, nextAuthorities, nextPatterns, nextOrders, nextEmailConnection, nextSpendTrend] = await Promise.all([
+        const [
+          nextRecommendations,
+          nextAuthorities,
+          nextPatterns,
+          nextOrders,
+          nextOrderDeliveryEvidence,
+          nextEmailConnection,
+          nextSpendTrend
+        ] = await Promise.all([
           fetchPurchaseRecommendations(restaurantId, "pending"),
           fetchPurchaseRecommendationAuthorities(restaurantId),
           fetchAdvisoryPurchaseDecisionPatterns(restaurantId),
           fetchSupplierOrders(restaurantId),
+          fetchLatestSupplierOrderDeliveryEvidence(restaurantId),
           fetchEmailConnectionState(restaurantId),
           fetchSupplierSpendTrend(restaurantId)
         ]);
@@ -128,6 +148,7 @@ export default function OrdersScreen() {
         setRecommendationAuthorities(nextAuthorities);
         setPurchaseDecisionPatterns(nextPatterns);
         setOrders(nextOrders);
+        setOrderDeliveryEvidence(nextOrderDeliveryEvidence);
         setEmailConnection(nextEmailConnection);
         setSpendTrend(nextSpendTrend);
         setQuantities((current) => {
@@ -160,7 +181,8 @@ export default function OrdersScreen() {
     setRecommendations([]);
     setRecommendationAuthorities({});
     setOrders([]);
-    setSpendTrend([]);
+    setOrderDeliveryEvidence({});
+    setSpendTrend({ basis: "estimated_orders", points: [] });
     setEmailConnection(null);
     setQuantities({});
     setQuantityErrors({});
@@ -217,7 +239,12 @@ export default function OrdersScreen() {
   });
   const visibleRecommendations = hubReady ? recommendations : [];
   const visibleOrders = hubReady ? orders : [];
-  const visibleSpendTrend = hubReady ? spendTrend : [];
+  const visibleOrderDeliveryEvidence = hubReady ? orderDeliveryEvidence : {};
+  const visibleSpendTrend = hubReady ? spendTrend.points : [];
+  const spendSubtitleKey: MessageKey =
+    spendTrend.basis === "invoice_lines"
+      ? "orders.spend.subtitle.invoice"
+      : "orders.spend.subtitle.estimated";
   const visibleEmailConnection = hubReady ? emailConnection : null;
   const visiblePurchaseDecisionPatterns = hubReady ? purchaseDecisionPatterns : [];
   const visibleMessage = messageRestaurantId === restaurant?.id ? message : null;
@@ -272,6 +299,13 @@ export default function OrdersScreen() {
     () => visibleOrders.filter((order) => order.status === "completed"),
     [visibleOrders]
   );
+  const sentAttentionCount = useMemo(
+    () =>
+      sentOrders.filter((order) =>
+        Boolean(supplierOrderLaneDeliveryAttentionStatus(visibleOrderDeliveryEvidence[order.id]))
+      ).length,
+    [sentOrders, visibleOrderDeliveryEvidence]
+  );
   const laneOptions = useMemo<readonly SegmentOption<OrderLane>[]>(
     () => {
       const draftsLabel = t("orders.lane.drafts");
@@ -303,14 +337,32 @@ export default function OrdersScreen() {
         {
           value: "sent",
           label: sentLabel,
-          accessibilityLabel: t("orders.lane.optionAccessibility", {
-            lane: sentLabel,
-            count: formatNumber(sentOrders.length)
-          })
+          badge:
+            sentAttentionCount > 0
+              ? formatNumber(sentAttentionCount)
+              : sentOrders.length > 0
+                ? formatNumber(sentOrders.length)
+                : undefined,
+          accessibilityLabel: t(
+            sentAttentionCount > 0
+              ? "orders.lane.sentAttentionAccessibility"
+              : "orders.lane.optionAccessibility",
+            sentAttentionCount > 0
+              ? {
+                  lane: sentLabel,
+                  attention: formatNumber(sentAttentionCount),
+                  count: formatNumber(sentOrders.length)
+                }
+              : {
+                  lane: sentLabel,
+                  count: formatNumber(sentOrders.length)
+                }
+          )
         },
         {
           value: "history",
           label: historyLabel,
+          badge: completedOrders.length > 0 ? formatNumber(completedOrders.length) : undefined,
           accessibilityLabel: t("orders.lane.optionAccessibility", {
             lane: historyLabel,
             count: formatNumber(completedOrders.length)
@@ -318,7 +370,15 @@ export default function OrdersScreen() {
         }
       ];
     },
-    [completedOrders.length, draftOrders.length, formatNumber, sentOrders.length, t, visibleRecommendations.length]
+    [
+      completedOrders.length,
+      draftOrders.length,
+      formatNumber,
+      sentAttentionCount,
+      sentOrders.length,
+      t,
+      visibleRecommendations.length
+    ]
   );
   const gmailStatus = visibleEmailConnection?.status ?? "not_connected";
   const gmailIsConnected = gmailStatus === "connected";
@@ -755,7 +815,7 @@ export default function OrdersScreen() {
               {visibleSpendTrend.length >= 2 ? (
                 <SectionSurface
                   title={t("orders.spend.title")}
-                  subtitle={t("orders.spend.subtitle")}
+                  subtitle={t(spendSubtitleKey)}
                 >
                   <TrendLineChart
                     series={[{ values: visibleSpendTrend.map((point) => point.spend) }]}
@@ -764,13 +824,18 @@ export default function OrdersScreen() {
                     )}
                     height={116}
                     formatValue={(value) => formatCompactCurrency(value, restaurant?.currency)}
-                    accessibilityLabel={t("orders.spend.accessibility", {
-                      count: formatNumber(visibleSpendTrend.length),
-                      latest: formatCompactCurrency(
-                        visibleSpendTrend[visibleSpendTrend.length - 1]?.spend ?? 0,
-                        restaurant?.currency
-                      )
-                    })}
+                    accessibilityLabel={t(
+                      spendTrend.basis === "invoice_lines"
+                        ? "orders.spend.accessibility.invoice"
+                        : "orders.spend.accessibility.estimated",
+                      {
+                        count: formatNumber(visibleSpendTrend.length),
+                        latest: formatCompactCurrency(
+                          visibleSpendTrend[visibleSpendTrend.length - 1]?.spend ?? 0,
+                          restaurant?.currency
+                        )
+                      }
+                    )}
                   />
                 </SectionSurface>
               ) : null}
@@ -785,6 +850,7 @@ export default function OrdersScreen() {
                   <SupplierDraftCard
                     key={order.id}
                     order={order}
+                    deliveryEvidence={visibleOrderDeliveryEvidence[order.id] ?? null}
                     onCopy={() => void copyOrder(order)}
                     onOpen={() =>
                       router.push({ pathname: "/orders/[id]", params: { id: order.id } })
@@ -807,6 +873,7 @@ export default function OrdersScreen() {
                 <SupplierDraftCard
                   key={order.id}
                   order={order}
+                  deliveryEvidence={visibleOrderDeliveryEvidence[order.id] ?? null}
                   onCopy={() => void copyOrder(order)}
                   onOpen={() =>
                     router.push({ pathname: "/orders/[id]", params: { id: order.id } })
