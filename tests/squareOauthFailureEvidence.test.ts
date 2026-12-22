@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateSquareOauthFailureEvidence } from "../services/domain/squareOauthFailureEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261209100000_square_oauth_failure_evidence.sql";
+  "supabase/migrations/20261210480000_square_oauth_failure_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/square_oauth_failure_evidence.test.sql",
@@ -153,4 +153,9 @@ test("pgTAP plan equals assertion call sites and covers null failure insert plus
   assert.match(pgTap, /failed_at/);
   assert.match(pgTap, /INSERT-only tip/);
   assert.match(pgTap, /pg_temp\.error_of/);
+  // Soft-seq with tip #1796: completed fixture must carry claimed_at.
+  assert.match(
+    pgTap,
+    /expires_at, completed_at, claimed_at[\s\S]*can mint completed_at without failure evidence/
+  );
 });

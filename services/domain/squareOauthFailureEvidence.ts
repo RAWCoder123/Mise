@@ -16,10 +16,11 @@
  * non-empty `failure_code`. It does not restore a table-level NOT NULL /
  * failed_at-implies-code CHECK (that would block legitimate open / completed
  * rows), rewrite Square OAuth writers, or require failure evidence when the
- * flow is still open or already completed. Orthogonal to tip stacks through
- * #1653 / ready cuts of mise_actions failure evidence (#1305 / #1647),
- * sales_imports failure (#1322 / #1649), and supplier-email delivery failure
- * (#1323 / #1652). Ready re-cut of draft #1324.
+ * flow is still open or already completed. Soft-seq onto tip #1802 / ready
+ * cuts of Square OAuth failed_at (#1659 / #1798) and claimed_at (#1657 /
+ * #1796). Soft contested completed fixture stamps claimed_at for tip #1796
+ * coexistence; tip #1798 already pairs failed_at with failure_code on accepts.
+ * Soft-seq ready-cut of alone-OK #1654 / draft #1324.
  */
 
 function hasText(value: string | null | undefined): boolean {

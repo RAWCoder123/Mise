@@ -19,11 +19,17 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite Square OAuth begin / fail / complete writers. History is
 -- never rewritten. Nothing is relaxed.
--- Alone-OK vs tip stacks through #1653 / ready cuts of mise_actions failure
--- evidence (#1305 / #1647), sales_imports failure (#1322 / #1649), and
--- supplier-email delivery failure (#1323 / #1652). Begin writers INSERT open
--- flows without failed_at — no soft-seq fixture stamps required.
--- Ready re-cut of draft #1324.
+-- Soft-seq onto tip #1802 (POS catalog verified time⇒actor). Alone-OK vs tip
+-- stacks through #1802 / ready cuts of Square OAuth failed_at (#1659 / #1798),
+-- Square OAuth claimed_at (#1657 / #1796), Gmail OAuth failed_at (#1658 /
+-- #1797), and Gmail OAuth claimed_at (#1656 / #1795). Soft contested with tip
+-- #1798: completed fixture stamps claimed_at for tip #1796 coexistence; tip
+-- #1798 already stamps failed_at together with failure_code on failed-flow
+-- accepts — no dual leave-alone fixture flip required (none today). Begin
+-- writers INSERT open flows without failed_at — no begin-writer stamps.
+-- Migration renamed 20261209100000 → 20261210480000 past tip POS catalog
+-- verified time⇒actor 20261210470000. Soft-seq ready-cut of alone-OK #1654 /
+-- draft #1324.
 
 create or replace function private.enforce_square_oauth_failure_evidence()
 returns trigger
