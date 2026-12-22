@@ -19,12 +19,17 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite Gmail OAuth begin / fail / complete writers. History is
 -- never rewritten. Nothing is relaxed.
--- Alone-OK vs tip stacks through #1654 / ready cuts of mise_actions failure
--- evidence (#1305 / #1647), sales_imports failure (#1322 / #1649),
--- supplier-email delivery failure (#1323 / #1652), and Square OAuth failure
--- evidence (#1324 / #1654). Begin writers INSERT open flows without failed_at
--- — no soft-seq fixture stamps required.
--- Ready re-cut of draft #1325.
+-- Soft-seq onto tip #1803 (Square OAuth failure_code). Alone-OK vs tip
+-- stacks through #1803 / ready cuts of Gmail OAuth failed_at (#1658 /
+-- #1797), Gmail OAuth claimed_at (#1656 / #1795), Square OAuth failed_at
+-- (#1659 / #1798), and Square OAuth claimed_at (#1657 / #1796). Soft
+-- contested with tip #1797: completed fixture stamps claimed_at for tip
+-- #1795 coexistence; tip #1797 already stamps failed_at together with
+-- failure_code on failed-flow accepts — no dual leave-alone fixture flip
+-- required (none today). Begin writers INSERT open flows without failed_at
+-- — no begin-writer stamps. Migration renamed 20261209110000 →
+-- 20261210490000 past tip Square OAuth failure_code 20261210480000.
+-- Soft-seq ready-cut of alone-OK #1655 / draft #1325.
 
 create or replace function private.enforce_gmail_oauth_failure_evidence()
 returns trigger

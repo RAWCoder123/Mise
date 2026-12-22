@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateGmailOauthFailureEvidence } from "../services/domain/gmailOauthFailureEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261209110000_gmail_oauth_failure_evidence.sql";
+  "supabase/migrations/20261210490000_gmail_oauth_failure_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/gmail_oauth_failure_evidence.test.sql",
@@ -153,4 +153,9 @@ test("pgTAP plan equals assertion call sites and covers null failure insert plus
   assert.match(pgTap, /failed_at/);
   assert.match(pgTap, /INSERT-only tip/);
   assert.match(pgTap, /pg_temp\.error_of/);
+  // Soft-seq with tip #1795: completed fixture must carry claimed_at.
+  assert.match(
+    pgTap,
+    /expires_at, completed_at, claimed_at[\s\S]*can mint completed_at without failure evidence/
+  );
 });

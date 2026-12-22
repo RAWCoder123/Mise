@@ -16,11 +16,11 @@
  * non-empty `failure_code`. It does not restore a table-level NOT NULL /
  * failed_at-implies-code CHECK (that would block legitimate open / completed
  * rows), rewrite Gmail OAuth writers, or require failure evidence when the
- * flow is still open or already completed. Orthogonal to tip stacks through
- * #1654 / ready cuts of mise_actions failure evidence (#1305 / #1647),
- * sales_imports failure (#1322 / #1649), supplier-email delivery failure
- * (#1323 / #1652), and Square OAuth failure evidence (#1324 / #1654).
- * Ready re-cut of draft #1325.
+ * flow is still open or already completed. Soft-seq onto tip #1803 / ready
+ * cuts of Gmail OAuth failed_at (#1658 / #1797) and claimed_at (#1656 /
+ * #1795). Soft contested completed fixture stamps claimed_at for tip #1795
+ * coexistence; tip #1797 already pairs failed_at with failure_code on accepts.
+ * Soft-seq ready-cut of alone-OK #1655 / draft #1325.
  */
 
 function hasText(value: string | null | undefined): boolean {

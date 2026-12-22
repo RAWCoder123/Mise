@@ -140,7 +140,7 @@ select is(
   pg_temp.error_of($sql$
     insert into private.gmail_oauth_flows (
       id, restaurant_id, actor_user_id, callback_reservation_id,
-      state_hash, pkce_verifier_secret_id, expires_at, completed_at
+      state_hash, pkce_verifier_secret_id, expires_at, completed_at, claimed_at
     ) values (
       'b0000000-0000-4000-8000-000000000205',
       'b0000000-0000-4000-8000-00000000000b',
@@ -149,6 +149,7 @@ select is(
       'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
       'b0000000-0000-4000-8000-000000000805',
       now() + interval '10 minutes',
+      now(),
       now()
     )
   $sql$),
