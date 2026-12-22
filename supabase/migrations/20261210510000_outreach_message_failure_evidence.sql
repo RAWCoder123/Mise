@@ -21,13 +21,21 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite outreach-agent / outreach-webhook writers. History is never
 -- rewritten. Nothing is relaxed.
--- Alone-OK vs tip stacks through #1660. Sibling of supplier-email delivery
--- failure evidence (#1652 / draft #1323) and outreach suppression-error tip
--- (#1342). Soft contested merge: stamp last_event_at on failed success
--- fixtures for coexistence with #1341; stamp approved_at on sent success
--- fixtures for coexistence with #1337. Leave bounced / complained /
--- suppressed / cancelled alone (#1342 / #1357). Ready re-cut of draft #1326.
--- Forward-dated past 20261209160000 Gmail connected sender tip.
+-- Soft-seq of alone-OK #1661 / draft #1326 onto tip #1805. Orthogonal to tip
+-- stacks through #1805, including cancelled last_error (#1783), sent/delivered
+-- provider_message_id (#1775), bounce/complaint sent_at and provider id
+-- (#1773/#1774), suppressed provider id / approved_at (#1776/#1777), openai
+-- model_name (#1782), and Gmail connected sender (#1805). Sibling of
+-- supplier-email delivery failure evidence (#1652 / draft #1323) and outreach
+-- suppression-error tip (#1342). Soft contested merge: stamp last_event_at on
+-- failed success fixtures for coexistence with #1341/#1666; stamp
+-- provider_message_id, sent_at, and approved_at on sent success fixtures for
+-- tip #1775 and coexistence with #1328/#1663/#1337/#1665. Leave bounced /
+-- complained / suppressed / cancelled alone (#1342 / #1357 / tip #1783).
+-- Campaign fixtures stay draft so tip activated_at tips (#1778/#1779) do not
+-- fire. Message fixtures use deterministic_fallback so tip openai model tip
+-- (#1782) does not fire. Migration renamed 20261209170000 → 20261210510000
+-- past tip Gmail connected sender 20261210500000.
 
 create or replace function private.enforce_outreach_message_failure_evidence()
 returns trigger

@@ -17,13 +17,16 @@
  * table-level NOT NULL / status-implies-error CHECK (that would block
  * legitimate draft / sent rows), rewrite outreach writers, or require failure
  * evidence when status is still draft / approved / sending or already sent /
- * delivered. Orthogonal to tip stacks through #1660 and mise_actions failure
- * evidence. Sibling of supplier-email delivery failure evidence (#1652 /
- * draft #1323) and outreach suppression-error tip (#1342). Soft contested:
- * stamp `last_event_at` on failed success fixtures for coexistence with
- * #1341, and `approved_at` on sent success fixtures for coexistence with
- * #1337. Leave bounced / complained / suppressed / cancelled alone (#1342 /
- * #1357). Ready re-cut of draft #1326.
+ * delivered. Soft-seq of alone-OK #1661 / draft #1326 onto tip #1805.
+ * Orthogonal to tip stacks through #1805 (including cancelled last_error
+ * #1783 and sent/delivered provider_message_id #1775) and mise_actions
+ * failure evidence. Sibling of supplier-email delivery failure evidence
+ * (#1652 / draft #1323) and outreach suppression-error tip (#1342). Soft
+ * contested: stamp `last_event_at` on failed success fixtures for
+ * coexistence with #1341/#1666, and `provider_message_id` / `sent_at` /
+ * `approved_at` on sent success fixtures for tip #1775 and coexistence with
+ * #1328/#1663/#1337/#1665. Leave bounced / complained / suppressed /
+ * cancelled alone (#1342 / #1357 / tip #1783).
  */
 
 export type OutreachMessageFailureStatus =
