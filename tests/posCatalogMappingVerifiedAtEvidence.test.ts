@@ -5,7 +5,7 @@ import test from "node:test";
 import { validatePosCatalogMappingVerifiedAtEvidence } from "../services/domain/posCatalogMappingVerifiedAtEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261129190000_pos_catalog_mapping_verified_at_evidence.sql";
+  "supabase/migrations/20261210450000_pos_catalog_mapping_verified_at_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/pos_catalog_mapping_verified_at_evidence.test.sql",
