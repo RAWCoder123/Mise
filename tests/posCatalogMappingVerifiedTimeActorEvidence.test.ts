@@ -5,7 +5,7 @@ import test from "node:test";
 import { validatePosCatalogMappingVerifiedTimeActorEvidence } from "../services/domain/posCatalogMappingVerifiedTimeActorEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261130070000_pos_catalog_mapping_verified_time_actor_evidence.sql";
+  "supabase/migrations/20261210470000_pos_catalog_mapping_verified_time_actor_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/pos_catalog_mapping_verified_time_actor_evidence.test.sql",
@@ -161,6 +161,11 @@ test("pgTAP plan equals assertion call sites and covers time-without-actor plus 
   assert.match(pgTap, /cannot mint verified_at without verified_by on verified/);
   assert.match(pgTap, /cannot mint verified_at without verified_by on rejected/);
   assert.match(pgTap, /without verification time remains allowed/);
+  assert.match(
+    pgTap,
+    /tip coexistence: companion actor⇒time tip rejects verified_by without verified_at/
+  );
+  assert.match(pgTap, /POS catalog mapping verification time is required/);
   assert.match(pgTap, /clear verified_by while preserving verified_at/);
   assert.match(pgTap, /review_pos_catalog_mapping/);
 });

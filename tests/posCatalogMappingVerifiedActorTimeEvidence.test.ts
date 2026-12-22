@@ -153,6 +153,11 @@ test("pgTAP plan equals assertion call sites and covers actor-without-time plus 
   assert.match(pgTap, /cannot mint verified_by without verified_at on verified/);
   assert.match(pgTap, /cannot mint verified_by without verified_at on rejected/);
   assert.match(pgTap, /without verifier actor remains allowed/);
+  assert.match(
+    pgTap,
+    /tip coexistence: companion time⇒actor tip rejects verified_at without verified_by/
+  );
+  assert.match(pgTap, /POS catalog mapping verifier is required/);
   assert.match(pgTap, /clear verified_by while preserving verified_at/);
   assert.match(pgTap, /review_pos_catalog_mapping/);
 });

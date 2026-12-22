@@ -186,8 +186,8 @@ select is(
       '2026-11-30T06:00:00Z'::timestamptz
     )
   $sql$),
-  null,
-  'direct pos_catalog_item_mappings insert can stamp verified_at without verified_by'
+  'POS catalog mapping verifier is required',
+  'tip coexistence: companion time⇒actor tip rejects verified_at without verified_by'
 );
 
 select is(
