@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateGmailConnectedSenderEvidence } from "../services/domain/gmailConnectedSenderEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261209160000_gmail_connected_sender_evidence.sql";
+  "supabase/migrations/20261210500000_gmail_connected_sender_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/gmail_connected_sender_evidence.test.sql",

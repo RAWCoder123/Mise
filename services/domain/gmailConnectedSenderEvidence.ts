@@ -22,11 +22,11 @@
  * connected-implies-sender CHECK (that would also force sender on UPDATE paths
  * outside this tip's INSERT boundary), rewrite Gmail OAuth / disconnect
  * writers, or require last_verified_at when connected (fixtures and prior scout
- * leave that alone). Orthogonal to tip stacks through #1659 (including Gmail /
- * Square OAuth flow evidence on private.*_oauth_flows). Soft contested merge:
- * none of today's connected INSERT fixtures omit sender_email. Leave
- * not_connected / needs_reauth / restricted inserts without sender alone.
- * Ready re-cut of draft #1346.
+ * leave that alone). Soft-seq of alone-OK #1660 / draft #1346 onto tip #1804.
+ * Orthogonal to tip stacks through #1804 (including Gmail / Square OAuth flow
+ * evidence on private.*_oauth_flows). Soft contested merge: none of today's
+ * connected INSERT fixtures omit sender_email. Leave not_connected /
+ * needs_reauth / restricted inserts without sender alone.
  */
 
 function hasText(value: string | null | undefined): boolean {

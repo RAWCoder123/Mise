@@ -22,12 +22,14 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite Gmail OAuth / disconnect writers. History is never
 -- rewritten. Nothing is relaxed.
--- Alone-OK vs tip stacks through #1659 (including Gmail / Square OAuth flow
--- evidence on private.*_oauth_flows). Soft contested merge: none of today's
--- connected INSERT fixtures omit sender_email. Leave not_connected /
--- needs_reauth / restricted inserts without sender alone. Does not require
--- last_verified_at when connected (prior scout leave-alone). Ready re-cut of
--- draft #1346. Forward-dated past 20261209150000 Square OAuth failed_at tip.
+-- Soft-seq of alone-OK #1660 / draft #1346 onto tip #1804. Orthogonal to tip
+-- stacks through #1804 (including Gmail / Square OAuth flow evidence on
+-- private.*_oauth_flows). Soft contested merge: none of today's connected
+-- INSERT fixtures omit sender_email. Leave not_connected / needs_reauth /
+-- restricted inserts without sender alone. Does not require last_verified_at
+-- when connected (prior scout leave-alone). Migration renamed
+-- 20261209160000 → 20261210500000 past tip Gmail OAuth failure_code
+-- 20261210490000.
 
 create or replace function private.enforce_gmail_connected_sender_evidence()
 returns trigger
