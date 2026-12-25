@@ -114,28 +114,11 @@ test("Gmail settings and order delivery UI preserve roles, simulation disclosure
   assert.match(catalog, /"settings\.gmail\.detail\.unavailable"/);
   assert.match(catalog, /"settings\.gmail\.error\.retryAccessibility"/);
 
-  assert.match(settings, /processedGmailReturnRef/);
   assert.match(settings, /setLoadedRestaurantId\(null\)/);
   assert.match(settings, /resolveGmailReturnVerification/);
   assert.match(settings, /settings\.gmail\.verifying\.title/);
   assert.match(settings, /settings\.gmail\.connected\.title/);
   assert.match(settings, /settings\.gmail\.failed\.title/);
-  assert.match(settings, /gmailReturnVerification === "load_error"/);
-  assert.match(
-    settings,
-    /if \(!restaurant\) return;\s*if \(gmail !== "connected" && gmail !== "connection_failed"\) return;\s*if \(processedGmailReturnRef\.current === gmail\) return;\s*processedGmailReturnRef\.current = gmail;/,
-    "a return is processed once, and only after a restaurant exists"
-  );
-  assert.match(
-    settings,
-    /if \(gmail === "connected"\) setLoadedRestaurantId\(null\);\s*void load\(false\);/,
-    "only a connected return invalidates retained authority, in the same batch as the pending return"
-  );
-  assert.match(
-    settings,
-    /loading=\{loading && gmailReturnVerification !== "verifying"\}/,
-    "the loading placeholder must not hide the verifying notice"
-  );
   assert.equal(catalog.match(/"settings\.gmail\.verifying\.title"/g)?.length, 3);
   assert.equal(catalog.match(/"settings\.gmail\.verifying\.body"/g)?.length, 3);
   for (const verifiedBody of [
@@ -150,12 +133,12 @@ test("Gmail settings and order delivery UI preserve roles, simulation disclosure
   }
   assert.match(
     settings,
-    /gmailReturnVerification === "failed" && pendingGmailReturn\?\.result === "connected"\) \{\s*setNotice\(\{\s*tone: "warning",\s*title: t\("settings\.gmail\.unverified\.title"\),\s*message: t\("settings\.gmail\.unverified\.body"\)/,
+    /else if \(result === "connected"\) \{\s*setNotice\(\{[^}]*title: t\("settings\.gmail\.unverified\.title"\),\s*message: t\("settings\.gmail\.unverified\.body"\)/,
     "an unconfirmed connected return must not claim Google failed authorization"
   );
   assert.match(
     settings,
-    /else if \(gmailReturnVerification === "failed"\) \{\s*setNotice\(\{\s*tone: "warning",\s*title: t\("settings\.gmail\.failed\.title"\),\s*message: t\("settings\.gmail\.failed\.body"\)/,
+    /else \{\s*setNotice\(\{[^}]*title: t\("settings\.gmail\.failed\.title"\),\s*message: t\("settings\.gmail\.failed\.body"\)/,
     "a connection_failed return keeps the provider-failure copy"
   );
   assert.equal(catalog.match(/"settings\.gmail\.unverified\.title"/g)?.length, 3);
@@ -216,18 +199,23 @@ test("Gmail load errors stay in force until an accepted successful read", () => 
   const load = sourceBetween(settings, "const load = useCallback(", "}, [restaurant?.id]);");
 
   assert.equal(
-    load.match(/setHubLoadError\(false\)/g)?.length,
+    load.match(/setHubLoadErrorRestaurantId\(null\)/g)?.length,
     1,
     "an in-flight retry must not clear the error while retained authority makes the hub ready"
   );
   assert.match(
     load,
-    /await fetchEmailConnectionState\(restaurantId\);\s*if \(requestId !== requestIdRef\.current \|\| activeRestaurantIdRef\.current !== restaurantId\) return;[\s\S]*setConnection\(nextConnection\);[\s\S]*setHubLoadError\(false\);[\s\S]*\} catch \(loadError\)/,
+    /await fetchEmailConnectionState\(restaurantId\);\s*if \(requestId !== requestIdRef\.current \|\| activeRestaurantIdRef\.current !== restaurantId\) return;[\s\S]*setConnection\(nextConnection\);[\s\S]*setHubLoadErrorRestaurantId\(null\);[\s\S]*\} catch \(loadError\)/,
     "only an accepted success clears the error"
+  );
+  assert.match(
+    settings,
+    /const hubLoadError = hubLoadErrorRestaurantId === restaurant\?\.id;/,
+    "Retry must not carry a previous restaurant's error into the first switch render"
   );
 });
 
-test("Gmail verified success is bound to its restaurant and re-checked by every accepted load", () => {
+test("Gmail connection-evidence notices are scoped and rechecked by accepted reads", () => {
   const settings = readFileSync("app/settings/gmail.tsx", "utf8");
   const load = sourceBetween(settings, "const load = useCallback(", "}, [restaurant?.id]);");
 
@@ -235,30 +223,127 @@ test("Gmail verified success is bound to its restaurant and re-checked by every 
     load,
     /setNotice\(\(current\) => retainGmailNoticeAfterLoad\(current, \{\s*restaurantId,\s*connectionStatus: nextConnection\?\.status \?\? null\s*\}\)\);[\s\S]*\} catch \(loadError\)/
   );
-  assert.match(
-    settings,
-    /title: t\("settings\.gmail\.connected\.title"\),\s*message: t\("settings\.gmail\.connected\.body"\),\s*verifiedRestaurantId: pendingGmailReturn\?\.restaurantId/
-  );
-  assert.equal(
-    settings.match(/verifiedRestaurantId:/g)?.length,
-    1,
-    "mutation and provider notices carry no verified evidence, so loads leave them alone"
-  );
+  for (const [notice, evidence] of [
+    ["connected", "connected"],
+    ["demoConnected", "connected"],
+    ["unverified", "not_connected"],
+    ["disconnected", "not_connected"]
+  ]) {
+    assert.match(
+      settings,
+      new RegExp(`setNotice\\(\\{\\s*restaurantId,\\s*evidence: "${evidence}",[^}]*title: t\\("settings\\.gmail\\.${notice}\\.title"\\)`),
+      `${notice} must be scoped to its restaurant and connection evidence`
+    );
+  }
 });
 
-test("Gmail focus reads are stable across authority changes and yield to an unprocessed return", () => {
+test("Gmail focus yields the initial read to the return effect, even when focus initializes late", () => {
   const settings = readFileSync("app/settings/gmail.tsx", "utf8");
   const focus = sourceBetween(settings, "useFocusEffect(\n", "\n  );");
 
-  assert.match(focus, /\}, \[load, restaurant\?\.id\]\)/);
-  assert.doesNotMatch(
-    focus,
-    /\bloadedRestaurantId\b/,
-    "clearing or restoring authority must not retrigger the focused read"
-  );
+  assert.equal(settings.match(/\buseFocusEffect\(/g)?.length, 1, "there is one focus callback");
+  assert.match(focus, /\}, \[consumeTerminalGmailReturn, load, restaurant\?\.id\]\)/);
   assert.match(
     focus,
-    /if \(hasUnprocessedGmailReturn\(gmailReturnParamRef\.current, processedGmailReturnRef\.current\)\) return;\s*void load\(presentedRestaurantIdRef\.current !== restaurant\?\.id\);/
+    /if \(shouldDeferGmailRead\(\s*gmailReturnParamRef\.current,\s*returnReadInFlightRef\.current !== null,\s*returnReadOwnsFocusRef\.current\s*\)\) \{\s*consumeTerminalGmailReturn\(\);\s*return;\s*\}\s*void load\(presentedRestaurantIdRef\.current !== restaurant\?\.id\);/
   );
   assert.match(settings, /gmailReturnParamRef\.current = gmail;/);
+  assert.match(
+    settings,
+    /returnReadOwnsFocusRef\.current = navigation\.isFocused\(\);[\s\S]*?returnReadInFlightRef\.current = pendingReturn;[\s\S]*?if \(result === "connected"\) setLoadedRestaurantId\(null\);\s*void load\(false\)\.finally\(\(\) => \{\s*if \(returnReadInFlightRef\.current === pendingReturn\) returnReadInFlightRef\.current = null;/,
+    "the return effect claims its focus interval and read before loading; an old read cannot clear a newer claim"
+  );
+  assert.match(
+    settings,
+    /navigation\.addListener\("blur", \(\) => \{\s*returnReadOwnsFocusRef\.current = false;/,
+    "only the original focus interval is covered; a subsequent refocus can load normally"
+  );
+  assert.match(
+    settings,
+    /if \(state === "active" && restaurant && !shouldDeferGmailRead\(\s*gmailReturnParamRef\.current,\s*returnReadInFlightRef\.current !== null\s*\)\) \{\s*void load\(false\);/,
+    "a foreground event cannot race the initial return read either"
+  );
+});
+
+test("Gmail clears only a terminal query for this focused route and keeps failed reads retryable", () => {
+  const settings = readFileSync("app/settings/gmail.tsx", "utf8");
+  const consume = sourceBetween(settings, "const consumeTerminalGmailReturn = useCallback(", "}, [navigation]);");
+  const resolve = sourceBetween(settings, "const gmailReturnVerification =", "const demoDisclosure");
+
+  assert.equal(settings.match(/router\.setParams\(\{/g)?.length, 1);
+  assert.match(
+    consume,
+    /if \(claim\?\.phase !== "terminal" \|\| claim\.value\.result !== gmailReturnParamRef\.current \|\| !navigation\.isFocused\(\)\) return;\s*claim\.phase = "clearing";\s*router\.setParams\(\{ gmail: undefined \}\);/
+  );
+  assert.match(resolve, /if \(gmailReturnVerification !== "connected" && gmailReturnVerification !== "failed"\) return;/);
+  assert.match(resolve, /setPendingGmailReturn\(null\);\s*claim\.phase = "terminal";\s*consumeTerminalGmailReturn\(\);/);
+  assert.match(
+    settings,
+    /if \(!result\) \{\s*gmailReturnClaimRef\.current = null;\s*setPendingGmailReturn\(null\);\s*return;\s*\}/,
+    "observing the cleared query allows a future return with the same result"
+  );
+});
+
+test("Gmail unmount retires request, action, and return ownership without updating state", () => {
+  const settings = readFileSync("app/settings/gmail.tsx", "utf8");
+  const lifecycle = sourceBetween(
+    settings, "useLayoutEffect(() => {\n    activeRestaurantIdRef.current", "}, [restaurant?.id]);"
+  );
+  const cleanup = sourceBetween(lifecycle, "return () => {", "\n    };");
+
+  for (const invalidation of [
+    /requestIdRef\.current \+= 1;/,
+    /actionGenerationRef\.current \+= 1;/,
+    /actionLockRef\.current = false;/,
+    /activeRestaurantIdRef\.current = null;/,
+    /returnReadInFlightRef\.current = null;/,
+    /returnReadOwnsFocusRef\.current = false;/,
+    /if \(gmailReturnClaimRef\.current\) gmailReturnClaimRef\.current\.retired = true;/
+  ]) assert.match(cleanup, invalidation);
+  assert.doesNotMatch(cleanup, /\bset[A-Z]\w*\(/);
+  const load = sourceBetween(settings, "const load = useCallback(", "}, [restaurant?.id]);");
+  assert.match(load, /if \(!restaurant \|\| activeRestaurantIdRef\.current !== restaurant\.id\) return;/);
+  assert.match(load, /\} catch \(loadError\) \{\s*if \(requestId !== requestIdRef\.current \|\| activeRestaurantIdRef\.current !== restaurantId\) return;/);
+  assert.match(load, /\} finally \{\s*if \(requestId === requestIdRef\.current && activeRestaurantIdRef\.current === restaurantId\) setLoading\(false\);/);
+});
+
+test("Gmail mutations retire earlier reads before starting and before applying an authoritative result", () => {
+  const settings = readFileSync("app/settings/gmail.tsx", "utf8");
+
+  for (const action of ["connect", "disconnect"] as const) {
+    const body = sourceBetween(settings, `async function ${action}() {`, "\n  }\n");
+    assert.match(
+      body,
+      new RegExp(`actionLockRef\\.current = true;\\s*requestIdRef\\.current \\+= 1;[\\s\\S]*await ${action}RestaurantGmail\\(restaurantId\\);`),
+      `${action} must retire any read that started before the mutation`
+    );
+    assert.match(
+      body,
+      /if \(!isCurrentAction\(restaurantId, actionGeneration\)\) return;\s*(?:if \(result\.status === "connected"\) \{\s*)?applyConnectionMutation\(restaurantId,/,
+      `${action} may publish an authoritative mutation result only if the action is still current`
+    );
+  }
+  const apply = sourceBetween(settings, "function applyConnectionMutation(", "\n  }\n");
+  assert.match(apply, /requestIdRef\.current \+= 1;[\s\S]*setConnection\(nextConnection\);/);
+  assert.match(
+    apply,
+    /if \(claim\?\.phase === "pending" && claim\.value\.restaurantId === restaurantId\) \{\s*setPendingGmailReturn\(null\);\s*claim\.phase = "terminal";\s*consumeTerminalGmailReturn\(\);/,
+    "a successful mutation supersedes pending verification without claiming it was a read"
+  );
+});
+
+test("Gmail renders only synchronous visible notices, behind Retry, and hides an unloaded status card", () => {
+  const settings = readFileSync("app/settings/gmail.tsx", "utf8");
+
+  assert.match(
+    settings,
+    /const visibleNotice = presentGmailNotice\(notice, \{\s*restaurantId: restaurant\?\.id,\s*loadState: hubLoadState,\s*connectionStatus: visibleConnection\?\.status \?\? null\s*\}\);/
+  );
+  assert.match(settings, /\{visibleNotice && !hubLoadError \? \(\s*<StatusNotice tone=\{visibleNotice\.tone\} title=\{visibleNotice\.title\} message=\{visibleNotice\.message\}/);
+  assert.doesNotMatch(settings, /tone=\{notice\.tone\}|message=\{notice\.message\}/);
+  assert.match(
+    settings,
+    /loading=\{\(loading \|\| hubLoadState === "loading"\) && gmailReturnVerification !== "verifying"\}/,
+    "the first switch render must hide the card without hiding the verifying notice"
+  );
 });

@@ -55,13 +55,13 @@ test("operational screens reject late requests and render only active-restaurant
   assert.match(screens.gmail, /presentRestaurantScopedHubActionsEditable/);
   assert.match(
     screens.gmail,
-    /requestIdRef\.current \+= 1;[^}]*setPendingGmailReturn\(null\);[^}]*\}, \[restaurant\?\.id\]\);/,
+    /useEffect\(\(\) => \{\s*presentedRestaurantIdRef\.current = null;[^}]*setPendingGmailReturn\(null\);[^}]*\}, \[restaurant\?\.id\]\);/,
     "a restaurant switch clears the pending Gmail return"
   );
-  assert.deepEqual(
-    screens.gmail.match(/processedGmailReturnRef\.current\s*(?:\?\?|\|\||&&)?=(?!=)[^;]*;/g),
-    ["processedGmailReturnRef.current = gmail;"],
-    "a stale Gmail return query must not be replayed: the marker is never reset to null or undefined"
+  assert.match(
+    screens.gmail,
+    /if \(claim\?\.value\.result === result\) \{\s*if \(claim\.retired \|\| claim\.value\.restaurantId !== restaurant\.id\) \{[\s\S]*?consumeTerminalGmailReturn\(\);\s*void load\(true\);\s*\}\s*return;/,
+    "a query claimed by a retired scope must trigger only a normal status read, even after A→B→A"
   );
   assert.match(screens.gmail, /pendingGmailReturn\?\.restaurantId === restaurant\?\.id/);
   assert.match(screens.inventoryDetail, /hubReady\s*\?\s*outlook\s*:\s*null/);

@@ -9,6 +9,16 @@ export type GmailReturnVerificationState =
   | "failed"
   | "load_error";
 
+export interface GmailNoticeScope {
+  restaurantId: string;
+  evidence?: "connected" | "not_connected";
+}
+
+interface GmailNoticeConnection {
+  restaurantId: string | null | undefined;
+  connectionStatus: RestaurantEmailConnection["status"] | null;
+}
+
 export function resolveGmailReturnVerification(input: {
   result: GmailReturnResult;
   loadState: RestaurantScopedHubLoadState;
@@ -21,12 +31,17 @@ export function resolveGmailReturnVerification(input: {
   return input.connectionStatus === "connected" ? "connected" : "failed";
 }
 
-/** A recognized OAuth return owns the next read until the screen processes it. */
-export function hasUnprocessedGmailReturn(
-  result: string | undefined,
-  processedResult: GmailReturnResult
+export function parseGmailReturnResult(result: string | string[] | undefined): GmailReturnResult {
+  return result === "connected" || result === "connection_failed" ? result : undefined;
+}
+
+/** Focus may initialize after the return read and the query have both settled. */
+export function shouldDeferGmailRead(
+  result: string | string[] | undefined,
+  returnReadInFlight: boolean,
+  returnReadOwnsFocus = false
 ): boolean {
-  return (result === "connected" || result === "connection_failed") && result !== processedResult;
+  return returnReadInFlight || returnReadOwnsFocus || parseGmailReturnResult(result) !== undefined;
 }
 
 /**
@@ -40,19 +55,21 @@ export function isGmailActionCurrent(
   return action.restaurantId === current.restaurantId && action.generation === current.generation;
 }
 
-/**
- * Re-checks a notice against an accepted connection read. Only notices carrying
- * `verifiedRestaurantId` claim live connected evidence; all others are kept.
- */
-export function retainGmailNoticeAfterLoad<Notice extends { verifiedRestaurantId?: string }>(
+/** Retire contradicted evidence on an accepted read so it cannot reappear later. */
+export function retainGmailNoticeAfterLoad<Notice extends GmailNoticeScope>(
   notice: Notice | null,
-  load: {
-    restaurantId: string;
-    connectionStatus: RestaurantEmailConnection["status"] | null;
-  }
+  load: GmailNoticeConnection
 ): Notice | null {
-  if (!notice?.verifiedRestaurantId) return notice;
-  return notice.verifiedRestaurantId === load.restaurantId && load.connectionStatus === "connected"
-    ? notice
-    : null;
+  if (!notice || notice.restaurantId !== load.restaurantId) return null;
+  const evidence = load.connectionStatus === "connected" ? "connected" : "not_connected";
+  return !notice.evidence || notice.evidence === evidence ? notice : null;
+}
+
+/** Render from the active scope, even before its reset or load effect runs. */
+export function presentGmailNotice<Notice extends GmailNoticeScope>(
+  notice: Notice | null,
+  hub: GmailNoticeConnection & { loadState: RestaurantScopedHubLoadState }
+): Notice | null {
+  if (notice?.evidence && hub.loadState !== "ready") return null;
+  return retainGmailNoticeAfterLoad(notice, hub);
 }
