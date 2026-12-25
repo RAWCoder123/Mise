@@ -1,11 +1,10 @@
 # Gmail soft-refresh fail-closed polish (2026-08-25)
 
-Updated 2026-12-25 with the authoritative OAuth-return extension.
+Updated 2026-12-25 with the authoritative OAuth return and lifecycle consolidation.
 
 - Baseline: `origin/main` at `78da7376` (also the branch merge base)
-- Code head: `6a7e1008` (A→B→A Gmail action fix). The results under
-  "Verification" were recorded at `c185eb19` and predate the final review fixes;
-  later focused results are listed under those fixes.
+- Code head: `b52df9b8` (Gmail lifecycle consolidation). The "Verification"
+  section records historical runs at `c185eb19`; later runs are labeled by commit.
 - Branch: `cursor/mise-gmail-soft-refresh-fail-closed` (draft PR #163)
 
 ## Problem
@@ -42,13 +41,14 @@ authority.
 | `gmail=connected`, read fails | Unavailable state with Retry; verification stays pending until a read succeeds |
 | `gmail=connection_failed` | "Not connected" warning and a refresh; never success |
 
-- A return is processed once per mounted screen, only after a restaurant exists.
-- The pending return is bound to its restaurant and cleared on restaurant switch.
+- A recognized query is claimed once while attached, only after a restaurant
+  exists. A switch abandons that claim rather than verifying it against the next
+  restaurant. The same result can be handled again after the query clears.
 - Existing request-generation and active-restaurant guards reject late responses.
 - `fetchEmailConnectionState` validates `restaurantId` before repository access.
 - OAuth scopes, callback functions, send behavior, and database schema are unchanged.
 
-### Final whole-branch review fixes
+### Earlier whole-branch review fixes
 
 - A load error now stays in force until an accepted successful read. Retry,
   foreground, and focused reads no longer clear it when they start, so retained
@@ -59,8 +59,9 @@ authority.
   accepted read that is null, `not_connected`, `needs_reauth`, or `restricted`
   removes it. Mutation and provider notices are not affected.
 - The focus effect no longer depends on `loadedRestaurantId`, so clearing or
-  restoring authority does not start another read. An unprocessed `gmail` return
-  owns the initial read, and focus does not race it.
+  restoring authority does not restart the callback. That change alone did not
+  guarantee one initial read: once the return marked the query processed, Expo
+  Router could initialize its focus callback late and start a competing read.
 - Connect, disconnect, and refresh release the action lock and busy state only
   when both their restaurant and their action generation are still current. A
   restaurant switch retires running actions.
@@ -89,6 +90,35 @@ Checks run for `6a7e1008` on 2026-12-25, Linux, Node v22.24.0:
 
 `qa:routes` and `qa:mobile-layout` were not rerun.
 
+### Lifecycle consolidation (`b52df9b8`)
+
+- The return effect claims the initial OAuth return read. Focus defers to a
+  recognized query, an active return read, or the return's claim on the current
+  focus interval. That last claim covers late focus initialization even after
+  the read and query have settled. Blur clears the interval claim so a later
+  refocus can load normally once the query and read are clear. Foreground
+  refresh also yields while a recognized query is attached or its read is active.
+- The screen clears `gmail` only after a terminal result or an abandoned or
+  superseded return. If the route is blurred, clearing waits for focus so the
+  global router does not change another route's params. A `connected` return
+  whose read failed stays pending for Retry; `connection_failed` is already a
+  terminal provider outcome even if its status refresh is still running.
+- Switch or unmount retires request and action generations, releases the lock,
+  and retires read ownership. A successful demo connect or disconnect also
+  retires any reads started before it committed; a later read can refresh it.
+- Notices are checked during render against the active restaurant, hub
+  readiness, and connection evidence. Accepted contradictory reads retire the
+  evidence notices; unrelated provider and action notices for the same
+  restaurant survive. Retry still takes precedence. While the new restaurant's
+  first read is pending, loading or verification replaces the not-connected
+  card.
+
+The four focused test files passed 31/31; typecheck, backend and static security,
+design static, and the diff check passed. The full suite reported 703 tests,
+696 pass, zero failures, and the same seven recalculation cancellations
+reproduced before this change. See the [lifecycle fix report](../../.superpowers/sdd/gmail-lifecycle-fix-report.md)
+for RED/GREEN evidence and self-review.
+
 ## Paths
 
 - `app/settings/gmail.tsx`
@@ -98,6 +128,7 @@ Checks run for `6a7e1008` on 2026-12-25, Linux, Node v22.24.0:
 - `tests/gmailReturnVerification.test.ts`
 - `tests/gmailClient.test.ts`
 - `tests/clientTenantSafety.test.ts`
+- `.superpowers/sdd/gmail-lifecycle-fix-report.md`
 - `docs/superpowers/specs/2026-12-25-gmail-return-verification-design.md`
 - `docs/superpowers/plans/2026-12-25-gmail-return-verification.md`
 
@@ -115,16 +146,15 @@ Checks run for `6a7e1008` on 2026-12-25, Linux, Node v22.24.0:
 | `c185eb19` | fix: address Gmail return verification review findings |
 | `55816110` | docs: record Gmail return verification |
 | `4ec85c6a` | fix: close Gmail return verification review gaps |
-
 | `b7fbb12a` | docs: record final Gmail review fixes |
 | `6a7e1008` | fix: reject late Gmail action results after A-B-A restaurant switches |
-
-The commit that updates this report follows `6a7e1008` and changes only this file.
+| `3d4c1211` | docs: record Gmail A-B-A action fix |
+| `b52df9b8` | fix: coordinate Gmail settings lifecycle and notice authority |
 
 ## Verification
 
-Run on 2026-12-25 at `c185eb19`, Linux, Node v22.24.0. These counts do not cover
-`4ec85c6a`; final counts are pending a fresh verification run.
+Run on 2026-12-25 at `c185eb19`, Linux, Node v22.24.0. These are historical
+counts, not results for the later fixes. See the commit-specific checks above.
 
 | Command | Result |
 | --- | --- |
@@ -165,8 +195,9 @@ tests. The baseline itself was not executed separately. The area was left as is.
 
 ## Limitations
 
-Exercised for real: the typecheck, static checks, Node tests, a local Expo web
-server, and headless Chrome layout measurement.
+The historical runs included a local Expo web server and headless Chrome layout
+measurement. The lifecycle consolidation ran the Node tests, typecheck, and
+static checks; it did not rerun app or layout smoke tests.
 
 What those runs do not show:
 
@@ -176,8 +207,8 @@ What those runs do not show:
 - The screen orchestration (verifying, success, warning, Retry, restaurant
   switch, focus, action continuations and cleanup) is covered by source-contract
   assertions, not by a running app. Only the pure helpers in
-  `gmailReturnVerification.ts` are tested behaviorally. No A→B→A switch was
-  exercised in a running app.
+  `gmailReturnVerification.ts` are tested behaviorally. This does not measure
+  actual Expo focus/deep-link ordering, request counts, or A→B→A in a running app.
 
 What the action guard does not do:
 
@@ -185,8 +216,8 @@ What the action guard does not do:
   disconnect may still have taken effect on the server. If A's reload read the
   connection before a late disconnect applied, the screen can show the earlier
   status until the next focus, foreground, or manual refresh.
-- A restaurant switch after `Linking.openURL` has been called cannot retract the
-  authorization page.
+- A restaurant switch or unmount after `Linking.openURL` has been called cannot
+  retract the authorization page.
 
 Not verified:
 
@@ -203,8 +234,8 @@ Resolved in `4ec85c6a`:
 
 Known minor follow-ups:
 
-- A second return with the same value on the same mounted screen is not
-  reprocessed. Status still refreshes on app focus.
+- Two identical query values without an observable clear between them cannot be
+  distinguished. A same-valued return after the query clears can be processed.
 - Verifying copy length on narrow phones.
 - No dedicated test for absent-result precedence; restaurant ID validation is
   covered by a source assertion only.
