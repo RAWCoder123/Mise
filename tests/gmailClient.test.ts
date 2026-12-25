@@ -138,6 +138,40 @@ test("Gmail settings and order delivery UI preserve roles, simulation disclosure
   );
   assert.equal(catalog.match(/"settings\.gmail\.verifying\.title"/g)?.length, 3);
   assert.equal(catalog.match(/"settings\.gmail\.verifying\.body"/g)?.length, 3);
+  for (const verifiedBody of [
+    "Mise verified the sender for this restaurant.",
+    "Mise verificó el remitente de este restaurante.",
+    "Mise 已验证此餐厅的发件人。"
+  ]) {
+    assert.ok(
+      catalog.includes(`"settings.gmail.connected.body": "${verifiedBody}"`),
+      `connected copy must report completed verification: ${verifiedBody}`
+    );
+  }
+  assert.match(
+    settings,
+    /gmailReturnVerification === "failed" && pendingGmailReturn\?\.result === "connected"\) \{\s*setNotice\(\{\s*tone: "warning",\s*title: t\("settings\.gmail\.unverified\.title"\),\s*message: t\("settings\.gmail\.unverified\.body"\)/,
+    "an unconfirmed connected return must not claim Google failed authorization"
+  );
+  assert.match(
+    settings,
+    /else if \(gmailReturnVerification === "failed"\) \{\s*setNotice\(\{\s*tone: "warning",\s*title: t\("settings\.gmail\.failed\.title"\),\s*message: t\("settings\.gmail\.failed\.body"\)/,
+    "a connection_failed return keeps the provider-failure copy"
+  );
+  assert.equal(catalog.match(/"settings\.gmail\.unverified\.title"/g)?.length, 3);
+  assert.equal(catalog.match(/"settings\.gmail\.unverified\.body"/g)?.length, 3);
+  assert.match(
+    settings,
+    /gmailReturnVerification === "verifying" \? \(\s*<View style=\{styles\.stack\}>\s*\{demoDisclosure\}\s*<StatusNotice\s[^>]*settings\.gmail\.verifying\.title/,
+    "the verifying branch keeps the demo disclosure"
+  );
+  assert.match(settings, /const demoDisclosure = isDemoMode \? \([\s\S]*?settings\.gmail\.demo\.body/);
+  assert.equal(settings.match(/\{demoDisclosure\}/g)?.length, 2);
+  assert.match(
+    settings,
+    /accessibilityState=\{\{ busy: true \}\}\s*title=\{t\("settings\.gmail\.verifying\.title"\)\}/,
+    "the verifying notice is announced as busy"
+  );
 
   assert.match(orderDetail, /canManageRestaurantData\(memberships, restaurant\?\.id\)/);
   assert.match(orderDetail, /canDeleteRestaurantData\(memberships, restaurant\?\.id\)/);

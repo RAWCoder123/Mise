@@ -279,6 +279,12 @@ export default function GmailConnectionScreen() {
         title: t("settings.gmail.connected.title"),
         message: t("settings.gmail.connected.body")
       });
+    } else if (gmailReturnVerification === "failed" && pendingGmailReturn?.result === "connected") {
+      setNotice({
+        tone: "warning",
+        title: t("settings.gmail.unverified.title"),
+        message: t("settings.gmail.unverified.body")
+      });
     } else if (gmailReturnVerification === "failed") {
       setNotice({
         tone: "warning",
@@ -289,7 +295,14 @@ export default function GmailConnectionScreen() {
       return;
     }
     setPendingGmailReturn(null);
-  }, [gmailReturnVerification, t]);
+  }, [gmailReturnVerification, pendingGmailReturn?.result, t]);
+
+  const demoDisclosure = isDemoMode ? (
+    <StatusNotice
+      title={t("settings.gmail.demo.title")}
+      message={t("settings.gmail.demo.body")}
+    />
+  ) : null;
 
   return (
     <Screen
@@ -309,19 +322,18 @@ export default function GmailConnectionScreen() {
           message={t("settings.gmail.noRestaurant.body")}
         />
       ) : gmailReturnVerification === "verifying" ? (
-        <StatusNotice
-          tone="neutral"
-          title={t("settings.gmail.verifying.title")}
-          message={t("settings.gmail.verifying.body")}
-        />
+        <View style={styles.stack}>
+          {demoDisclosure}
+          <StatusNotice
+            tone="neutral"
+            accessibilityState={{ busy: true }}
+            title={t("settings.gmail.verifying.title")}
+            message={t("settings.gmail.verifying.body")}
+          />
+        </View>
       ) : (
         <View style={styles.stack}>
-          {isDemoMode ? (
-            <StatusNotice
-              title={t("settings.gmail.demo.title")}
-              message={t("settings.gmail.demo.body")}
-            />
-          ) : null}
+          {demoDisclosure}
 
           {!canManageConnection ? (
             <StatusNotice
