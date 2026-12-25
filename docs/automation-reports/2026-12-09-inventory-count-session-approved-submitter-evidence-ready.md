@@ -21,8 +21,10 @@ INSERT paths still reach the table.
 - Domain helper `validateInventoryCountSessionApprovedSubmitterEvidence`
   (`missing_submitted_by`)
 - Additive migration
-  `20261209070000_inventory_count_session_approved_submitter_evidence.sql`
-  (forward-dated past `20261209060000` approved submit-time tip)
+  `20261210610000_inventory_count_session_approved_submitter_evidence.sql`
+  (soft-seq renamed past tip supplier email delivery failure evidence
+  `20261210600000`; originally `20261209070000` past `20261209060000`
+  approved submit-time tip)
 - BEFORE INSERT tip only — intentionally **no** NOT NULL /
   status-implies-submitted_by CHECK for approved rows
 - Does not rewrite begin / submit / approve / cancel writers

@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateInventoryCountSessionApprovedSubmitterEvidence } from "../services/domain/inventoryCountSessionApprovedSubmitterEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261209070000_inventory_count_session_approved_submitter_evidence.sql";
+  "supabase/migrations/20261210610000_inventory_count_session_approved_submitter_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/inventory_count_session_approved_submitter_evidence.test.sql",
