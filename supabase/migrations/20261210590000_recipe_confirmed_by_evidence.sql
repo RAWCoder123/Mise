@@ -25,11 +25,11 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite confirm_recipe_complete. History is never rewritten.
 -- Nothing is relaxed.
--- Alone-OK vs tip stacks through #1652 / ready cuts of mise_actions /
--- restaurant-memory / activity / audit-log actor tips (#1298–#1306 /
--- #1620–#1652) and recipe ASCII-C / locale pins. Existing fixtures INSERT
--- unconfirmed menu items, then UPDATE with recipe_confirmed_by set.
--- Ready re-cut of draft #1307.
+-- Soft-seq ready-cut of alone-OK #1653 (draft #1307) onto tip #1813.
+-- Migration renamed 20261209090000 → 20261210590000 past tip agent-run
+-- completed_at evidence 20261210580000. Tip sibling fixtures INSERT
+-- unconfirmed menu items, then UPDATE with recipe_confirmed_by set — no
+-- soft-seq fixture stamps required.
 
 create or replace function private.enforce_recipe_confirmed_by_evidence()
 returns trigger

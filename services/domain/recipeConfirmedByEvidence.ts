@@ -22,10 +22,9 @@
  * without a non-null `recipe_confirmed_by`. It does not restore table-level
  * NOT NULL / CHECK (that would block auth anonymization UPDATEs), rewrite
  * `confirm_recipe_complete`, or require an actor when confirmation fields are
- * still null. Orthogonal to tip stacks through #1652 / ready cuts of
- * mise_actions / restaurant-memory / activity / audit-log actor tips
- * (#1298–#1306 / #1620–#1652) and recipe ASCII-C / locale pins.
- * Ready re-cut of draft #1307.
+ * still null. Soft-seq ready-cut of alone-OK #1653 (draft #1307) onto tip
+ * #1813. Tip sibling fixtures INSERT unconfirmed menu items then UPDATE with
+ * `recipe_confirmed_by` set — no soft-seq fixture stamps required.
  */
 
 function hasActor(value: string | null | undefined): boolean {
