@@ -21,12 +21,15 @@ select has_function(
   'outreach agent run failure evidence guard exists'
 );
 
+-- Soft-seq alone-OK #1664 / draft #1329 completed_at: stamp completed_at on
+-- failed null/blank-reject fixtures so completed_at (alphabetically earlier
+-- trigger) cannot shadow this tip's exact error message.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_agent_runs (
-      trigger_type, status
+      trigger_type, status, completed_at
     ) values (
-      'manual', 'failed'
+      'manual', 'failed', now()
     )
   $sql$),
   'Outreach agent run failure evidence is required',
@@ -36,9 +39,9 @@ select is(
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_agent_runs (
-      trigger_type, status, error_summary
+      trigger_type, status, error_summary, completed_at
     ) values (
-      'scheduled', 'failed', '   '
+      'scheduled', 'failed', '   ', now()
     )
   $sql$),
   'Outreach agent run failure evidence is required',
@@ -46,8 +49,9 @@ select is(
 );
 
 -- Soft-seq onto tip #1811: stamp completed_at on failed/completed success
--- fixtures for coexistence with alone-OK #1664 / draft #1329. Tip siblings
--- do not INSERT failed without error_summary — no dual leave-alone fixture flip.
+-- fixtures for coexistence with alone-OK #1664 / draft #1329. Soft-seq dual leave-alone:
+-- failed null/blank-reject fixtures also stamp completed_at so tip #1812's
+-- exact error_summary message is not shadowed.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_agent_runs (

@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachAgentRunCompletedAtEvidence } from "../services/domain/outreachAgentRunCompletedAtEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261209200000_outreach_agent_run_completed_at_evidence.sql";
+  "supabase/migrations/20261210580000_outreach_agent_run_completed_at_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_agent_run_completed_at_evidence.test.sql",
@@ -152,7 +152,7 @@ test("pgTAP plan equals assertion call sites and covers null completion insert p
   assert.match(pgTap, /status = 'failed'/);
   assert.match(pgTap, /INSERT-only tip/);
   assert.match(pgTap, /pg_temp\.error_of/);
-  // Soft-seq stamps for sibling tip coexistence with #1662 error_summary.
+  // Soft-seq stamps for sibling tip coexistence with tip #1812 error_summary.
   assert.match(pgTap, /error_summary, completed_at/);
   assert.match(pgTap, /status, error_summary/);
 });

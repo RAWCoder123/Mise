@@ -148,4 +148,9 @@ test("pgTAP plan equals assertion call sites and covers null failure insert plus
   // Soft-seq stamps for coexistence with alone-OK #1664 / draft #1329.
   assert.match(pgTap, /error_summary, completed_at/);
   assert.match(pgTap, /status, campaigns_checked, completed_at/);
+  // Dual leave-alone: failed null/blank-reject fixtures stamp completed_at so
+  // tip #1812's exact error_summary message is not shadowed by completed_at.
+  assert.match(pgTap, /status, completed_at/);
+  assert.match(pgTap, /cannot shadow this tip's exact error message/);
+  assert.match(pgTap, /dual leave-alone/);
 });

@@ -20,13 +20,12 @@
  * without a non-null `completed_at`. It does not restore a table-level NOT
  * NULL / status-implies-timestamp CHECK (that would block legitimate running
  * rows), rewrite the outreach-agent writer, or require a completion timestamp
- * when status is still running. Orthogonal to tip stacks through #1663,
- * including the sibling outreach_agent_runs failure-evidence tip (#1327 /
- * ready #1662) and mise_actions executed_at evidence (#1304 / ready #1646).
- * Sibling of supplier-order sent_at evidence (#1319 / ready #1641) and
- * outreach-message sent_at evidence (#1328 / ready #1663). Soft contested
- * merge: stamp `error_summary` on failed success fixtures for coexistence
- * with ready #1662. Ready re-cut of draft #1329.
+ * when status is still running. Soft-seq onto tip #1812 (agent-run failure
+ * evidence). Soft contested: stamp `error_summary` on failed success fixtures
+ * for tip #1812 / alone-OK #1662; dual leave-alone flips tip #1812 failed
+ * null/blank reject fixtures to stamp `completed_at` so tip #1812's exact
+ * error_summary message is not shadowed. Soft-seq ready-cut of alone-OK
+ * #1664 / draft #1329.
  */
 
 export type OutreachAgentRunStatus = "running" | "completed" | "failed";

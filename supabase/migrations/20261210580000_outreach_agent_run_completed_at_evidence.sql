@@ -21,14 +21,13 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite the outreach-agent writer. History is never rewritten.
 -- Nothing is relaxed.
--- Alone-OK vs tip stacks through #1663, including the sibling
--- outreach_agent_runs failure-evidence tip (#1327 / ready #1662) and
--- mise_actions executed_at evidence (#1304 / ready #1646). Sibling of
--- supplier-order sent_at (#1319 / ready #1641) and outreach-message sent_at
--- (#1328 / ready #1663). Soft contested merge: stamp error_summary on failed
--- success fixtures for coexistence with ready #1662. Ready re-cut of draft
--- #1329.
--- Forward-dated past 20261209190000 outreach message sent_at tip.
+-- Soft-seq onto tip #1812 (agent-run failure evidence at 20261210570000).
+-- Soft contested: stamp error_summary on failed success fixtures for tip
+-- #1812 / alone-OK #1662; tip sibling leave-alones already stamp completed_at
+-- on success fixtures — dual leave-alone flips tip #1812 failed null/blank
+-- reject fixtures to stamp completed_at so tip #1812's exact error_summary
+-- message is not shadowed. Leave running alone. Soft-seq ready-cut of alone-OK
+-- #1664 / draft #1329.
 
 create or replace function private.enforce_outreach_agent_run_completed_at_evidence()
 returns trigger
