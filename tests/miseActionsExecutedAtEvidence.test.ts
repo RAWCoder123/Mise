@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateMiseActionsExecutedAtEvidence } from "../services/domain/miseActionsExecutedAtEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261209020000_mise_actions_executed_at_evidence.sql";
+  "supabase/migrations/20261210660000_mise_actions_executed_at_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/mise_actions_executed_at_evidence.test.sql",

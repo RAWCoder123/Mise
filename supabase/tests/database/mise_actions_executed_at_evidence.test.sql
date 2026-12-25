@@ -90,12 +90,14 @@ select is(
   pg_temp.error_of($sql$
     insert into public.mise_actions (
       id, restaurant_id, action_type, execution_mode, status, autonomy_level,
-      reason, evidence, idempotency_key
+      reason, evidence, error_code, error_message, idempotency_key
     ) values (
       'e0000000-0000-4000-8000-0000000000ef',
       'e0000000-0000-4000-8000-00000000000e',
       'create_internal_task', 'prepare', 'failed', 2,
       'failure fixture', '[]'::jsonb,
+      'supplier_email_rejected',
+      'Gmail definitively rejected the supplier email.',
       'executed-at-failed-insert'
     )
   $sql$),

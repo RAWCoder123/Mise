@@ -22,9 +22,9 @@ INSERT paths still reach the table. Pre-execution inserts
 
 - Domain helper `validateMiseActionsExecutedAtEvidence`
   (`missing_executed_at`)
-- Additive migration
-  `20261209020000_mise_actions_executed_at_evidence.sql`
-  (forward-dated past `20261209010000` activity resolution-actor tip)
+- Additive migration renamed on soft-seq tip to
+  `20261210660000_mise_actions_executed_at_evidence.sql`
+  (original alone-OK path was `20261209020000`)
 - BEFORE INSERT tip only — intentionally **no** NOT NULL / CHECK restore
   (preserves non-executed rows and failure UPDATEs that leave `executed_at`
   null)
