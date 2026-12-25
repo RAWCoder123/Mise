@@ -9,6 +9,31 @@ export interface CompleteOAuthCallbackInput<Session> {
   timeoutMs?: number;
 }
 
+export class AuthCallbackExchangeCoordinator {
+  private active: { callbackUrl: string; promise: Promise<unknown> } | null = null;
+
+  run<Session>(callbackUrl: string, exchange: () => Promise<Session>): Promise<Session> {
+    if (this.active) {
+      if (this.active.callbackUrl === callbackUrl) {
+        return this.active.promise as Promise<Session>;
+      }
+      return Promise.reject(new Error("Another OAuth callback is already in progress."));
+    }
+
+    const promise = exchange();
+    this.active = { callbackUrl, promise };
+    void promise.then(
+      () => this.clear(promise),
+      () => this.clear(promise)
+    );
+    return promise;
+  }
+
+  private clear(promise: Promise<unknown>) {
+    if (this.active?.promise === promise) this.active = null;
+  }
+}
+
 export async function completeOAuthCallback<Session>(
   input: CompleteOAuthCallbackInput<Session>
 ): Promise<Session> {

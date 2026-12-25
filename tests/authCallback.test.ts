@@ -92,7 +92,86 @@ test("OAuth callback orchestration bounds URL resolution and session exchange", 
   );
 });
 
-test("OAuth callback screen gates navigation on completion and exposes a retry", () => {
+test("OAuth callback parameters fail closed before existing-session fallback", async () => {
+  const { assertOAuthCallbackParams } = await import("../services/domain/authCallback");
+
+  for (const [params, errorCode] of [
+    [{ error: "access_denied" }, null],
+    [{ error_code: "provider_error" }, null],
+    [{ error_description: "Provider rejected the request" }, null],
+    [{}, "provider_error"]
+  ] as const) {
+    assert.throws(
+      () => assertOAuthCallbackParams(params, errorCode),
+      {
+        name: "Error",
+        message: "OAuth provider rejected the callback."
+      }
+    );
+  }
+  assert.throws(
+    () => assertOAuthCallbackParams({ access_token: "access-only" }, null),
+    {
+      name: "Error",
+      message: "OAuth callback credentials are incomplete."
+    }
+  );
+  assert.throws(
+    () =>
+      assertOAuthCallbackParams(
+        { code: "pkce-code", access_token: "access", refresh_token: "refresh" },
+        null
+      ),
+    {
+      name: "Error",
+      message: "OAuth callback credentials are mixed."
+    }
+  );
+  assert.doesNotThrow(() => assertOAuthCallbackParams({ code: "pkce-code" }, null));
+  assert.doesNotThrow(() =>
+    assertOAuthCallbackParams({ access_token: "access", refresh_token: "refresh" }, null)
+  );
+  assert.doesNotThrow(() => assertOAuthCallbackParams({}, null));
+});
+
+test("OAuth callback exchanges are single-flight and reject overlapping credentials", async () => {
+  const { AuthCallbackExchangeCoordinator } = await import("../services/application/authCallback");
+  const coordinator = new AuthCallbackExchangeCoordinator();
+  let exchangeCalls = 0;
+  let resolveExchange!: (session: { userId: string }) => void;
+  const exchange = () => {
+    exchangeCalls += 1;
+    return new Promise<{ userId: string }>((resolve) => {
+      resolveExchange = resolve;
+    });
+  };
+
+  const first = coordinator.run("mise://auth/callback?code=first", exchange);
+  const duplicate = coordinator.run("mise://auth/callback?code=first", exchange);
+  assert.equal(first, duplicate);
+  assert.equal(exchangeCalls, 1);
+  await assert.rejects(
+    coordinator.run("mise://auth/callback?code=second", exchange),
+    {
+      name: "Error",
+      message: "Another OAuth callback is already in progress."
+    }
+  );
+
+  resolveExchange({ userId: "operator-1" });
+  assert.deepEqual(await first, { userId: "operator-1" });
+  assert.deepEqual(await duplicate, { userId: "operator-1" });
+  await Promise.resolve();
+
+  const next = coordinator.run("mise://auth/callback?code=second", async () => {
+    exchangeCalls += 1;
+    return { userId: "operator-2" };
+  });
+  assert.deepEqual(await next, { userId: "operator-2" });
+  assert.equal(exchangeCalls, 2);
+});
+
+test("OAuth callback screen navigates only after completion and exposes a retry", () => {
   assert.match(
     callbackScreen,
     /completeOAuthCallback\(\{[\s\S]*expectedRedirectUrl: getAuthRedirectTo\(\),[\s\S]*createSession: createSessionFromUrl/,
@@ -100,14 +179,10 @@ test("OAuth callback screen gates navigation on completion and exposes a retry",
   );
   assert.match(
     callbackScreen,
-    /setCallbackState\("complete"\)/,
-    "successful callback completion must be explicit"
+    /await completeOAuthCallback\([\s\S]*if \(mounted\) router\.replace\("\/"\);/,
+    "navigation must follow successful callback completion"
   );
-  assert.match(
-    callbackScreen,
-    /if \(callbackState !== "complete" \|\| !ready\) return;/,
-    "existing session state must not navigate before callback validation completes"
-  );
+  assert.doesNotMatch(callbackScreen, /useMiseSession/, "existing session state must not bypass callback validation");
   assert.match(
     callbackScreen,
     /<StatusNotice[\s\S]*tone="danger"[\s\S]*title=\{t\("login\.error\.oauth"\)\}[\s\S]*actionLabel=\{t\("common\.retry"\)\}[\s\S]*actionAccessibilityLabel=\{t\("common\.retry"\)\}[\s\S]*onAction=\{\(\) => router\.replace\("\/login"\)\}/,
@@ -125,5 +200,6 @@ test("OAuth provider errors are parsed before an existing session can short-circ
     authOAuth.indexOf("QueryParams.getQueryParams(url)") < authOAuth.indexOf("supabase.auth.getSession()"),
     "provider callback errors and credential shape must be inspected before existing-session fallback"
   );
-  assert.match(authOAuth, /if \(errorCode\) \{\s*throw new Error\(errorCode\);\s*\}/);
+  assert.match(authOAuth, /assertOAuthCallbackParams\(params, errorCode\)/);
+  assert.match(authOAuth, /authCallbackExchangeCoordinator\.run\(url/);
 });

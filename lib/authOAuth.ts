@@ -3,10 +3,18 @@ import { makeRedirectUri } from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 
-import { isExactAuthCallbackUrl } from "../services/domain/authCallback";
+import {
+  AuthCallbackExchangeCoordinator
+} from "../services/application/authCallback";
+import {
+  assertOAuthCallbackParams,
+  isExactAuthCallbackUrl
+} from "../services/domain/authCallback";
 import { isSupabaseConfigured, supabase } from "./supabase";
 
 WebBrowser.maybeCompleteAuthSession();
+
+const authCallbackExchangeCoordinator = new AuthCallbackExchangeCoordinator();
 
 export type AuthOAuthProvider = "google" | "apple";
 
@@ -22,23 +30,21 @@ export function isMiseAuthCallbackUrl(url: string) {
 }
 
 /** Exchange an OAuth redirect URL for a Supabase session (PKCE or implicit tokens). */
-export async function createSessionFromUrl(url: string) {
+export function createSessionFromUrl(url: string) {
+  return authCallbackExchangeCoordinator.run(url, () => createSessionFromUrlOnce(url));
+}
+
+async function createSessionFromUrlOnce(url: string) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error("Supabase is not configured. Enable local demo mode for device-only testing.");
   }
 
   const { params, errorCode } = QueryParams.getQueryParams(url);
-  if (errorCode) {
-    throw new Error(errorCode);
-  }
+  assertOAuthCallbackParams(params, errorCode);
 
   const accessToken = typeof params.access_token === "string" ? params.access_token : null;
   const refreshToken = typeof params.refresh_token === "string" ? params.refresh_token : null;
   const code = typeof params.code === "string" ? params.code : null;
-
-  if (Boolean(accessToken) !== Boolean(refreshToken)) {
-    throw new Error("OAuth callback credentials are incomplete.");
-  }
 
   const { data: existing } = await supabase.auth.getSession();
   if (existing.session) {

@@ -5,16 +5,14 @@ import { router } from "expo-router";
 import { Screen } from "../../components/ui/Screen";
 import { StatusNotice } from "../../components/ui/StatusNotice";
 import { useLocale } from "../../contexts/LocaleContext";
-import { useMiseSession } from "../../contexts/MiseSessionContext";
 import { createSessionFromUrl, getAuthRedirectTo } from "../../lib/authOAuth";
 import { completeOAuthCallback } from "../../services/application/authCallback";
 import { captureMiseError } from "../../services/telemetry";
 
-type CallbackState = "processing" | "complete" | "error";
+type CallbackState = "processing" | "error";
 
 export default function AuthCallbackScreen() {
   const { t } = useLocale();
-  const { ready, restaurant, user } = useMiseSession();
   const [callbackState, setCallbackState] = useState<CallbackState>("processing");
 
   useEffect(() => {
@@ -30,7 +28,7 @@ export default function AuthCallbackScreen() {
           expectedRedirectUrl: getAuthRedirectTo(),
           createSession: createSessionFromUrl
         });
-        if (mounted) setCallbackState("complete");
+        if (mounted) router.replace("/");
       } catch (callbackError) {
         captureMiseError(callbackError, { flow: "oauth", operation: "auth_callback_screen" });
         if (mounted) setCallbackState("error");
@@ -43,19 +41,12 @@ export default function AuthCallbackScreen() {
     };
   }, []);
 
-  useEffect(() => {
-    if (callbackState !== "complete" || !ready) return;
-    if (restaurant) {
-      router.replace("/home");
-      return;
-    }
-    if (user) {
-      router.replace("/setup");
-    }
-  }, [callbackState, ready, restaurant, user]);
-
   return (
-    <Screen title={t("boot.title")} subtitle={t("boot.subtitle")} loading={callbackState !== "error"}>
+    <Screen
+      title={t("boot.title")}
+      subtitle={callbackState === "error" ? undefined : t("boot.subtitle")}
+      loading={callbackState === "processing"}
+    >
       {callbackState === "error" ? (
         <StatusNotice
           tone="danger"
