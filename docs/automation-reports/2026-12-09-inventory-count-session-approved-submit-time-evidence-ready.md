@@ -21,8 +21,9 @@ service_role / direct INSERT paths still reach the table.
 - Domain helper `validateInventoryCountSessionApprovedSubmitTimeEvidence`
   (`missing_submitted_at`)
 - Additive migration
-  `20261209060000_inventory_count_session_approved_submit_time_evidence.sql`
-  (forward-dated past `20261209050000` sales-import failure-evidence tip)
+  `20261210620000_inventory_count_session_approved_submit_time_evidence.sql`
+  (soft-seq renamed past tip approved submitter evidence `20261210610000`;
+  originally `20261209060000` past `20261209050000` sales-import failure tip)
 - BEFORE INSERT tip only — intentionally **no** NOT NULL /
   status-implies-submitted_at CHECK for approved rows
 - Does not rewrite begin / submit / approve / cancel writers

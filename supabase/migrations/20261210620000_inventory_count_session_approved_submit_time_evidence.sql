@@ -21,12 +21,15 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite begin / submit / approve / cancel writers. History is never
 -- rewritten. Nothing is relaxed.
--- Soft-seq preferred after #1628 (#1296 ready) when stacking on the shared
+-- Soft-seq onto tip #1816 (approved submitter evidence 20261210610000).
+-- Preferred after #1628 / #1651 when stacking on the shared
 -- inventory_count_sessions BEFORE INSERT tip surface — stamp submitted_at on
 -- #1628's attributed approved fixture. This tip's attributed approved accept
 -- already stamps approved_by / started_by / submitted_by so it does not
--- regress #1627/#1628/#1321 when stacked. Orthogonal to tip stacks
--- #1263–#1322 / ready cuts through #1649. Ready re-cut of draft #1320.
+-- regress #1627/#1628/#1651/#1816 when stacked. Soft-seq stamps submitted_by
+-- on the null submitted_at reject probe so tip #1816 does not shadow the
+-- submit-time error. Orthogonal to tip stacks through #1816. Ready re-cut of
+-- draft #1320 / alone-OK #1650.
 
 create or replace function private.enforce_inventory_count_session_approved_submit_time_evidence()
 returns trigger

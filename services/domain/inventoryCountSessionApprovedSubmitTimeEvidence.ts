@@ -18,13 +18,15 @@
  * NOT NULL (that would couple every approve UPDATE path and invent submit
  * history for sessions that were never submitted), rewrite begin/submit/
  * approve/cancel writers, or require `submitted_at` when status is still
- * `in_progress`, `submitted`, or `cancelled`. Soft-seq preferred after #1628
- * (#1296 ready) when stacking on the shared `inventory_count_sessions` BEFORE
- * INSERT tip surface — stamp `submitted_at` on #1628's attributed approved
- * fixture. This tip's attributed approved accept already stamps `approved_by`
- * / `started_by` / `submitted_by` so it does not regress #1627/#1628/#1321.
- * Orthogonal to tip stacks #1263–#1322 / ready cuts through #1649. Ready
- * re-cut of draft #1320.
+ * `in_progress`, `submitted`, or `cancelled`. Soft-seq onto tip #1816
+ * (approved submitter evidence). Preferred after #1628 / #1651 when stacking
+ * on the shared `inventory_count_sessions` BEFORE INSERT tip surface — stamp
+ * `submitted_at` on #1628's attributed approved fixture. This tip's
+ * attributed approved accept already stamps `approved_by` / `started_by` /
+ * `submitted_by` so it does not regress #1627/#1628/#1651/#1816. Soft-seq
+ * stamps `submitted_by` on the null `submitted_at` reject probe so tip #1816
+ * does not shadow the submit-time error. Orthogonal to tip stacks through
+ * #1816. Ready re-cut of draft #1320 / alone-OK #1650.
  */
 
 export type InventoryCountSessionApprovedSubmitStatus =

@@ -55,12 +55,14 @@ select has_function(
 select is(
   pg_temp.error_of($sql$
     insert into public.inventory_count_sessions (
-      restaurant_id, status, started_by, started_at, approved_by, approved_at, note
+      restaurant_id, status, started_by, started_at,
+      submitted_by, approved_by, approved_at, note
     ) values (
       'e0000000-0000-4000-8000-00000000000a',
       'approved',
       'e1111111-1111-4111-8111-11111111111a',
       now(),
+      'e1111111-1111-4111-8111-11111111111a',
       'e1111111-1111-4111-8111-11111111111a',
       now(),
       'null submitted_at approved probe'
