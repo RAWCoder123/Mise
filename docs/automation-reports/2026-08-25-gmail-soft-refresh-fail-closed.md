@@ -3,8 +3,9 @@
 Updated 2026-12-25 with the authoritative OAuth-return extension.
 
 - Baseline: `origin/main` at `78da7376` (also the branch merge base)
-- Code head: `4ec85c6a` (final review fixes). The command results below were
-  recorded at `c185eb19` and predate those fixes.
+- Code head: `6a7e1008` (A→B→A Gmail action fix). The results under
+  "Verification" were recorded at `c185eb19` and predate the final review fixes;
+  later focused results are listed under those fixes.
 - Branch: `cursor/mise-gmail-soft-refresh-fail-closed` (draft PR #163)
 
 ## Problem
@@ -63,9 +64,30 @@ authority.
 - Connect, disconnect, and refresh release the action lock and busy state only
   when both their restaurant and their action generation are still current. A
   restaurant switch retires running actions.
+- `6a7e1008` applies the same two-part check, `isGmailActionCurrent`, to every
+  connect and disconnect continuation and failure notice, not only to cleanup.
+  Before it, a result that arrived after an A→B→A switch passed the
+  restaurant-only check and could update A's state, show a notice, or open the
+  authorization URL. Connect now also re-checks after `Linking.canOpenURL`,
+  before `Linking.openURL`. Refresh results remain protected by the request
+  generation in `load`.
 - The verifying notice is a single accessible element and uses `aria-busy`, which
   React Native maps to its busy state and React Native Web writes to the DOM. The
   earlier `accessibilityState` busy value was dropped on web.
+
+Checks run for `6a7e1008` on 2026-12-25, Linux, Node v22.24.0:
+
+| Command | Result |
+| --- | --- |
+| `node --test --import tsx tests/gmailReturnVerification.test.ts tests/gmailClient.test.ts tests/clientTenantSafety.test.ts tests/hubLoadState.test.ts` | 23 tests: 23 pass, 0 fail, 0 cancelled, 0 skipped |
+| `npm run typecheck` | Pass (exit 0) |
+| `npm run security:static` | Pass (exit 0) |
+| `npm run security:backend` | Pass (exit 0) |
+| `npm run design:static` | Pass (exit 0) |
+| `git diff --check` | Pass (exit 0) |
+| `npm test` (one run) | Exit 1: 695 tests, 688 pass, 0 fail, 7 cancelled (the recalculation group described below) |
+
+`qa:routes` and `qa:mobile-layout` were not rerun.
 
 ## Paths
 
@@ -94,7 +116,10 @@ authority.
 | `55816110` | docs: record Gmail return verification |
 | `4ec85c6a` | fix: close Gmail return verification review gaps |
 
-The commit that updates this report follows `4ec85c6a` and changes only this file.
+| `b7fbb12a` | docs: record final Gmail review fixes |
+| `6a7e1008` | fix: reject late Gmail action results after A-B-A restaurant switches |
+
+The commit that updates this report follows `6a7e1008` and changes only this file.
 
 ## Verification
 
@@ -149,9 +174,19 @@ What those runs do not show:
 - `qa:mobile-layout` loads `/settings/gmail` without a `gmail` query. It checks
   layout, runtime errors, and non-sparse text, not which Gmail state rendered.
 - The screen orchestration (verifying, success, warning, Retry, restaurant
-  switch, focus, action cleanup) is covered by source-contract assertions, not by
-  a running app. Only the pure helpers in `gmailReturnVerification.ts` are tested
-  behaviorally.
+  switch, focus, action continuations and cleanup) is covered by source-contract
+  assertions, not by a running app. Only the pure helpers in
+  `gmailReturnVerification.ts` are tested behaviorally. No A→B→A switch was
+  exercised in a running app.
+
+What the action guard does not do:
+
+- It discards a late result; it does not cancel the backend request. A connect or
+  disconnect may still have taken effect on the server. If A's reload read the
+  connection before a late disconnect applied, the screen can show the earlier
+  status until the next focus, foreground, or manual refresh.
+- A restaurant switch after `Linking.openURL` has been called cannot retract the
+  authorization page.
 
 Not verified:
 
