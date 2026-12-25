@@ -32,6 +32,28 @@ test("orders presents reference-aligned draft, sent, and history lanes with safe
   assert.doesNotMatch(screen, /orderTab === "history"/);
 });
 
+test("orders sent and history lanes surface delivery attention from verified receipt evidence", () => {
+  const screen = readFileSync("app/(tabs)/orders.tsx", "utf8");
+  const card = readFileSync("components/SupplierDraftCard.tsx", "utf8");
+  const application = readFileSync("services/application/orders.ts", "utf8");
+  const catalog = readFileSync("i18n/catalog.ts", "utf8");
+
+  assert.match(screen, /fetchLatestSupplierOrderDeliveryEvidence/);
+  assert.match(screen, /sentAttentionCount/);
+  assert.match(screen, /orders\.lane\.sentAttentionAccessibility/);
+  assert.match(screen, /deliveryEvidence=\{visibleOrderDeliveryEvidence\[order\.id\] \?\? null\}/);
+  assert.match(application, /export async function fetchLatestSupplierOrderDeliveryEvidence/);
+  assert.match(application, /indexLatestSupplierOrderDeliveryEvidence/);
+  assert.match(card, /deliveryEvidence\?:/);
+  assert.match(card, /supplierOrderLaneDeliveryAttentionStatus/);
+  assert.match(card, /orders\.card\.openWithDeliveryAccessibility/);
+  assert.match(card, /orders\.card\.deliveryAttention\./);
+  assert.match(catalog, /"orders\.card\.openWithDeliveryAccessibility"/);
+  assert.match(catalog, /"orders\.card\.deliveryAttention\.one"/);
+  assert.match(catalog, /"orders\.lane\.sentAttentionAccessibility"/);
+  assert.doesNotMatch(screen, /partially_received.*hard.?code/i);
+});
+
 test("orders keeps staff read-only while preserving review, copy, and detail access", () => {
   const screen = readFileSync("app/(tabs)/orders.tsx", "utf8");
   const row = readFileSync("components/RecommendationDecisionRow.tsx", "utf8");
@@ -151,4 +173,24 @@ test("content approval blockers refresh the authoritative preview without hiding
   assert.ok(
     noticeHelper.indexOf('blockerCodes.includes("order_not_draft")') < genericApprovalIndex
   );
+});
+
+test("order detail receive offers default and per-line put-away stations", () => {
+  const detail = readFileSync("app/orders/[id].tsx", "utf8");
+  const deliveries = readFileSync("services/application/deliveries.ts", "utf8");
+  const domain = readFileSync("services/domain/supplierDelivery.ts", "utf8");
+  const catalog = readFileSync("i18n/catalog.ts", "utf8");
+
+  assert.match(detail, /receiveStorageLocationIdsByItemId/);
+  assert.match(detail, /storageLocationIdsByItemId: receiveStorageLocationIdsByItemId/);
+  assert.match(detail, /orders\.detail\.receive\.putAwayDefault/);
+  assert.match(detail, /orders\.detail\.receive\.putAwayLine/);
+  assert.match(detail, /emailPayload\?\.lines/);
+  assert.match(deliveries, /storageLocationIdsByItemId/);
+  assert.match(domain, /resolveDeliveryLineStorageLocationId/);
+  assert.match(domain, /storageLocationIdsByItemId/);
+  assert.match(catalog, /"orders\.detail\.receive\.putAwayDefault": "Default for all lines"/);
+  assert.match(catalog, /"orders\.detail\.receive\.putAwayDefault": "Predeterminado para todas las líneas"/);
+  assert.match(catalog, /"orders\.detail\.receive\.putAwayDefault": "全部明细默认位置"/);
+  assert.match(catalog, /"orders\.detail\.receive\.putAwayLine": "Put away \{item\}"/);
 });
