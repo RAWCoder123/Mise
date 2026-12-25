@@ -22,8 +22,9 @@ leave the field null.
 - Domain helper `validateMiseActionsRollbackEvidence`
   (`missing_rollback_reference`)
 - Additive migration
-  `20261209040000_mise_actions_rollback_evidence.sql`
-  (forward-dated past `20261209030000` failure-evidence tip)
+  `20261210640000_mise_actions_rollback_evidence.sql`
+  (soft-seq rename past tip sales_imports failure evidence
+  `20261210630000`; originally `20261209040000`)
 - BEFORE INSERT tip only — intentionally **no** NOT NULL / CHECK restore
   (preserves non-reversed rows)
 - Does not rewrite `decide_mise_action` or

@@ -17,13 +17,12 @@
  * non-empty `rollback_reference`. It does not restore table-level NOT NULL /
  * status-implies-reference CHECK (that would block legitimate non-reversed
  * rows), rewrite `decide_mise_action` / failure writers, or require a
- * rollback reference when status is still pre-reversal. Orthogonal to
- * mise_actions executed_at tip (#1304 / #1646), failure-evidence tip
- * (#1305 / #1647), decision-actor tip (#1298 / #1644), locale / ASCII-C pins
- * (including rollback_reference cntrl / ASCII-C pins), and actor tips
- * #1280–#1303. Soft-seq preferred after #1647 when stacking on the shared
- * `mise_actions` BEFORE INSERT tip surface; this tip's `executed` fixture
- * already stamps `executed_at`.
+ * rollback reference when status is still pre-reversal. Soft-seq of alone-OK
+ * #1648 (draft #1306) onto tip #1818; orthogonal to tip stacks through sales
+ * imports failure evidence, approved count-session submit-time / submitter,
+ * supplier email delivery failure, recipe confirmed-by, outreach, OAuth, and
+ * POS catalog evidence. This tip's `executed` fixture already stamps
+ * `executed_at`; tip waiting_for_approval fixtures remain untouched.
  */
 
 export type MiseActionRollbackStatus =

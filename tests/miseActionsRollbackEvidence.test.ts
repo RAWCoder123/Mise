@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateMiseActionsRollbackEvidence } from "../services/domain/miseActionsRollbackEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261209040000_mise_actions_rollback_evidence.sql";
+  "supabase/migrations/20261210640000_mise_actions_rollback_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/mise_actions_rollback_evidence.test.sql",
