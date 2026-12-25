@@ -23,9 +23,9 @@ the error fields null.
 
 - Domain helper `validateMiseActionsFailureEvidence`
   (`missing_error_code` / `missing_error_message`)
-- Additive migration
-  `20261209030000_mise_actions_failure_evidence.sql`
-  (forward-dated past `20261209020000` executed_at tip)
+- Additive migration renamed
+  `20261209030000` → `20261210650000_mise_actions_failure_evidence.sql`
+  past tip mise_actions rollback evidence `20261210640000`
 - BEFORE INSERT tip only — intentionally **no** NOT NULL / CHECK restore
   (preserves non-failure rows)
 - Does not rewrite `decide_mise_action` or

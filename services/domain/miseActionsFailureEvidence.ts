@@ -20,11 +20,13 @@
  * not restore table-level NOT NULL / CHECK (that would block legitimate
  * non-failure rows), rewrite `service_record_mise_action_failure` /
  * `decide_mise_action`, or require failure evidence when status is still
- * pre-failure or executed. Orthogonal to mise_actions executed_at tip
- * (#1304 / #1646), decision-actor tip (#1298 / #1644), locale / ASCII-C
- * pins, and actor tips #1280–#1303. Soft-seq preferred after #1646 when
- * stacking on the shared `mise_actions` BEFORE INSERT tip surface — that
- * tip's `failed`-without-errors fixture needs error stamps.
+ * pre-failure or executed. Soft-seq of alone-OK #1647 (draft #1305) onto
+ * tip #1819; orthogonal to tip stacks through mise_actions rollback
+ * evidence, sales imports failure evidence, approved count-session
+ * submit-time / submitter, supplier email delivery failure, recipe
+ * confirmed-by, outreach, OAuth, and POS catalog evidence. This tip's
+ * `executed` fixture already stamps `executed_at`; tip
+ * waiting_for_approval fixtures remain untouched.
  */
 
 export type MiseActionFailureStatus =
