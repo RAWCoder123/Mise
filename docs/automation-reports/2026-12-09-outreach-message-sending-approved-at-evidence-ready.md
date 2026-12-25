@@ -1,52 +1,45 @@
-# Ready cut: outreach message sending approved_at evidence INSERT tip
+# Soft-seq ready cut: outreach message sending approved_at evidence
 
-Date: 2026-12-09  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-outreach-message-sending-approved-at-evidence-ready`  
-Ready re-cut of draft **#1339**
+Date: 2026-12-25  
+Soft-seq of alone-OK **#1667** / draft **#1339** onto tip **#1810** @ `3decf757`  
+Branch: `cursor/mise-outreach-message-sending-approved-at-evidence-soft-seq-ready`
 
 ## Gap
 
 `public.outreach_messages.approved_at` is nullable so draft / failed /
 send_unknown / cancelled rows can omit approval time. Soft table constraints
-only require `approved_at` when `status = 'approved'`. Tip #1337 / ready
-#1665 closes null `approved_at` on sent/delivered INSERT only; tip #1328 /
-ready #1663 closes null `sent_at` on those terminal statuses. Hosted send
-transitions preserve `approved_at` on UPDATE into `sending`, but direct /
-service_role inserts can still mint `sending` messages with null
-`approved_at`. Authenticated client DML is already revoked; service_role
-retains INSERT.
+only require `approved_at` when `status = 'approved'`. Tip **#1810** closes
+null `approved_at` on sent/delivered INSERT only; tip **#1809** closes null
+`sent_at` on those terminal statuses. Hosted send transitions preserve
+`approved_at` on UPDATE into `sending`, but direct / service_role inserts can
+still mint `sending` messages with null `approved_at`. Authenticated client
+DML is already revoked; service_role retains INSERT.
 
 ## Change
 
 - Domain helper `validateOutreachMessageSendingApprovedAtEvidence`
   (`missing_approved_at`)
 - Additive migration
-  `20261209230000_outreach_message_sending_approved_at_evidence.sql`
-  (forward-dated past `20261209220000` outreach message last_event_at tip)
+  `20261210560000_outreach_message_sending_approved_at_evidence.sql`
+  (renamed from `20261209230000` past tip #1810 approved_at `20261210550000`)
 - BEFORE INSERT tip only — intentionally **no** NOT NULL /
   status-implies-approval CHECK
 - Does not rewrite outreach-agent / outreach-webhook writers
 - Draft / failure / terminal sent inserts and mark-sending UPDATEs remain
   allowed
-- Terminal sent/delivered approval-time inserts stay with #1337 / #1665
+- Terminal sent/delivered approval-time inserts stay with tip #1810
 - pgTAP plan=9 from assertion call sites
 
-## Alone-OK / soft-seq
+## Soft-seq
 
-Ready re-cut of draft **#1339** onto `origin/main` @ `78da7376`.
-Orthogonal to tip stacks through #1666. Sibling of outreach message
-sent/delivered approved_at (#1337 / ready #1665), sent_at (#1328 / ready
-#1663), failure evidence (#1326 / ready #1661), and webhook-terminal
-last_event_at (#1341 / ready #1666). Soft contested merge:
-
-- stamp `last_error` and `last_event_at` on the failed success fixture for
-  coexistence with ready **#1661** and ready **#1666**;
-- sibling tips do not INSERT `sending` success fixtures without
-  `approved_at`.
-
-Leave bounced / complained / suppressed / cancelled alone. Hosted writers
-INSERT draft/approved and preserve approval time on UPDATE into sending.
+- Stacked on tip **#1810** @ `3decf757`
+- Cherry-pick `d7a5691d` (clean)
+- Migration renamed `20261209230000` → `20261210560000`
+- Soft contested: stamp `last_error` / `last_event_at` on the failed
+  leave-alone for tip **#1806** / **#1808**; tip sibling leave-alones do not
+  INSERT `sending` without `approved_at` — no dual leave-alone fixture flip;
+  leave bounced / complained / suppressed / cancelled / send_unknown / sent /
+  delivered alone
 
 ## Verification
 
@@ -58,6 +51,7 @@ INSERT draft/approved and preserve approval time on UPDATE into sending.
 
 ## Close when merged
 
-Close draft **#1339**.
+Close alone-OK **#1667** and draft **#1339**. Do not also merge those.
+Suggested merge order: … → **#1810** → this PR.
 
 Deploy the additive migration before hosted use.

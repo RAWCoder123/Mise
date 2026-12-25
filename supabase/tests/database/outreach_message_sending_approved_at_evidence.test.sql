@@ -241,7 +241,9 @@ select is(
   'mark-sending UPDATE without approved_at remains allowed (INSERT-only tip)'
 );
 
--- Soft-seq: stamp last_error for #1661 and last_event_at for #1666 on failed.
+-- Soft-seq onto tip #1810: stamp last_error (#1806) and last_event_at
+-- (#1808) on failed leave-alone. Tip siblings do not INSERT sending without
+-- approved_at — no dual leave-alone fixture flip.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_messages (

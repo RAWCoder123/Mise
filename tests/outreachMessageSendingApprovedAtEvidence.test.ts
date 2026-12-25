@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachMessageSendingApprovedAtEvidence } from "../services/domain/outreachMessageSendingApprovedAtEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261209230000_outreach_message_sending_approved_at_evidence.sql";
+  "supabase/migrations/20261210560000_outreach_message_sending_approved_at_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_message_sending_approved_at_evidence.test.sql",
@@ -136,7 +136,7 @@ test("additive migration pins the BEFORE INSERT sending approved_at guard withou
     migration,
     /from\("outreach_messages"\)[\s\S]{0,80}\.insert/i
   );
-  // Does not expand into tip #1337 / ready #1665's sent/delivered boundary.
+  // Does not expand into tip #1810's sent/delivered approved_at boundary.
   assert.doesNotMatch(migration, /new\.status in \('sent', 'delivered'\)/);
   assert.match(
     migration,
@@ -172,7 +172,7 @@ test("pgTAP plan equals assertion call sites and covers null approval insert plu
   assert.match(pgTap, /sending status without approved_at/);
   assert.match(pgTap, /INSERT-only tip/);
   assert.match(pgTap, /pg_temp\.error_of/);
-  // Soft-seq stamps for coexistence with ready #1661 / #1666.
+  // Soft-seq stamps for coexistence with tip #1806 / #1808.
   assert.match(pgTap, /last_error/);
   assert.match(pgTap, /last_event_at/);
 });
