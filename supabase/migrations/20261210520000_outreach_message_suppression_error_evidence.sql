@@ -1,15 +1,16 @@
 -- Outreach message inserts that claim bounced/complained/suppressed must
 -- carry a non-empty last_error.
 --
--- `public.outreach_messages.last_error` is nullable because draft / approved /
--- sending / sent / delivered / cancelled rows legitimately leave it null.
--- Soft table constraints only require approved_at when status = 'approved'.
--- Tip #1326 closes null / blank last_error on failed / send_unknown INSERT
--- only; tip #1341 closes null last_event_at on delivered / bounced /
--- complained / failed / suppressed INSERT only. Hosted outreach-webhook
--- already stamps last_error on UPDATE into bounced / complained / suppressed,
--- but any INSERT that reaches the table can still mint those statuses with
--- last_error null or blank after trim.
+-- Soft-seq of alone-OK #1342 onto tip #1806. `public.outreach_messages.last_error`
+-- is nullable because draft / approved / sending / sent / delivered /
+-- cancelled rows legitimately leave it null. Soft table constraints only
+-- require approved_at when status = 'approved'. Tip #1806 / #1661 closes
+-- null / blank last_error on failed / send_unknown INSERT only; tip #1341 /
+-- ready #1666 closes null last_event_at on delivered / bounced / complained /
+-- failed / suppressed INSERT only. Hosted outreach-webhook already stamps
+-- last_error on UPDATE into bounced / complained / suppressed, but any INSERT
+-- that reaches the table can still mint those statuses with last_error null
+-- or blank after trim.
 --
 -- Authenticated client DML is revoked; service_role retains INSERT and can
 -- still mint unexplained bounce / complaint / suppression claims directly.
@@ -26,11 +27,13 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite outreach-agent / outreach-webhook writers. History is never
 -- rewritten. Nothing is relaxed.
--- Alone-OK vs tip stacks #1263–#1341, including outreach message failure
--- last_error (#1326) and last_event_at (#1341). Soft contested merge: #1341
--- bounced / complained / suppressed success fixtures that omit last_error
--- need the reason once this lands. Leave delivered / failed / send_unknown /
--- cancelled alone.
+-- Soft contested merge: tip bounce sent_at / provider_message_id (#1773 /
+-- #1774) and suppressed provider_message_id / approved_at (#1776 / #1777)
+-- fixtures already stamp last_error for coexistence; this tip's fail and
+-- success fixtures stamp provider_message_id / sent_at / approved_at /
+-- last_event_at so those tip guards do not shadow the exact suppression
+-- last_error error. Leave delivered / failed / send_unknown / cancelled alone
+-- (#1806 / tip #1783).
 
 create or replace function private.enforce_outreach_message_suppression_error_evidence()
 returns trigger

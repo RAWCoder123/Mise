@@ -104,12 +104,15 @@ select has_function(
   'outreach message suppression error evidence guard exists'
 );
 
+-- Soft contested merge with tip #1773 / #1774: stamp provider_message_id,
+-- sent_at, approved_at, and last_event_at on bounce/complaint fail fixtures so
+-- those tip guards do not shadow the exact suppression last_error error.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_messages (
       campaign_id, lead_id, enrollment_id, sequence_number, status,
       subject, body_text, body_html, personalization_note, generation_provider,
-      last_event_at
+      provider_message_id, sent_at, approved_at, last_event_at
     ) values (
       'e2500000-0000-4000-8000-000000000001',
       'e2500000-0000-4000-8000-000000000011',
@@ -120,6 +123,9 @@ select is(
       '<p>Body html for suppression error evidence null bounced case.</p>',
       'Personalized for Lead One Suppression Kitchen',
       'deterministic_fallback',
+      'provider-message-suppression-error-null-bounced',
+      now(),
+      now(),
       now()
     )
   $sql$),
@@ -132,7 +138,7 @@ select is(
     insert into public.outreach_messages (
       campaign_id, lead_id, enrollment_id, sequence_number, status,
       subject, body_text, body_html, personalization_note, generation_provider,
-      last_error, last_event_at
+      provider_message_id, sent_at, approved_at, last_error, last_event_at
     ) values (
       'e2500000-0000-4000-8000-000000000001',
       'e2500000-0000-4000-8000-000000000012',
@@ -143,6 +149,9 @@ select is(
       '<p>Body html for suppression error evidence blank complained case.</p>',
       'Personalized for Lead Two Suppression Kitchen',
       'deterministic_fallback',
+      'provider-message-suppression-error-blank-complained',
+      now(),
+      now(),
       '   ',
       now()
     )
@@ -151,12 +160,15 @@ select is(
   'direct outreach_messages insert cannot mint complained status with blank last_error'
 );
 
+-- Soft contested merge with tip #1776 / #1777: stamp provider_message_id,
+-- sent_at, approved_at, and last_event_at on suppressed fail fixtures so those
+-- tip guards do not shadow the exact suppression last_error error.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_messages (
       campaign_id, lead_id, enrollment_id, sequence_number, status,
       subject, body_text, body_html, personalization_note, generation_provider,
-      last_event_at
+      provider_message_id, sent_at, approved_at, last_event_at
     ) values (
       'e2500000-0000-4000-8000-000000000001',
       'e2500000-0000-4000-8000-000000000013',
@@ -167,6 +179,9 @@ select is(
       '<p>Body html for suppression error evidence null suppressed case.</p>',
       'Personalized for Lead Three Suppression Kitchen',
       'deterministic_fallback',
+      'provider-message-suppression-error-null-suppressed',
+      now(),
+      now(),
       now()
     )
   $sql$),
@@ -179,7 +194,7 @@ select is(
     insert into public.outreach_messages (
       campaign_id, lead_id, enrollment_id, sequence_number, status,
       subject, body_text, body_html, personalization_note, generation_provider,
-      last_error, last_event_at
+      provider_message_id, sent_at, approved_at, last_error, last_event_at
     ) values (
       'e2500000-0000-4000-8000-000000000001',
       'e2500000-0000-4000-8000-000000000014',
@@ -190,6 +205,9 @@ select is(
       '<p>Body html for suppression error evidence stamped bounced case.</p>',
       'Personalized for Lead Four Suppression Kitchen',
       'deterministic_fallback',
+      'provider-message-suppression-error-stamped-bounced',
+      now(),
+      now(),
       'hard_bounce',
       now()
     )
@@ -203,7 +221,7 @@ select is(
     insert into public.outreach_messages (
       campaign_id, lead_id, enrollment_id, sequence_number, status,
       subject, body_text, body_html, personalization_note, generation_provider,
-      last_error, last_event_at
+      provider_message_id, sent_at, approved_at, last_error, last_event_at
     ) values (
       'e2500000-0000-4000-8000-000000000001',
       'e2500000-0000-4000-8000-000000000015',
@@ -214,6 +232,9 @@ select is(
       '<p>Body html for suppression error evidence stamped complained case.</p>',
       'Personalized for Lead Five Suppression Kitchen',
       'deterministic_fallback',
+      'provider-message-suppression-error-stamped-complained',
+      now(),
+      now(),
       'spam_complaint',
       now()
     )
@@ -227,7 +248,7 @@ select is(
     insert into public.outreach_messages (
       campaign_id, lead_id, enrollment_id, sequence_number, status,
       subject, body_text, body_html, personalization_note, generation_provider,
-      last_error, last_event_at
+      provider_message_id, sent_at, approved_at, last_error, last_event_at
     ) values (
       'e2500000-0000-4000-8000-000000000001',
       'e2500000-0000-4000-8000-000000000016',
@@ -238,6 +259,9 @@ select is(
       '<p>Body html for suppression error evidence stamped suppressed case.</p>',
       'Personalized for Lead Six Suppression Kitchen',
       'deterministic_fallback',
+      'provider-message-suppression-error-stamped-suppressed',
+      now(),
+      now(),
       'provider_suppression',
       now()
     )
@@ -267,12 +291,15 @@ select is(
   'direct outreach_messages insert can open draft without suppression evidence'
 );
 
+-- Soft contested merge with tip #1775: stamp provider_message_id and sent_at
+-- on delivered leave-alone. Leave last_error null — delivered is outside this
+-- tip. Stamp last_event_at for coexistence with #1341 / ready #1666.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_messages (
       campaign_id, lead_id, enrollment_id, sequence_number, status,
       subject, body_text, body_html, personalization_note, generation_provider,
-      provider_message_id, sent_at, last_event_at
+      provider_message_id, sent_at, approved_at, last_event_at
     ) values (
       'e2500000-0000-4000-8000-000000000001',
       'e2500000-0000-4000-8000-000000000018',
@@ -285,6 +312,7 @@ select is(
       'deterministic_fallback',
       'provider-message-suppression-error-evidence-delivered',
       now(),
+      now(),
       now()
     )
   $sql$),
@@ -292,10 +320,13 @@ select is(
   'direct outreach_messages insert can mint delivered status without last_error'
 );
 
+-- Soft contested merge with tip #1775: stamp provider_message_id, sent_at, and
+-- approved_at on sent UPDATE bases so sent/delivered provider_message_id does
+-- not shadow this tip's INSERT-only boundary.
 insert into public.outreach_messages (
   id, campaign_id, lead_id, enrollment_id, sequence_number, status,
   subject, body_text, body_html, personalization_note, generation_provider,
-  provider_message_id, sent_at
+  provider_message_id, sent_at, approved_at
 ) values (
   'e2500000-0000-4000-8000-000000000031',
   'e2500000-0000-4000-8000-000000000001',
@@ -308,6 +339,7 @@ insert into public.outreach_messages (
   'Personalized for Lead Nine Suppression Kitchen',
   'deterministic_fallback',
   'provider-message-suppression-error-update-base',
+  now(),
   now()
 );
 
@@ -328,7 +360,7 @@ select is(
 insert into public.outreach_messages (
   id, campaign_id, lead_id, enrollment_id, sequence_number, status,
   subject, body_text, body_html, personalization_note, generation_provider,
-  provider_message_id, sent_at
+  provider_message_id, sent_at, approved_at
 ) values (
   'e2500000-0000-4000-8000-000000000032',
   'e2500000-0000-4000-8000-000000000001',
@@ -341,6 +373,7 @@ insert into public.outreach_messages (
   'Personalized for Lead Ten Suppression Kitchen',
   'deterministic_fallback',
   'provider-message-suppression-error-update-null',
+  now(),
   now()
 );
 

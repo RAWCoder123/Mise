@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachMessageSuppressionErrorEvidence } from "../services/domain/outreachMessageSuppressionErrorEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261128330000_outreach_message_suppression_error_evidence.sql";
+  "supabase/migrations/20261210520000_outreach_message_suppression_error_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_message_suppression_error_evidence.test.sql",
