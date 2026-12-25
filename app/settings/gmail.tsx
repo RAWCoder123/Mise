@@ -20,7 +20,9 @@ import {
   isGmailIntegrationError
 } from "../../services/miseService";
 import {
+  hasUnprocessedGmailReturn,
   resolveGmailReturnVerification,
+  retainGmailNoticeAfterLoad,
   type GmailReturnResult
 } from "../../services/presentation/gmailReturnVerification";
 import {
@@ -39,6 +41,8 @@ interface GmailNotice {
   tone: StatusNoticeTone;
   title: string;
   message: string;
+  /** Set only when an accepted read proved this restaurant's Gmail is connected. */
+  verifiedRestaurantId?: string;
 }
 
 export default function GmailConnectionScreen() {
@@ -58,8 +62,13 @@ export default function GmailConnectionScreen() {
     restaurantId: string;
   } | null>(null);
   const processedGmailReturnRef = useRef<GmailReturnResult>(undefined);
+  const gmailReturnParamRef = useRef(gmail);
+  gmailReturnParamRef.current = gmail;
+  // Loading presentation only. Verification clears `loadedRestaurantId`, not this.
+  const presentedRestaurantIdRef = useRef<string | null>(null);
   const requestIdRef = useRef(0);
   const actionLockRef = useRef(false);
+  const actionGenerationRef = useRef(0);
   const activeRestaurantIdRef = useRef<string | null>(restaurant?.id ?? null);
   activeRestaurantIdRef.current = restaurant?.id ?? null;
 
@@ -73,7 +82,6 @@ export default function GmailConnectionScreen() {
     const restaurantId = restaurant.id;
     const requestId = ++requestIdRef.current;
     if (showLoading) setLoading(true);
-    setHubLoadError(false);
     try {
       const nextConnection = await fetchEmailConnectionState(restaurantId);
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
@@ -82,7 +90,13 @@ export default function GmailConnectionScreen() {
       }
       setConnection(nextConnection);
       setLoadedRestaurantId(restaurantId);
+      presentedRestaurantIdRef.current = restaurantId;
+      // Cleared only here: clearing on retry would expose retained authority mid-read.
       setHubLoadError(false);
+      setNotice((current) => retainGmailNoticeAfterLoad(current, {
+        restaurantId,
+        connectionStatus: nextConnection?.status ?? null
+      }));
     } catch (loadError) {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       // Soft-refresh keeps last-known connection in state, but hub readiness
@@ -100,7 +114,9 @@ export default function GmailConnectionScreen() {
 
   useEffect(() => {
     requestIdRef.current += 1;
+    actionGenerationRef.current += 1;
     actionLockRef.current = false;
+    presentedRestaurantIdRef.current = null;
     setConnection(null);
     setLoadedRestaurantId(null);
     setHubLoadError(false);
@@ -113,8 +129,9 @@ export default function GmailConnectionScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void load(loadedRestaurantId !== restaurant?.id);
-    }, [load, loadedRestaurantId, restaurant?.id])
+      if (hasUnprocessedGmailReturn(gmailReturnParamRef.current, processedGmailReturnRef.current)) return;
+      void load(presentedRestaurantIdRef.current !== restaurant?.id);
+    }, [load, restaurant?.id])
   );
 
   useEffect(() => {
@@ -152,6 +169,7 @@ export default function GmailConnectionScreen() {
       return;
     }
     const restaurantId = restaurant.id;
+    const actionGeneration = ++actionGenerationRef.current;
     actionLockRef.current = true;
     setBusyAction("connect");
     setConfirmDisconnect(false);
@@ -182,14 +200,17 @@ export default function GmailConnectionScreen() {
       if (activeRestaurantIdRef.current !== restaurantId) return;
       setNotice(gmailErrorNotice(connectError, t("settings.gmail.error.authorization"), t));
     } finally {
-      actionLockRef.current = false;
-      if (activeRestaurantIdRef.current === restaurantId) setBusyAction(null);
+      if (actionGenerationRef.current === actionGeneration && activeRestaurantIdRef.current === restaurantId) {
+        actionLockRef.current = false;
+        setBusyAction(null);
+      }
     }
   }
 
   async function disconnect() {
     if (!restaurant || actionLockRef.current || !actionsEditable) return;
     const restaurantId = restaurant.id;
+    const actionGeneration = ++actionGenerationRef.current;
     actionLockRef.current = true;
     setBusyAction("disconnect");
     setNotice(null);
@@ -215,21 +236,27 @@ export default function GmailConnectionScreen() {
       if (activeRestaurantIdRef.current !== restaurantId) return;
       setNotice(gmailErrorNotice(disconnectError, t("settings.gmail.error.disconnect"), t));
     } finally {
-      actionLockRef.current = false;
-      if (activeRestaurantIdRef.current === restaurantId) setBusyAction(null);
+      if (actionGenerationRef.current === actionGeneration && activeRestaurantIdRef.current === restaurantId) {
+        actionLockRef.current = false;
+        setBusyAction(null);
+      }
     }
   }
 
   async function refresh() {
-    if (actionLockRef.current) return;
+    if (!restaurant || actionLockRef.current) return;
+    const restaurantId = restaurant.id;
+    const actionGeneration = ++actionGenerationRef.current;
     actionLockRef.current = true;
     setBusyAction("refresh");
     setNotice(null);
     try {
       await load(false);
     } finally {
-      actionLockRef.current = false;
-      setBusyAction(null);
+      if (actionGenerationRef.current === actionGeneration && activeRestaurantIdRef.current === restaurantId) {
+        actionLockRef.current = false;
+        setBusyAction(null);
+      }
     }
   }
 
@@ -277,7 +304,8 @@ export default function GmailConnectionScreen() {
       setNotice({
         tone: "success",
         title: t("settings.gmail.connected.title"),
-        message: t("settings.gmail.connected.body")
+        message: t("settings.gmail.connected.body"),
+        verifiedRestaurantId: pendingGmailReturn?.restaurantId
       });
     } else if (gmailReturnVerification === "failed" && pendingGmailReturn?.result === "connected") {
       setNotice({
@@ -295,7 +323,7 @@ export default function GmailConnectionScreen() {
       return;
     }
     setPendingGmailReturn(null);
-  }, [gmailReturnVerification, pendingGmailReturn?.result, t]);
+  }, [gmailReturnVerification, pendingGmailReturn?.restaurantId, pendingGmailReturn?.result, t]);
 
   const demoDisclosure = isDemoMode ? (
     <StatusNotice
@@ -325,8 +353,9 @@ export default function GmailConnectionScreen() {
         <View style={styles.stack}>
           {demoDisclosure}
           <StatusNotice
+            accessible
+            aria-busy
             tone="neutral"
-            accessibilityState={{ busy: true }}
             title={t("settings.gmail.verifying.title")}
             message={t("settings.gmail.verifying.body")}
           />

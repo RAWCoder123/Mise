@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { resolveGmailReturnVerification } from "../services/presentation/gmailReturnVerification";
+import {
+  hasUnprocessedGmailReturn,
+  resolveGmailReturnVerification,
+  retainGmailNoticeAfterLoad
+} from "../services/presentation/gmailReturnVerification";
 
 test("Gmail connected returns stay verifying until a fresh authoritative load", () => {
   assert.equal(resolveGmailReturnVerification({
@@ -52,4 +56,48 @@ test("Gmail failed and absent returns never claim success", () => {
     loadState: "ready",
     connectionStatus: "connected"
   }), "none");
+});
+
+test("a verified Gmail success is dropped once a later accepted load is not connected", () => {
+  const verified = { title: "Gmail connected", verifiedRestaurantId: "restaurant-a" };
+
+  assert.equal(retainGmailNoticeAfterLoad(verified, {
+    restaurantId: "restaurant-a",
+    connectionStatus: "connected"
+  }), verified);
+  for (const connectionStatus of [null, "not_connected", "needs_reauth", "restricted"] as const) {
+    assert.equal(retainGmailNoticeAfterLoad(verified, {
+      restaurantId: "restaurant-a",
+      connectionStatus
+    }), null, `${connectionStatus} contradicts the verified success`);
+  }
+  assert.equal(retainGmailNoticeAfterLoad(verified, {
+    restaurantId: "restaurant-b",
+    connectionStatus: "connected"
+  }), null, "another restaurant's connection is not evidence for this success");
+});
+
+test("accepted Gmail loads never drop mutation or provider notices", () => {
+  const unrelated: { title: string; verifiedRestaurantId?: string } = { title: "Gmail disconnected" };
+
+  for (const connectionStatus of [null, "connected", "not_connected", "needs_reauth", "restricted"] as const) {
+    assert.equal(retainGmailNoticeAfterLoad(unrelated, {
+      restaurantId: "restaurant-a",
+      connectionStatus
+    }), unrelated);
+  }
+  assert.equal(retainGmailNoticeAfterLoad(null, {
+    restaurantId: "restaurant-a",
+    connectionStatus: "connected"
+  }), null);
+});
+
+test("only a recognized Gmail return that has not been processed owns the initial read", () => {
+  assert.equal(hasUnprocessedGmailReturn("connected", undefined), true);
+  assert.equal(hasUnprocessedGmailReturn("connection_failed", undefined), true);
+  assert.equal(hasUnprocessedGmailReturn("connection_failed", "connected"), true);
+  assert.equal(hasUnprocessedGmailReturn("connected", "connected"), false);
+  assert.equal(hasUnprocessedGmailReturn("connection_failed", "connection_failed"), false);
+  assert.equal(hasUnprocessedGmailReturn(undefined, undefined), false);
+  assert.equal(hasUnprocessedGmailReturn("unexpected", undefined), false);
 });

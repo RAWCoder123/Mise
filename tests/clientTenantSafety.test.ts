@@ -81,6 +81,33 @@ test("operational screens reject late requests and render only active-restaurant
   );
 });
 
+test("Gmail action cleanup is scoped to the restaurant and action that started it", () => {
+  const gmail = source("app/settings/gmail.tsx");
+
+  assert.match(
+    gmail,
+    /requestIdRef\.current \+= 1;\s*actionGenerationRef\.current \+= 1;\s*actionLockRef\.current = false;/,
+    "a restaurant reset retires every running action"
+  );
+  for (const action of ["connect", "disconnect", "refresh"]) {
+    const start = gmail.indexOf(`async function ${action}() {`);
+    assert.notEqual(start, -1, `${action} action is missing`);
+    const body = gmail.slice(start, gmail.indexOf("\n  }\n", start));
+    assert.match(
+      body,
+      /const restaurantId = restaurant\.id;\s*const actionGeneration = \+\+actionGenerationRef\.current;\s*actionLockRef\.current = true;/,
+      `${action} must capture its restaurant and generation before locking`
+    );
+    assert.match(
+      body,
+      /finally \{\s*if \(actionGenerationRef\.current === actionGeneration && activeRestaurantIdRef\.current === restaurantId\) \{\s*actionLockRef\.current = false;\s*setBusyAction\(null\);\s*\}\s*\}/,
+      `${action} may release only its own lock and busy state`
+    );
+    assert.equal(body.match(/actionLockRef\.current = false/g)?.length, 1, `${action} has one guarded release`);
+    assert.equal(body.match(/setBusyAction\(null\)/g)?.length, 1, `${action} has one guarded busy reset`);
+  }
+});
+
 test("workspace mutations stop stale continuations and session state is latest-wins", () => {
   const inventoryDetail = source("app/inventory/[id].tsx");
   const orderDetail = source("app/orders/[id].tsx");

@@ -169,8 +169,8 @@ test("Gmail settings and order delivery UI preserve roles, simulation disclosure
   assert.equal(settings.match(/\{demoDisclosure\}/g)?.length, 2);
   assert.match(
     settings,
-    /accessibilityState=\{\{ busy: true \}\}\s*title=\{t\("settings\.gmail\.verifying\.title"\)\}/,
-    "the verifying notice is announced as busy"
+    /<StatusNotice\s+accessible\s+aria-busy\s+tone="neutral"\s+title=\{t\("settings\.gmail\.verifying\.title"\)\}/,
+    "the verifying notice is one accessible element with busy semantics on native and web"
   );
 
   assert.match(orderDetail, /canManageRestaurantData\(memberships, restaurant\?\.id\)/);
@@ -201,4 +201,64 @@ test("Gmail settings and order delivery UI preserve roles, simulation disclosure
   assert.match(layoutSmoke, /"\/settings\/language"/);
   assert.match(routeSmoke, /"\/settings\/suppliers"/);
   assert.match(layoutSmoke, /"\/settings\/suppliers"/);
+});
+
+function sourceBetween(text: string, start: string, end: string) {
+  const from = text.indexOf(start);
+  assert.notEqual(from, -1, `missing source marker: ${start}`);
+  const to = text.indexOf(end, from + start.length);
+  assert.notEqual(to, -1, `missing source marker: ${end}`);
+  return text.slice(from, to + end.length);
+}
+
+test("Gmail load errors stay in force until an accepted successful read", () => {
+  const settings = readFileSync("app/settings/gmail.tsx", "utf8");
+  const load = sourceBetween(settings, "const load = useCallback(", "}, [restaurant?.id]);");
+
+  assert.equal(
+    load.match(/setHubLoadError\(false\)/g)?.length,
+    1,
+    "an in-flight retry must not clear the error while retained authority makes the hub ready"
+  );
+  assert.match(
+    load,
+    /await fetchEmailConnectionState\(restaurantId\);\s*if \(requestId !== requestIdRef\.current \|\| activeRestaurantIdRef\.current !== restaurantId\) return;[\s\S]*setConnection\(nextConnection\);[\s\S]*setHubLoadError\(false\);[\s\S]*\} catch \(loadError\)/,
+    "only an accepted success clears the error"
+  );
+});
+
+test("Gmail verified success is bound to its restaurant and re-checked by every accepted load", () => {
+  const settings = readFileSync("app/settings/gmail.tsx", "utf8");
+  const load = sourceBetween(settings, "const load = useCallback(", "}, [restaurant?.id]);");
+
+  assert.match(
+    load,
+    /setNotice\(\(current\) => retainGmailNoticeAfterLoad\(current, \{\s*restaurantId,\s*connectionStatus: nextConnection\?\.status \?\? null\s*\}\)\);[\s\S]*\} catch \(loadError\)/
+  );
+  assert.match(
+    settings,
+    /title: t\("settings\.gmail\.connected\.title"\),\s*message: t\("settings\.gmail\.connected\.body"\),\s*verifiedRestaurantId: pendingGmailReturn\?\.restaurantId/
+  );
+  assert.equal(
+    settings.match(/verifiedRestaurantId:/g)?.length,
+    1,
+    "mutation and provider notices carry no verified evidence, so loads leave them alone"
+  );
+});
+
+test("Gmail focus reads are stable across authority changes and yield to an unprocessed return", () => {
+  const settings = readFileSync("app/settings/gmail.tsx", "utf8");
+  const focus = sourceBetween(settings, "useFocusEffect(\n", "\n  );");
+
+  assert.match(focus, /\}, \[load, restaurant\?\.id\]\)/);
+  assert.doesNotMatch(
+    focus,
+    /\bloadedRestaurantId\b/,
+    "clearing or restoring authority must not retrigger the focused read"
+  );
+  assert.match(
+    focus,
+    /if \(hasUnprocessedGmailReturn\(gmailReturnParamRef\.current, processedGmailReturnRef\.current\)\) return;\s*void load\(presentedRestaurantIdRef\.current !== restaurant\?\.id\);/
+  );
+  assert.match(settings, /gmailReturnParamRef\.current = gmail;/);
 });
