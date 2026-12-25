@@ -3,7 +3,8 @@
 Updated 2026-12-25 with the authoritative OAuth-return extension.
 
 - Baseline: `origin/main` at `78da7376` (also the branch merge base)
-- Verified code head: `c185eb19`
+- Code head: `4ec85c6a` (final review fixes). The command results below were
+  recorded at `c185eb19` and predate those fixes.
 - Branch: `cursor/mise-gmail-soft-refresh-fail-closed` (draft PR #163)
 
 ## Problem
@@ -46,6 +47,26 @@ authority.
 - `fetchEmailConnectionState` validates `restaurantId` before repository access.
 - OAuth scopes, callback functions, send behavior, and database schema are unchanged.
 
+### Final whole-branch review fixes
+
+- A load error now stays in force until an accepted successful read. Retry,
+  foreground, and focused reads no longer clear it when they start, so retained
+  authority cannot reappear while recovery is in flight. A `gmail=connected`
+  return that arrives during an existing load error therefore keeps the
+  unavailable state until its read succeeds.
+- The verified success notice carries the restaurant it was verified for. A later
+  accepted read that is null, `not_connected`, `needs_reauth`, or `restricted`
+  removes it. Mutation and provider notices are not affected.
+- The focus effect no longer depends on `loadedRestaurantId`, so clearing or
+  restoring authority does not start another read. An unprocessed `gmail` return
+  owns the initial read, and focus does not race it.
+- Connect, disconnect, and refresh release the action lock and busy state only
+  when both their restaurant and their action generation are still current. A
+  restaurant switch retires running actions.
+- The verifying notice is a single accessible element and uses `aria-busy`, which
+  React Native maps to its busy state and React Native Web writes to the DOM. The
+  earlier `accessibilityState` busy value was dropped on web.
+
 ## Paths
 
 - `app/settings/gmail.tsx`
@@ -70,12 +91,15 @@ authority.
 | `ed1fda0a` | test: harden connection_failed Gmail return verification cases |
 | `6a30e178` | fix: show Gmail success only after verification |
 | `c185eb19` | fix: address Gmail return verification review findings |
+| `55816110` | docs: record Gmail return verification |
+| `4ec85c6a` | fix: close Gmail return verification review gaps |
 
-The commit that updates this report follows `c185eb19` and changes only this file.
+The commit that updates this report follows `4ec85c6a` and changes only this file.
 
 ## Verification
 
-Run on 2026-12-25 at `c185eb19`, Linux, Node v22.24.0.
+Run on 2026-12-25 at `c185eb19`, Linux, Node v22.24.0. These counts do not cover
+`4ec85c6a`; final counts are pending a fresh verification run.
 
 | Command | Result |
 | --- | --- |
@@ -125,8 +149,9 @@ What those runs do not show:
 - `qa:mobile-layout` loads `/settings/gmail` without a `gmail` query. It checks
   layout, runtime errors, and non-sparse text, not which Gmail state rendered.
 - The screen orchestration (verifying, success, warning, Retry, restaurant
-  switch) is covered by source-contract assertions, not by a running app. Only
-  the pure `resolveGmailReturnVerification` decision is tested behaviorally.
+  switch, focus, action cleanup) is covered by source-contract assertions, not by
+  a running app. Only the pure helpers in `gmailReturnVerification.ts` are tested
+  behaviorally.
 
 Not verified:
 
@@ -136,10 +161,15 @@ Not verified:
 - Screen reader announcement of the busy and notice states.
 - Native-speaker review of the Spanish and Simplified Chinese strings.
 
+Resolved in `4ec85c6a`:
+
+- Busy semantics of the verifying notice on web and native. Screen reader
+  announcement itself remains unverified, as listed above.
+
 Known minor follow-ups:
 
 - A second return with the same value on the same mounted screen is not
   reprocessed. Status still refreshes on app focus.
-- Verifying copy length on narrow phones and busy semantics on native.
+- Verifying copy length on narrow phones.
 - No dedicated test for absent-result precedence; restaurant ID validation is
   covered by a source assertion only.
