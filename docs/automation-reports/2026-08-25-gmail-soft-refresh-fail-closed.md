@@ -139,6 +139,24 @@ adding another unreviewed patch. The next cycle should start with behavioral
 lifecycle tests for synchronous return invalidation and generation-bound return
 read ownership, then fix both together before seeking another merge review.
 
+Fresh coordinator verification after that review:
+
+| Command | Result |
+| --- | --- |
+| `node --test --import tsx tests/gmailReturnVerification.test.ts tests/gmailClient.test.ts tests/clientTenantSafety.test.ts tests/hubLoadState.test.ts` | 31 pass, 0 fail, 0 cancelled |
+| `npm run typecheck` | Pass |
+| `npm run security:backend` | Pass |
+| `npm run security:static` | Pass |
+| `npm run design:static` | Pass |
+| `npm run qa:routes` | 20 of 20 routes returned HTTP 200 |
+| `npm run qa:mobile-layout` | 27 routes at 390x844, zero horizontal overflow |
+| `git diff --check` and `git diff --check origin/main..HEAD` | Pass |
+| `npm test` run 1 | Exit 1: 703 tests, 696 pass, 0 fail, 7 cancelled |
+| `npm test` run 2 | Exit 1: 703 tests, 696 pass, 0 fail, 7 cancelled |
+
+The two fresh full-suite runs are not passing runs. They reproduce the unrelated
+recalculation cancellations described below and add no Gmail-focused failure.
+
 ## Paths
 
 - `app/settings/gmail.tsx`
