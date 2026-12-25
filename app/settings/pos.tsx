@@ -59,6 +59,7 @@ export default function POSConnectionScreen() {
   const [readinessLoadError, setReadinessLoadError] = useState(false);
   const [loadingIntegration, setLoadingIntegration] = useState(!isDemoMode);
   const [mappingReviewCount, setMappingReviewCount] = useState<number | null>(null);
+  const [mappingReviewLoadError, setMappingReviewLoadError] = useState(false);
   const [busyAction, setBusyAction] = useState<"connect" | "disconnect" | "sync" | null>(null);
   const [hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId] = useState<string | null>(null);
   const [loadedRestaurantId, setLoadedRestaurantId] = useState<string | null>(null);
@@ -89,6 +90,7 @@ export default function POSConnectionScreen() {
     setBusyAction(null);
     setLoadingProvider(null);
     setMappingReviewCount(null);
+    setMappingReviewLoadError(false);
     setLoadingIntegration(Boolean(restaurant) && !isDemoMode);
     if (isDemoMode && restaurant) {
       setLoadedRestaurantId(restaurant.id);
@@ -99,17 +101,25 @@ export default function POSConnectionScreen() {
   const loadMappingReviewCount = useCallback(async () => {
     if (isDemoMode || !restaurant || !canReviewMappings) {
       setMappingReviewCount(null);
+      setMappingReviewLoadError(false);
       return;
     }
     const restaurantId = restaurant.id;
     const requestId = ++mappingRequestIdRef.current;
+    setMappingReviewLoadError(false);
     try {
       const queue = await fetchPosMappingReviewQueue(restaurantId);
       if (requestId !== mappingRequestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       setMappingReviewCount(queue.pendingCount);
-    } catch {
+    } catch (mappingLoadError) {
       if (requestId === mappingRequestIdRef.current && activeRestaurantIdRef.current === restaurantId) {
         setMappingReviewCount(null);
+        setMappingReviewLoadError(true);
+        captureMiseError(mappingLoadError, {
+          flow: "pos",
+          operation: "load_mapping_review_count",
+          restaurant_id: restaurantId
+        });
       }
     }
   }, [canReviewMappings, isDemoMode, restaurant?.id]);
@@ -623,22 +633,34 @@ export default function POSConnectionScreen() {
             </View>
             {visibleSquareConnected && canReviewMappings ? (
               <View style={styles.mappingReview}>
-                <OperationalRow
-                  title={t("pos.mappings.title")}
-                  subtitle={
-                    mappingReviewCount === null
-                      ? t("pos.mappings.loading")
-                      : mappingReviewCount === 1
-                        ? t("pos.mappings.needReview.one", { count: "1" })
-                        : t("pos.mappings.needReview.other", { count: String(mappingReviewCount) })
-                  }
-                  icon={<ListChecks size={icon.row} color={colors.accentDark} strokeWidth={iconStroke} />}
-                  iconTone={mappingReviewCount ? "warning" : "leaf"}
-                  badgeLabel={mappingReviewCount ? String(mappingReviewCount) : undefined}
-                  badgeTone="warning"
-                  onPress={() => router.push("/settings/pos-mappings" as never)}
-                  accessibilityHint={t("pos.mappings.openHint")}
-                />
+                {mappingReviewLoadError ? (
+                  <StatusNotice
+                    tone="danger"
+                    variant="row"
+                    title={t("pos.mappings.loadErrorTitle")}
+                    message={t("pos.mappings.loadErrorBody")}
+                    actionLabel={t("common.retry")}
+                    actionAccessibilityLabel={t("pos.mappings.retryAccessibility")}
+                    onAction={() => void loadMappingReviewCount()}
+                  />
+                ) : (
+                  <OperationalRow
+                    title={t("pos.mappings.title")}
+                    subtitle={
+                      mappingReviewCount === null
+                        ? t("pos.mappings.loading")
+                        : mappingReviewCount === 1
+                          ? t("pos.mappings.needReview.one", { count: "1" })
+                          : t("pos.mappings.needReview.other", { count: String(mappingReviewCount) })
+                    }
+                    icon={<ListChecks size={icon.row} color={colors.accentDark} strokeWidth={iconStroke} />}
+                    iconTone={mappingReviewCount ? "warning" : "leaf"}
+                    badgeLabel={mappingReviewCount ? String(mappingReviewCount) : undefined}
+                    badgeTone="warning"
+                    onPress={() => router.push("/settings/pos-mappings" as never)}
+                    accessibilityHint={t("pos.mappings.openHint")}
+                  />
+                )}
               </View>
             ) : null}
           </Card>

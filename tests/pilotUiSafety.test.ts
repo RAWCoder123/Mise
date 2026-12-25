@@ -39,6 +39,21 @@ test("POS readiness failures remain visible and retryable instead of failing ope
   assert.match(pos, /visibleReadinessLoadError \? \(/);
 });
 
+test("POS mapping review count failures replace indefinite loading with visible retry", () => {
+  const pos = readFileSync("app/settings/pos.tsx", "utf8");
+  const catalog = readFileSync("i18n/catalog.ts", "utf8");
+
+  assert.match(pos, /const \[mappingReviewLoadError, setMappingReviewLoadError\] = useState\(false\)/);
+  assert.match(pos, /setMappingReviewLoadError\(true\)/);
+  assert.match(pos, /captureMiseError\(mappingLoadError,[\s\S]{0,180}operation: "load_mapping_review_count"/);
+  assert.match(pos, /mappingReviewLoadError \? \(/);
+  assert.match(pos, /title=\{t\("pos\.mappings\.loadErrorTitle"\)\}/);
+  assert.match(pos, /message=\{t\("pos\.mappings\.loadErrorBody"\)\}/);
+  assert.match(pos, /actionAccessibilityLabel=\{t\("pos\.mappings\.retryAccessibility"\)\}/);
+  assert.match(pos, /onAction=\{\(\) => void loadMappingReviewCount\(\)\}/);
+  assert.equal(catalog.match(/"pos\.mappings\.retryAccessibility"/g)?.length, 3);
+});
+
 test("POS soft-refresh load failures present unavailable status instead of false not-connected", () => {
   const pos = readFileSync("app/settings/pos.tsx", "utf8");
   const catalog = readFileSync("i18n/catalog.ts", "utf8");
