@@ -20,8 +20,10 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite Square sync / CSV import writers. History is never
 -- rewritten. Nothing is relaxed.
--- Alone-OK vs tip stacks #1263–#1321 / ready cuts through #1648 and
--- mise_actions failure evidence (#1305 / #1647). Ready re-cut of draft #1322.
+-- Soft-seq of alone-OK #1649 (draft #1322) onto tip #1817. Migration renamed
+-- 20261209050000 → 20261210630000 past tip approved count-session submit-time
+-- evidence 20261210620000. Tip fixtures INSERT non-failed rows without
+-- error_message; leave queued/processing/completed alone.
 
 create or replace function private.enforce_sales_import_failure_evidence()
 returns trigger

@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateSalesImportFailureEvidence } from "../services/domain/salesImportFailureEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261209050000_sales_import_failure_evidence.sql";
+  "supabase/migrations/20261210630000_sales_import_failure_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/sales_import_failure_evidence.test.sql",

@@ -15,9 +15,10 @@
  * non-empty `error_message`. It does not restore a table-level NOT NULL /
  * status-implies-error CHECK (that would block legitimate non-failure rows),
  * rewrite Square sync writers, or require failure evidence when status is
- * still queued / processing / completed. Orthogonal to tip stacks
- * #1263–#1321 / ready cuts through #1648 and mise_actions failure evidence
- * (#1305 / #1647). Ready re-cut of draft #1322.
+ * still queued / processing / completed. Soft-seq of alone-OK #1649
+ * (draft #1322) onto tip #1817; orthogonal to tip stacks through approved
+ * count-session submit-time / submitter, supplier email delivery failure,
+ * recipe confirmed-by, outreach, OAuth, and POS catalog evidence.
  */
 
 export type SalesImportFailureStatus =

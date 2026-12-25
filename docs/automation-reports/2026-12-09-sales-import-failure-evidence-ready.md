@@ -20,8 +20,9 @@ reach the table.
 - Domain helper `validateSalesImportFailureEvidence`
   (`missing_error_message`)
 - Additive migration
-  `20261209050000_sales_import_failure_evidence.sql`
-  (forward-dated past `20261209040000` mise_actions rollback-evidence tip)
+  `20261210630000_sales_import_failure_evidence.sql`
+  (soft-seq rename past tip approved count-session submit-time evidence
+  `20261210620000`; originally `20261209050000`)
 - BEFORE INSERT tip only — intentionally **no** NOT NULL / CHECK restore
   (preserves non-failure rows)
 - Does not rewrite Square sync / CSV import writers
