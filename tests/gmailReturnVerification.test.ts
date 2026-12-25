@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   hasUnprocessedGmailReturn,
+  isGmailActionCurrent,
   resolveGmailReturnVerification,
   retainGmailNoticeAfterLoad
 } from "../services/presentation/gmailReturnVerification";
@@ -90,6 +91,20 @@ test("accepted Gmail loads never drop mutation or provider notices", () => {
     restaurantId: "restaurant-a",
     connectionStatus: "connected"
   }), null);
+});
+
+test("a Gmail action is current only while its restaurant and generation both match", () => {
+  const action = { restaurantId: "restaurant-a", generation: 1 };
+
+  assert.equal(isGmailActionCurrent(action, { restaurantId: "restaurant-a", generation: 1 }), true);
+  assert.equal(
+    isGmailActionCurrent(action, { restaurantId: "restaurant-a", generation: 3 }),
+    false,
+    "switching A to B to A restores the restaurant but not the generation"
+  );
+  assert.equal(isGmailActionCurrent(action, { restaurantId: "restaurant-b", generation: 1 }), false);
+  assert.equal(isGmailActionCurrent(action, { restaurantId: "restaurant-b", generation: 2 }), false);
+  assert.equal(isGmailActionCurrent(action, { restaurantId: null, generation: 1 }), false);
 });
 
 test("only a recognized Gmail return that has not been processed owns the initial read", () => {

@@ -30,6 +30,17 @@ export function hasUnprocessedGmailReturn(
 }
 
 /**
+ * Restaurant identity alone cannot reject a late result after A→B→A, so the
+ * generation captured when the action started must still be current too.
+ */
+export function isGmailActionCurrent(
+  action: { restaurantId: string; generation: number },
+  current: { restaurantId: string | null; generation: number }
+): boolean {
+  return action.restaurantId === current.restaurantId && action.generation === current.generation;
+}
+
+/**
  * Re-checks a notice against an accepted connection read. Only notices carrying
  * `verifiedRestaurantId` claim live connected evidence; all others are kept.
  */

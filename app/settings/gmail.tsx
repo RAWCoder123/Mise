@@ -21,6 +21,7 @@ import {
 } from "../../services/miseService";
 import {
   hasUnprocessedGmailReturn,
+  isGmailActionCurrent,
   resolveGmailReturnVerification,
   retainGmailNoticeAfterLoad,
   type GmailReturnResult
@@ -158,6 +159,13 @@ export default function GmailConnectionScreen() {
     else router.replace("/settings");
   }
 
+  function isCurrentAction(restaurantId: string, generation: number) {
+    return isGmailActionCurrent(
+      { restaurantId, generation },
+      { restaurantId: activeRestaurantIdRef.current, generation: actionGenerationRef.current }
+    );
+  }
+
   async function connect() {
     if (!restaurant || actionLockRef.current) return;
     if (!actionsEditable) {
@@ -176,7 +184,7 @@ export default function GmailConnectionScreen() {
     setNotice(null);
     try {
       const result = await connectRestaurantGmail(restaurantId);
-      if (activeRestaurantIdRef.current !== restaurantId) return;
+      if (!isCurrentAction(restaurantId, actionGeneration)) return;
       if (result.status === "connected") {
         setConnection(result.connection);
         setLoadedRestaurantId(restaurantId);
@@ -188,19 +196,20 @@ export default function GmailConnectionScreen() {
         return;
       }
       const canOpen = await Linking.canOpenURL(result.authorizationUrl);
+      if (!isCurrentAction(restaurantId, actionGeneration)) return;
       if (!canOpen) throw new Error(t("settings.gmail.error.authorization"));
       await Linking.openURL(result.authorizationUrl);
-      if (activeRestaurantIdRef.current !== restaurantId) return;
+      if (!isCurrentAction(restaurantId, actionGeneration)) return;
       setNotice({
         tone: "neutral",
         title: t("settings.gmail.oauth.title"),
         message: t("settings.gmail.oauth.body")
       });
     } catch (connectError) {
-      if (activeRestaurantIdRef.current !== restaurantId) return;
+      if (!isCurrentAction(restaurantId, actionGeneration)) return;
       setNotice(gmailErrorNotice(connectError, t("settings.gmail.error.authorization"), t));
     } finally {
-      if (actionGenerationRef.current === actionGeneration && activeRestaurantIdRef.current === restaurantId) {
+      if (isCurrentAction(restaurantId, actionGeneration)) {
         actionLockRef.current = false;
         setBusyAction(null);
       }
@@ -216,7 +225,7 @@ export default function GmailConnectionScreen() {
     setNotice(null);
     try {
       await disconnectRestaurantGmail(restaurantId);
-      if (activeRestaurantIdRef.current !== restaurantId) return;
+      if (!isCurrentAction(restaurantId, actionGeneration)) return;
       setConnection((current) => current ? {
         ...current,
         status: "not_connected",
@@ -233,10 +242,10 @@ export default function GmailConnectionScreen() {
           : t("settings.gmail.disconnected.liveBody")
       });
     } catch (disconnectError) {
-      if (activeRestaurantIdRef.current !== restaurantId) return;
+      if (!isCurrentAction(restaurantId, actionGeneration)) return;
       setNotice(gmailErrorNotice(disconnectError, t("settings.gmail.error.disconnect"), t));
     } finally {
-      if (actionGenerationRef.current === actionGeneration && activeRestaurantIdRef.current === restaurantId) {
+      if (isCurrentAction(restaurantId, actionGeneration)) {
         actionLockRef.current = false;
         setBusyAction(null);
       }
@@ -253,7 +262,7 @@ export default function GmailConnectionScreen() {
     try {
       await load(false);
     } finally {
-      if (actionGenerationRef.current === actionGeneration && activeRestaurantIdRef.current === restaurantId) {
+      if (isCurrentAction(restaurantId, actionGeneration)) {
         actionLockRef.current = false;
         setBusyAction(null);
       }

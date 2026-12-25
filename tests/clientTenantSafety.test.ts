@@ -100,12 +100,54 @@ test("Gmail action cleanup is scoped to the restaurant and action that started i
     );
     assert.match(
       body,
-      /finally \{\s*if \(actionGenerationRef\.current === actionGeneration && activeRestaurantIdRef\.current === restaurantId\) \{\s*actionLockRef\.current = false;\s*setBusyAction\(null\);\s*\}\s*\}/,
+      /finally \{\s*if \(isCurrentAction\(restaurantId, actionGeneration\)\) \{\s*actionLockRef\.current = false;\s*setBusyAction\(null\);\s*\}\s*\}/,
       `${action} may release only its own lock and busy state`
     );
     assert.equal(body.match(/actionLockRef\.current = false/g)?.length, 1, `${action} has one guarded release`);
     assert.equal(body.match(/setBusyAction\(null\)/g)?.length, 1, `${action} has one guarded busy reset`);
   }
+});
+
+test("Gmail connect and disconnect discard late results from a retired action", () => {
+  const gmail = source("app/settings/gmail.tsx");
+  const guard = "if \\(!isCurrentAction\\(restaurantId, actionGeneration\\)\\) return;";
+
+  assert.match(
+    gmail,
+    /function isCurrentAction\(restaurantId: string, generation: number\) \{\s*return isGmailActionCurrent\(\s*\{ restaurantId, generation \},\s*\{ restaurantId: activeRestaurantIdRef\.current, generation: actionGenerationRef\.current \}\s*\);\s*\}/,
+    "the screen compares the captured action against the live restaurant and generation"
+  );
+
+  for (const [action, awaitCount] of [["connect", 3], ["disconnect", 1]] as const) {
+    const start = gmail.indexOf(`async function ${action}() {`);
+    assert.notEqual(start, -1, `${action} action is missing`);
+    const body = gmail.slice(start, gmail.indexOf("\n  }\n", start));
+
+    assert.equal(body.match(/\bawait\b/g)?.length, awaitCount, `${action} await count changed`);
+    assert.equal(
+      body.match(new RegExp(`await [^;]+;\\s*${guard}`, "g"))?.length,
+      awaitCount,
+      `${action} must re-check the action immediately after every await`
+    );
+    assert.match(
+      body,
+      new RegExp(`\\} catch \\(\\w+\\) \\{\\s*${guard}\\s*setNotice\\(`),
+      `${action} may raise a failure notice only for its own action`
+    );
+    assert.doesNotMatch(
+      body,
+      /activeRestaurantIdRef/,
+      `${action} must not fall back to a restaurant-only check`
+    );
+  }
+
+  assert.match(
+    gmail,
+    new RegExp(
+      `await Linking\\.canOpenURL\\(result\\.authorizationUrl\\);\\s*${guard}[\\s\\S]*?await Linking\\.openURL\\(result\\.authorizationUrl\\);`
+    ),
+    "a switched-away connect must not open stale authorization"
+  );
 });
 
 test("workspace mutations stop stale continuations and session state is latest-wins", () => {
