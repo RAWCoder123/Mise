@@ -3,8 +3,9 @@
 Updated 2026-12-25 with the authoritative OAuth return and lifecycle consolidation.
 
 - Baseline: `origin/main` at `78da7376` (also the branch merge base)
-- Code head: `b52df9b8` (Gmail lifecycle consolidation). The "Verification"
-  section records historical runs at `c185eb19`; later runs are labeled by commit.
+- Code head: `b52df9b8` (Gmail lifecycle consolidation). Report head before this
+  status update: `0bb20fa9`. The "Verification" section records historical runs
+  at `c185eb19`; later runs are labeled by commit.
 - Branch: `cursor/mise-gmail-soft-refresh-fail-closed` (draft PR #163)
 
 ## Problem
@@ -119,6 +120,25 @@ design static, and the diff check passed. The full suite reported 703 tests,
 reproduced before this change. See the [lifecycle fix report](../../.superpowers/sdd/gmail-lifecycle-fix-report.md)
 for RED/GREEN evidence and self-review.
 
+### Final review status
+
+The final review at `0bb20fa9` did not approve the draft for merge. It found two
+remaining Important lifecycle gaps:
+
+1. A new `gmail=connected` parameter reaches render before the passive return
+   effect invalidates retained authority. An already-ready screen can therefore
+   show its prior connected state and editable controls for one render before
+   verification begins.
+2. A superseded return read can retain its ownership ref until its obsolete
+   promise settles. During that interval, a newer manual refresh may be accepted
+   while later focus or foreground reads remain suppressed.
+
+These are not production regressions because the PR remains draft and unmerged.
+After multiple orchestration review/fix rounds, this cycle stops rather than
+adding another unreviewed patch. The next cycle should start with behavioral
+lifecycle tests for synchronous return invalidation and generation-bound return
+read ownership, then fix both together before seeking another merge review.
+
 ## Paths
 
 - `app/settings/gmail.tsx`
@@ -150,6 +170,7 @@ for RED/GREEN evidence and self-review.
 | `6a7e1008` | fix: reject late Gmail action results after A-B-A restaurant switches |
 | `3d4c1211` | docs: record Gmail A-B-A action fix |
 | `b52df9b8` | fix: coordinate Gmail settings lifecycle and notice authority |
+| `0bb20fa9` | docs: record Gmail lifecycle consolidation |
 
 ## Verification
 
