@@ -38,6 +38,16 @@ test("Gmail failed and absent returns never claim success", () => {
     connectionStatus: "connected"
   }), "failed");
   assert.equal(resolveGmailReturnVerification({
+    result: "connection_failed",
+    loadState: "loading",
+    connectionStatus: "connected"
+  }), "failed");
+  assert.equal(resolveGmailReturnVerification({
+    result: "connection_failed",
+    loadState: "error",
+    connectionStatus: "connected"
+  }), "failed");
+  assert.equal(resolveGmailReturnVerification({
     result: undefined,
     loadState: "ready",
     connectionStatus: "connected"
