@@ -44,12 +44,12 @@ Cherry-pick of `10ce650d` onto tip **#1815** was clean.
 
 ## Verification
 
-- Assertion call sites from source: TS `assert.*` counted in focused suite;
-  pgTAP plan **9**
-- focused suite — see commit evidence
-- `npm test` / `typecheck` / `security:static` / `security:backend` /
-  `design:static` — see commit evidence
-- `npm run supabase:test` — Docker availability noted in PR
+- Assertion call sites from source: TS `assert.*` **30**; pgTAP plan **9**
+- focused suite — **4/4** passed
+- `npm test` — **1248** total / **1248** pass / **0** fail / **0** cancelled
+- `npm run typecheck` — passed
+- `npm run design:static` / `security:static` / `security:backend` — passed
+- `npm run supabase:test` — not run (Docker unavailable)
 
 ## Close when merged
 
