@@ -45,20 +45,22 @@ export async function completeOAuthCallback<Session>(
   let timeout: ReturnType<typeof setTimeout> | null = null;
   const deadline = new Promise<never>((_, reject) => {
     timeout = setTimeout(() => {
-      reject(new Error("OAuth callback timed out before a session was established."));
+      reject(new Error("OAuth callback URL could not be resolved in time."));
     }, timeoutMs);
   });
 
+  let callbackUrl: string | null;
   try {
-    const callbackUrl = await Promise.race([input.getCallbackUrl(), deadline]);
-    if (!callbackUrl || !isExactAuthCallbackUrl(callbackUrl, input.expectedRedirectUrl)) {
-      throw new Error("OAuth callback URL is missing or invalid.");
-    }
-
-    const session = await Promise.race([input.createSession(callbackUrl), deadline]);
-    if (!session) throw new Error("OAuth callback did not establish a session.");
-    return session;
+    callbackUrl = await Promise.race([input.getCallbackUrl(), deadline]);
   } finally {
     if (timeout) clearTimeout(timeout);
   }
+
+  if (!callbackUrl || !isExactAuthCallbackUrl(callbackUrl, input.expectedRedirectUrl)) {
+    throw new Error("OAuth callback URL is missing or invalid.");
+  }
+
+  const session = await input.createSession(callbackUrl);
+  if (!session) throw new Error("OAuth callback did not establish a session.");
+  return session;
 }

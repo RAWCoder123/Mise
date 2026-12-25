@@ -64,12 +64,12 @@ test("OAuth callback orchestration rejects a completed exchange without a sessio
   );
 });
 
-test("OAuth callback orchestration bounds URL resolution and session exchange", async () => {
+test("OAuth callback orchestration bounds callback URL resolution", async () => {
   const { completeOAuthCallback } = await import("../services/application/authCallback");
   const never = new Promise<never>(() => undefined);
   const expectedTimeout = {
     name: "Error",
-    message: "OAuth callback timed out before a session was established."
+    message: "OAuth callback URL could not be resolved in time."
   };
 
   await assert.rejects(
@@ -81,15 +81,32 @@ test("OAuth callback orchestration bounds URL resolution and session exchange", 
     }),
     expectedTimeout
   );
-  await assert.rejects(
-    completeOAuthCallback({
-      getCallbackUrl: async () => "mise://auth/callback?code=verified",
-      expectedRedirectUrl,
-      createSession: async () => never,
-      timeoutMs: 5
-    }),
-    expectedTimeout
+});
+
+test("OAuth callback orchestration never abandons a side-effecting session exchange", async () => {
+  const { completeOAuthCallback } = await import("../services/application/authCallback");
+  let resolveSession!: (session: { userId: string }) => void;
+  const sessionPromise = new Promise<{ userId: string }>((resolve) => {
+    resolveSession = resolve;
+  });
+  const completion = completeOAuthCallback({
+    getCallbackUrl: async () => "mise://auth/callback?code=verified",
+    expectedRedirectUrl,
+    createSession: async () => sessionPromise,
+    timeoutMs: 5
+  });
+  const observed = completion.then(
+    () => "resolved",
+    () => "rejected"
   );
+  const earlyState = await Promise.race([
+    observed,
+    new Promise<"pending">((resolve) => setTimeout(() => resolve("pending"), 15))
+  ]);
+  assert.equal(earlyState, "pending");
+
+  resolveSession({ userId: "operator-1" });
+  assert.deepEqual(await completion, { userId: "operator-1" });
 });
 
 test("OAuth callback parameters fail closed before existing-session fallback", async () => {
