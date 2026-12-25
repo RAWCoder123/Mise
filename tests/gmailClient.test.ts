@@ -24,6 +24,10 @@ test("Gmail client workflows stay typed, tenant-scoped, and behind backend funct
   assert.match(actionApplication, /export async function approveSupplierSendContent/);
   assert.match(application, /requireWorkflowId\(restaurantId, "restaurant"\)/);
   assert.match(application, /requireWorkflowId\(orderId, "supplier order"\)/);
+  assert.match(
+    application,
+    /repository\.fetchEmailConnectionState\(requireWorkflowId\(restaurantId, "restaurant"\)\)/
+  );
 
   assert.match(hostedRepository, /functions\.invoke\(functionName, \{ body \}\)/);
   assert.match(hostedRepository, /"link-gmail",\s*\{ restaurantId, action: "connect" \}/s);
