@@ -20,13 +20,14 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite Gmail claim / outcome writers. History is never rewritten.
 -- Nothing is relaxed.
--- Alone-OK vs tip stacks #1263–#1322 / ready cuts through #1651 and
--- mise_actions failure evidence (#1305 / #1647). Soft-seq preferred after or
--- with #1640/#1641 when fixtures INSERT completed supplier_orders (stamp
--- sent_by / sent_at). Soft additive with padded last_error_code tip #1512 —
+-- Soft-seq onto tip #1814 (recipe confirmed-by evidence). Migration renamed
+-- 20261209080000 → 20261210600000 past tip recipe confirmed-by
+-- 20261210590000. Soft-seq preferred after or with #1640/#1641 when fixtures
+-- INSERT completed supplier_orders (stamp sent_by / sent_at) — this suite
+-- already stamps those. Soft additive with padded last_error_code tip #1512 —
 -- blank-probe INSERT expects this tip's failure-evidence message on main; if
 -- #1512 merges first it may raise the unpadded message instead.
--- Ready re-cut of draft #1323.
+-- Soft-seq ready-cut of alone-OK #1652 / draft #1323; supersedes those.
 
 create or replace function private.enforce_supplier_email_delivery_failure_evidence()
 returns trigger
