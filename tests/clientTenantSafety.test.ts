@@ -53,6 +53,17 @@ test("operational screens reject late requests and render only active-restaurant
   assert.match(screens.gmail, /hubUnavailable\s*\?\s*"unavailable"/);
   assert.match(screens.gmail, /actionLabel=\{t\("common\.retry"\)\}/);
   assert.match(screens.gmail, /presentRestaurantScopedHubActionsEditable/);
+  assert.match(
+    screens.gmail,
+    /requestIdRef\.current \+= 1;[^}]*setPendingGmailReturn\(null\);[^}]*\}, \[restaurant\?\.id\]\);/,
+    "a restaurant switch clears the pending Gmail return"
+  );
+  assert.doesNotMatch(
+    screens.gmail,
+    /processedGmailReturnRef\.current = null/,
+    "a stale Gmail return query must not be replayed for another restaurant"
+  );
+  assert.match(screens.gmail, /pendingGmailReturn\?\.restaurantId === restaurant\?\.id/);
   assert.match(screens.inventoryDetail, /hubReady\s*\?\s*outlook\s*:\s*null/);
   assert.match(screens.orderDetail, /hubReady\s*\?\s*order\s*:\s*null/);
   assert.match(screens.autonomy, /hubReady\s*\?\s*rules\s*:\s*\[\]/);

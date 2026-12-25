@@ -20,6 +20,10 @@ import {
   isGmailIntegrationError
 } from "../../services/miseService";
 import {
+  resolveGmailReturnVerification,
+  type GmailReturnResult
+} from "../../services/presentation/gmailReturnVerification";
+import {
   presentRestaurantScopedHubActionsEditable,
   resolveRestaurantScopedHubLoadState
 } from "../../services/presentation/hubLoadState";
@@ -49,6 +53,11 @@ export default function GmailConnectionScreen() {
   const [busyAction, setBusyAction] = useState<GmailAction | null>(null);
   const [notice, setNotice] = useState<GmailNotice | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [pendingGmailReturn, setPendingGmailReturn] = useState<{
+    result: GmailReturnResult;
+    restaurantId: string;
+  } | null>(null);
+  const processedGmailReturnRef = useRef<GmailReturnResult>(undefined);
   const requestIdRef = useRef(0);
   const actionLockRef = useRef(false);
   const activeRestaurantIdRef = useRef<string | null>(restaurant?.id ?? null);
@@ -98,6 +107,7 @@ export default function GmailConnectionScreen() {
     setBusyAction(null);
     setNotice(null);
     setConfirmDisconnect(false);
+    setPendingGmailReturn(null);
     setLoading(Boolean(restaurant));
   }, [restaurant?.id]);
 
@@ -115,22 +125,16 @@ export default function GmailConnectionScreen() {
   }, [load, restaurant?.id]);
 
   useEffect(() => {
-    if (gmail === "connected") {
-      setNotice({
-        tone: "success",
-        title: t("settings.gmail.connected.title"),
-        message: t("settings.gmail.connected.body")
-      });
-      void load(false);
-    } else if (gmail === "connection_failed") {
-      setNotice({
-        tone: "warning",
-        title: t("settings.gmail.failed.title"),
-        message: t("settings.gmail.failed.body")
-      });
-      void load(false);
-    }
-  }, [gmail, load]);
+    if (!restaurant) return;
+    if (gmail !== "connected" && gmail !== "connection_failed") return;
+    if (processedGmailReturnRef.current === gmail) return;
+    processedGmailReturnRef.current = gmail;
+    setNotice(null);
+    setPendingGmailReturn({ result: gmail, restaurantId: restaurant.id });
+    // The return query is not authority: drop the retained read before the next render.
+    if (gmail === "connected") setLoadedRestaurantId(null);
+    void load(false);
+  }, [gmail, load, restaurant?.id]);
 
   function goBackToSettings() {
     if (navigation.canGoBack()) navigation.goBack();
@@ -260,12 +264,38 @@ export default function GmailConnectionScreen() {
     : visibleConnection?.last_verified_at
       ? formatDate(visibleConnection.last_verified_at, { dateStyle: "medium", timeStyle: "short" })
       : t("settings.gmail.detail.notVerified");
+  const gmailReturnVerification = resolveGmailReturnVerification({
+    result: pendingGmailReturn?.restaurantId === restaurant?.id ? pendingGmailReturn?.result : undefined,
+    loadState: hubLoadState,
+    connectionStatus: visibleConnection?.status ?? null
+  });
+
+  useEffect(() => {
+    // A failed read stays pending so the Retry action can finish verification.
+    if (gmailReturnVerification === "load_error") return;
+    if (gmailReturnVerification === "connected") {
+      setNotice({
+        tone: "success",
+        title: t("settings.gmail.connected.title"),
+        message: t("settings.gmail.connected.body")
+      });
+    } else if (gmailReturnVerification === "failed") {
+      setNotice({
+        tone: "warning",
+        title: t("settings.gmail.failed.title"),
+        message: t("settings.gmail.failed.body")
+      });
+    } else {
+      return;
+    }
+    setPendingGmailReturn(null);
+  }, [gmailReturnVerification, t]);
 
   return (
     <Screen
       title={t("settings.gmail.title")}
       subtitle={t("settings.gmail.subtitle")}
-      loading={loading}
+      loading={loading && gmailReturnVerification !== "verifying"}
       action={
         <ActionIcon accessibilityLabel={t("settings.gmail.back")} onPress={goBackToSettings}>
           <ArrowLeft size={icon.emphasis} color={colors.text} strokeWidth={iconStroke} />
@@ -277,6 +307,12 @@ export default function GmailConnectionScreen() {
           tone="warning"
           title={t("settings.gmail.noRestaurant.title")}
           message={t("settings.gmail.noRestaurant.body")}
+        />
+      ) : gmailReturnVerification === "verifying" ? (
+        <StatusNotice
+          tone="neutral"
+          title={t("settings.gmail.verifying.title")}
+          message={t("settings.gmail.verifying.body")}
         />
       ) : (
         <View style={styles.stack}>

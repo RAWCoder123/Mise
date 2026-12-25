@@ -114,6 +114,31 @@ test("Gmail settings and order delivery UI preserve roles, simulation disclosure
   assert.match(catalog, /"settings\.gmail\.detail\.unavailable"/);
   assert.match(catalog, /"settings\.gmail\.error\.retryAccessibility"/);
 
+  assert.match(settings, /processedGmailReturnRef/);
+  assert.match(settings, /setLoadedRestaurantId\(null\)/);
+  assert.match(settings, /resolveGmailReturnVerification/);
+  assert.match(settings, /settings\.gmail\.verifying\.title/);
+  assert.match(settings, /settings\.gmail\.connected\.title/);
+  assert.match(settings, /settings\.gmail\.failed\.title/);
+  assert.match(settings, /gmailReturnVerification === "load_error"/);
+  assert.match(
+    settings,
+    /if \(!restaurant\) return;\s*if \(gmail !== "connected" && gmail !== "connection_failed"\) return;\s*if \(processedGmailReturnRef\.current === gmail\) return;\s*processedGmailReturnRef\.current = gmail;/,
+    "a return is processed once, and only after a restaurant exists"
+  );
+  assert.match(
+    settings,
+    /if \(gmail === "connected"\) setLoadedRestaurantId\(null\);\s*void load\(false\);/,
+    "only a connected return invalidates retained authority, in the same batch as the pending return"
+  );
+  assert.match(
+    settings,
+    /loading=\{loading && gmailReturnVerification !== "verifying"\}/,
+    "the loading placeholder must not hide the verifying notice"
+  );
+  assert.equal(catalog.match(/"settings\.gmail\.verifying\.title"/g)?.length, 3);
+  assert.equal(catalog.match(/"settings\.gmail\.verifying\.body"/g)?.length, 3);
+
   assert.match(orderDetail, /canManageRestaurantData\(memberships, restaurant\?\.id\)/);
   assert.match(orderDetail, /canDeleteRestaurantData\(memberships, restaurant\?\.id\)/);
   assert.match(orderDetail, /emailConnection\?\.status !== "connected"/);
