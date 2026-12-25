@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOutreachMessageApprovedAtEvidence } from "../services/domain/outreachMessageApprovedAtEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261209210000_outreach_message_approved_at_evidence.sql";
+  "supabase/migrations/20261210550000_outreach_message_approved_at_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_message_approved_at_evidence.test.sql",
@@ -153,8 +153,9 @@ test("pgTAP plan equals assertion call sites and covers null approval insert plu
   assert.match(pgTap, /status = 'sent'/);
   assert.match(pgTap, /INSERT-only tip/);
   assert.match(pgTap, /pg_temp\.error_of/);
-  // Soft-seq stamps for coexistence with ready #1663 / #1661 / draft #1341.
+  // Soft-seq stamps for coexistence with tip #1809 / #1775 / #1808 / #1806.
   assert.match(pgTap, /sent_at/);
+  assert.match(pgTap, /provider_message_id/);
   assert.match(pgTap, /last_event_at/);
   assert.match(pgTap, /last_error/);
 });

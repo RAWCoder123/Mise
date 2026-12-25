@@ -1,61 +1,54 @@
-# Ready cut: outreach message sent/delivered approved_at evidence INSERT tip
+# Soft-seq ready cut: outreach message sent/delivered approved_at evidence
 
-Date: 2026-12-09  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-outreach-message-approved-at-evidence-ready`  
-Ready re-cut of draft **#1337**
+Date: 2026-12-25  
+Alone-OK / main tip superseded: **#1665** (draft **#1337**)  
+Soft-seq ready branch: `cursor/mise-outreach-message-approved-at-evidence-soft-seq-ready`  
+Stacked on tip **#1809** (`cursor/mise-outreach-message-sent-at-evidence-soft-seq-ready`)
 
 ## Gap
 
 `public.outreach_messages.approved_at` is nullable so draft / failed /
 send_unknown / cancelled rows can omit approval time. Soft table constraints
-only require `approved_at` when `status = 'approved'`. Tip #1328 / ready
-#1663 closes null `sent_at` on sent/delivered INSERT only. Hosted send
-transitions preserve `approved_at` on UPDATE into `sent`, but direct /
-service_role inserts can still mint `sent` or `delivered` messages with null
-`approved_at`. Authenticated client DML is already revoked; service_role
-retains INSERT.
+only require `approved_at` when `status = 'approved'`. Tip #1809 closes null
+`sent_at` on sent/delivered INSERT only. Hosted send transitions preserve
+`approved_at` on UPDATE into `sent`, but direct / service_role inserts can
+still mint `sent` or `delivered` messages with null `approved_at`.
+Authenticated client DML is already revoked; service_role retains INSERT.
 
 ## Change
 
 - Domain helper `validateOutreachMessageApprovedAtEvidence`
   (`missing_approved_at`)
 - Additive migration
-  `20261209210000_outreach_message_approved_at_evidence.sql`
-  (forward-dated past `20261209200000` outreach agent-run completed_at tip)
+  `20261210550000_outreach_message_approved_at_evidence.sql`
+  (renamed past tip #1809 `20261210540000` sent_at evidence)
 - BEFORE INSERT tip only — intentionally **no** NOT NULL /
   status-implies-approval CHECK
 - Does not rewrite outreach-agent / outreach-webhook writers
 - Draft / failure inserts and mark-sent UPDATEs remain allowed
-- pgTAP plan=9 from assertion call sites
+- pgTAP plan derived from assertion call sites in source
 
-## Alone-OK / soft-seq
+## Soft-seq
 
-Ready re-cut of draft **#1337** onto `origin/main` @ `78da7376`.
-Orthogonal to tip stacks through #1664. Sibling of outreach message sent_at
-evidence (#1328 / ready #1663) and failure evidence (#1326 / ready #1661). Soft
+Cherry-pick of alone-OK **#1665** / draft **#1337** onto tip **#1809**. Soft
 contested merge:
 
-- stamp `sent_at` on null-reject and success sent/delivered fixtures for
-  coexistence with ready **#1663** (`sent_at` on sent/delivered);
-- stamp `last_event_at` on the delivered success fixture for coexistence with
-  draft **#1341** (webhook-terminal `last_event_at`);
-- stamp `last_error` and `last_event_at` on the failed success fixture for
-  coexistence with ready **#1661** and draft **#1341**.
+- stamp `provider_message_id` and `sent_at` on null-reject and success
+  sent fixtures for tip **#1775** / **#1809**;
+- stamp `provider_message_id`, `sent_at`, and `last_event_at` on null-reject
+  and success delivered fixtures for tip **#1775** / **#1809** / **#1808**;
+- stamp `last_error` and `last_event_at` on the failed leave-alone for tip
+  **#1806** / **#1808**.
 
-Leave bounced / complained / suppressed / cancelled alone (#1342 / #1357).
-Hosted writers INSERT draft/approved and preserve approval time on UPDATE.
-
-## Verification
-
-- `npm run typecheck`
-- focused suite (pgTAP plan=9 from assertion call sites)
-- `npm test`
-- `npm run design:static` / `security:static` / `security:backend`
-- `npm run supabase:test` when Docker is available
+Tip sibling leave-alones already stamp `approved_at` — no dual leave-alone
+fixture flip. Leave bounced / complained / suppressed / cancelled /
+send_unknown alone. Hosted writers INSERT draft/approved and preserve
+approval time on UPDATE.
 
 ## Close when merged
 
-Close draft **#1337**.
+Close alone-OK **#1665** and draft **#1337**. Do not also merge those.
+
+Suggested merge order: … → **#1809** → this soft-seq PR.
 
 Deploy the additive migration before hosted use.

@@ -86,14 +86,14 @@ select has_function(
   'outreach message approved_at evidence guard exists'
 );
 
--- Soft-seq: stamp sent_at so coexistence with ready #1663 still rejects on
--- the approved_at tip (this tip's failure mode), not the sent_at tip.
+-- Soft-seq onto tip #1809: stamp provider_message_id (#1775) and sent_at
+-- (#1809) so those tips do not shadow the exact approved_at error.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_messages (
       campaign_id, lead_id, enrollment_id, sequence_number, status,
       subject, body_text, body_html, personalization_note, generation_provider,
-      sent_at
+      provider_message_id, sent_at
     ) values (
       'd1000000-0000-4000-8000-000000000001',
       'd1000000-0000-4000-8000-000000000011',
@@ -104,6 +104,7 @@ select is(
       '<p>Body html for approved_at evidence null sent case.</p>',
       'Personalized for Lead One Approved At Kitchen',
       'deterministic_fallback',
+      'provider-message-approved-at-null-sent',
       now()
     )
   $sql$),
@@ -111,12 +112,15 @@ select is(
   'direct outreach_messages insert cannot mint sent status without approved_at'
 );
 
+-- Soft-seq onto tip #1809: stamp provider_message_id (#1775), sent_at
+-- (#1809), and last_event_at (#1808) so those tips do not shadow the exact
+-- approved_at error on delivered inserts.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_messages (
       campaign_id, lead_id, enrollment_id, sequence_number, status,
       subject, body_text, body_html, personalization_note, generation_provider,
-      sent_at, approved_at
+      provider_message_id, sent_at, last_event_at
     ) values (
       'd1000000-0000-4000-8000-000000000001',
       'd1000000-0000-4000-8000-000000000012',
@@ -127,15 +131,17 @@ select is(
       '<p>Body html for approved_at evidence null delivered case.</p>',
       'Personalized for Lead Two Approved At Kitchen',
       'deterministic_fallback',
+      'provider-message-approved-at-null-delivered',
       now(),
-      null
+      now()
     )
   $sql$),
   'Outreach message approval time is required',
   'direct outreach_messages insert cannot mint delivered status without approved_at'
 );
 
--- Soft-seq: stamp sent_at for coexistence with ready #1663.
+-- Soft-seq onto tip #1809: stamp provider_message_id (#1775) and sent_at
+-- (#1809) on sent success.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_messages (
@@ -161,7 +167,8 @@ select is(
   'direct outreach_messages insert with approved_at remains allowed for sent status'
 );
 
--- Soft-seq: stamp sent_at (#1663) and last_event_at (#1341) on delivered.
+-- Soft-seq onto tip #1809: stamp provider_message_id (#1775), sent_at
+-- (#1809), and last_event_at (#1808) on delivered success.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_messages (
@@ -257,7 +264,8 @@ select is(
   'mark-sent UPDATE without approved_at remains allowed (INSERT-only tip)'
 );
 
--- Soft-seq: stamp last_error for #1661 and last_event_at for #1341 on failed.
+-- Soft-seq onto tip #1809: stamp last_error (#1806) and last_event_at
+-- (#1808) on failed leave-alone.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_messages (

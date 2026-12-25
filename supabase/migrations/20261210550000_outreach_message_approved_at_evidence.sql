@@ -24,10 +24,14 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite outreach-agent / outreach-webhook writers. History is never
 -- rewritten. Nothing is relaxed.
--- Alone-OK vs tip stacks through #1664, including outreach message sent_at
--- (#1328 / ready #1663) and failure evidence (#1326 / ready #1661). Soft-seq
--- stamps sent_at / last_event_at / last_error on success fixtures for
--- coexistence with those tips and draft #1341.
+-- Soft-seq onto tip #1809 (sent_at). Sibling of tip provider_message_id
+-- (#1775), tip last_event_at (#1808), and tip failure / suppression
+-- last_error stacks (#1806 / #1807). Soft-seq stamps provider_message_id /
+-- sent_at / last_event_at on fail+success fixtures so those tips do not
+-- shadow the exact approved_at error. Failed leave-alone stamps last_error /
+-- last_event_at for tip #1806 / #1808. Tip sibling leave-alones already stamp
+-- approved_at — no dual leave-alone fixture flip. Leave bounced / complained /
+-- suppressed / cancelled / send_unknown alone.
 
 create or replace function private.enforce_outreach_message_approved_at_evidence()
 returns trigger

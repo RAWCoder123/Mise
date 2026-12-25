@@ -23,10 +23,11 @@
  * INSERT-only tip boundary and block legitimate draft / failure rows),
  * rewrite outreach-agent / outreach-webhook writers, or require approval time
  * when status is still draft / approved / sending or already failed /
- * send_unknown. Orthogonal to tip stacks through #1664, including outreach
- * message sent_at (#1328 / ready #1663) and failure evidence (#1326 / ready
- * #1661). Soft-seq stamps sent_at / last_event_at / last_error on success
- * fixtures for coexistence with those tips and draft #1341.
+ * send_unknown. Soft-seq onto tip #1809 (sent_at). Sibling of tip
+ * provider_message_id (#1775), tip last_event_at (#1808), and tip failure /
+ * suppression last_error stacks (#1806 / #1807). Soft-seq stamps
+ * provider_message_id / sent_at / last_event_at on fail+success fixtures so
+ * those tips do not shadow the exact approved_at error.
  */
 
 export type OutreachMessageApprovedAtStatus =
