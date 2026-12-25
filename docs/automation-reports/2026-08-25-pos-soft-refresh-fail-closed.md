@@ -11,10 +11,20 @@ failed refresh as disconnected. The Square card also showed perpetual
 ## Closed
 
 - Hero presents unavailable copy and danger tone when hub load state is `error`
+- Initial loads present an explicit checking state instead of implying Square is
+  disconnected before session and connection authority arrive
+- Notices, readiness, integration, and action messages render only after the
+  active restaurant reaches a ready presentation state
+- Load failures are tagged to the restaurant that produced them, and Square
+  callback status is consumed once so it cannot be replayed after a switch
 - Dedicated danger StatusNotice with `common.retry` + accessibility label
 - Connect / disconnect / sync remain locked until `hubReady`
 - Last-known integration retained in state for recovery; not rendered as
   authority while errored
+- Retry preserves the unavailable state until a fresh authoritative status
+  succeeds, so a slow retry never flashes a false disconnected state
+- The Square action area says status is unavailable during failures instead of
+  showing an indefinite loading placeholder
 - Square card meta shows unavailable instead of endless loading on error
 - `captureMiseError` on load failure
 - EN / ES / zh-Hans: unavailable hero/status/meta strings and clearer load body
@@ -29,5 +39,12 @@ failed refresh as disconnected. The Square card also showed perpetual
 
 ## Verification
 
-- `npm run typecheck`
-- Targeted `npm test` for clientTenantSafety + pilotUiSafety
+- `npm run typecheck`: passed
+- `node --test --import tsx tests/clientTenantSafety.test.ts tests/pilotUiSafety.test.ts tests/hubLoadState.test.ts`:
+  17/17 passed
+- `npm run security:static`: passed
+- `npm run design:static`: passed
+- `npm run qa:mobile-layout`: 27 routes passed at 390x844 with zero
+  horizontal overflow
+- `npm test`: 680 passed, 0 failed, 7 cancelled by the known unrelated
+  `recalculationCycles` unref-timer issue

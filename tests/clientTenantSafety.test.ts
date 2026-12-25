@@ -50,7 +50,7 @@ test("operational screens reject late requests and render only active-restaurant
   assert.match(screens.team, /hubReady\s*\?\s*members\s*:\s*\[\]/);
   assert.match(screens.suppliers, /hubReady\s*\?\s*entries\s*:\s*\[\]/);
   assert.match(screens.gmail, /hubReady\s*\?\s*connection\s*:\s*null/);
-  assert.match(screens.pos, /hubReady\s*\?\s*integration\s*:\s*null/);
+  assert.match(screens.pos, /hubPresentationReady\s*\?\s*integration\s*:\s*null/);
   assert.match(screens.pos, /hubUnavailable/);
   assert.match(screens.pos, /pos\.hero\.unavailable/);
   assert.match(screens.pos, /actionLabel=\{t\("common\.retry"\)\}/);

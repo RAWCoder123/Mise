@@ -44,7 +44,14 @@ export default function POSConnectionScreen() {
   const navigation = useNavigation();
   const { square } = useLocalSearchParams<{ square?: string }>();
   const { formatDate, t } = useLocale();
-  const { isDemoMode, memberships, posProvider, restaurant, connectDemoPOS } = useMiseSession();
+  const {
+    isDemoMode,
+    isLoading: sessionLoading,
+    memberships,
+    posProvider,
+    restaurant,
+    connectDemoPOS
+  } = useMiseSession();
   const [loadingProvider, setLoadingProvider] = useState<PosProvider | null>(null);
   const [message, setMessage] = useState<PosMessage | null>(null);
   const [integration, setIntegration] = useState<PosIntegration | null>(null);
@@ -53,7 +60,7 @@ export default function POSConnectionScreen() {
   const [loadingIntegration, setLoadingIntegration] = useState(!isDemoMode);
   const [mappingReviewCount, setMappingReviewCount] = useState<number | null>(null);
   const [busyAction, setBusyAction] = useState<"connect" | "disconnect" | "sync" | null>(null);
-  const [hubLoadError, setHubLoadError] = useState(false);
+  const [hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId] = useState<string | null>(null);
   const [loadedRestaurantId, setLoadedRestaurantId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{
     tone: "success" | "warning" | "danger" | "neutral";
@@ -63,6 +70,7 @@ export default function POSConnectionScreen() {
   const requestIdRef = useRef(0);
   const readinessRequestIdRef = useRef(0);
   const mappingRequestIdRef = useRef(0);
+  const handledSquareResultRef = useRef<string | null>(null);
   const activeRestaurantIdRef = useRef<string | null>(restaurant?.id ?? null);
   activeRestaurantIdRef.current = restaurant?.id ?? null;
   const canManage = canDeleteRestaurantData(memberships, restaurant?.id);
@@ -75,7 +83,7 @@ export default function POSConnectionScreen() {
     setPilotReadiness(null);
     setReadinessLoadError(false);
     setLoadedRestaurantId(null);
-    setHubLoadError(false);
+    setHubLoadErrorRestaurantId(null);
     setNotice(null);
     setMessage(null);
     setBusyAction(null);
@@ -128,25 +136,24 @@ export default function POSConnectionScreen() {
       setLoadingIntegration(false);
       if (isDemoMode && restaurant) {
         setLoadedRestaurantId(restaurant.id);
-        setHubLoadError(false);
+        setHubLoadErrorRestaurantId(null);
       }
       return;
     }
     const restaurantId = restaurant.id;
     const requestId = ++requestIdRef.current;
     if (showLoading) setLoadingIntegration(true);
-    setHubLoadError(false);
     try {
       const next = await fetchSquarePosIntegration(restaurantId);
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       setIntegration(next);
       setLoadedRestaurantId(restaurantId);
-      setHubLoadError(false);
+      setHubLoadErrorRestaurantId(null);
     } catch (loadError) {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       // Soft-refresh keeps last-known integration in state, but hub readiness
       // fail-closes so the hero never presents a false not-connected status.
-      setHubLoadError(true);
+      setHubLoadErrorRestaurantId(restaurantId);
       captureMiseError(loadError, {
         flow: "pos",
         operation: "load",
@@ -159,6 +166,7 @@ export default function POSConnectionScreen() {
     }
   }, [isDemoMode, restaurant?.id]);
 
+  const hubLoadError = Boolean(restaurant && hubLoadErrorRestaurantId === restaurant.id);
   const hubLoadState = resolveRestaurantScopedHubLoadState({
     restaurantId: restaurant?.id,
     loadedRestaurantId,
@@ -166,37 +174,48 @@ export default function POSConnectionScreen() {
   });
   const hubReady = hubLoadState === "ready";
   const hubUnavailable = hubLoadState === "error";
-  const hubLoading = hubLoadState === "loading" || loadingIntegration;
+  const hubLoading = sessionLoading || hubLoadState === "loading" || loadingIntegration;
+  const hubPresentationReady = Boolean(!sessionLoading && restaurant && hubReady);
   const actionsEditable = presentRestaurantScopedHubActionsEditable({
     allowed: canManage,
-    hubReady,
+    hubReady: hubPresentationReady,
     busy: busyAction !== null || loadingProvider !== null
   });
   // Fail closed: never render Square connection authority while the hub is
   // error/loading. Soft-refresh may keep `integration` in state for recovery.
-  const visibleIntegration = hubReady ? integration : null;
+  const visibleIntegration = hubPresentationReady ? integration : null;
+  const visibleNotice = hubPresentationReady ? notice : null;
+  const visibleReadinessLoadError = hubPresentationReady && readinessLoadError;
+  const visiblePilotReadiness = hubPresentationReady ? pilotReadiness : null;
+  const visibleMessage = hubPresentationReady ? message : null;
   const visibleSquareConnected = visibleIntegration?.status === "connected";
   const liveHeroConnected = !hubUnavailable && visibleSquareConnected;
   const liveHeroTone = hubUnavailable ? "danger" : liveHeroConnected ? "leaf" : "caution";
   const liveHeroTitle = hubUnavailable
     ? t("pos.hero.unavailable")
-    : liveHeroConnected
-      ? t("pos.hero.connected", { provider: "Square" })
-      : t("pos.hero.connectSource");
+    : hubLoading
+      ? t("pos.hero.loading")
+      : liveHeroConnected
+        ? t("pos.hero.connected", { provider: "Square" })
+        : t("pos.hero.connectSource");
   const liveHeroBody = hubUnavailable
     ? t("pos.status.unavailable")
-    : liveHeroConnected
-      ? t("pos.status.squareConnected")
-      : t("pos.status.squareReady");
+    : hubLoading
+      ? t("pos.status.loading")
+      : liveHeroConnected
+        ? t("pos.status.squareConnected")
+        : t("pos.status.squareReady");
   const liveHeroMeta = hubUnavailable
     ? t("pos.status.unavailableBadge")
-    : liveHeroConnected
-      ? t("common.live")
-      : t("pos.value.beta");
-  const squareConnectionMeta = hubLoading
-    ? t("common.loading")
-    : hubUnavailable
-      ? t("pos.square.unavailableMeta")
+    : hubLoading
+      ? t("common.loading")
+      : liveHeroConnected
+        ? t("common.live")
+        : t("pos.value.beta");
+  const squareConnectionMeta = hubUnavailable
+    ? t("pos.square.unavailableMeta")
+    : hubLoading
+      ? t("common.loading")
       : visibleSquareConnected
         ? t("pos.square.lastSync", {
             value: visibleIntegration?.last_sync_at
@@ -221,6 +240,12 @@ export default function POSConnectionScreen() {
   }, [isDemoMode, loadIntegration]);
 
   useEffect(() => {
+    if (!square) {
+      handledSquareResultRef.current = null;
+      return;
+    }
+    if (!restaurant || handledSquareResultRef.current === square) return;
+    handledSquareResultRef.current = square;
     if (square === "connected") {
       setNotice({
         tone: "success",
@@ -235,7 +260,7 @@ export default function POSConnectionScreen() {
         message: t("pos.square.failedBody")
       });
     }
-  }, [square, loadIntegration, t]);
+  }, [square, loadIntegration, restaurant?.id, t]);
 
   async function connect(provider: PosProvider) {
     if (provider === "Manual CSV Upload") {
@@ -434,9 +459,11 @@ export default function POSConnectionScreen() {
                   : t("common.none")
                 : hubUnavailable
                   ? t("pos.status.unavailableBadge")
-                  : liveHeroConnected
-                    ? t("common.on")
-                    : t("common.none"),
+                  : hubLoading
+                    ? t("common.loading")
+                    : liveHeroConnected
+                      ? t("common.on")
+                      : t("common.none"),
               tone: isDemoMode
                 ? posProvider
                   ? "leaf"
@@ -467,15 +494,15 @@ export default function POSConnectionScreen() {
           />
         ) : null}
 
-        {notice && !hubLoadError ? (
+        {visibleNotice && !hubLoadError ? (
           <StatusNotice
-            tone={notice.tone}
-            title={notice.title}
-            message={notice.message}
+            tone={visibleNotice.tone}
+            title={visibleNotice.title}
+            message={visibleNotice.message}
           />
         ) : null}
 
-        {readinessLoadError ? (
+        {visibleReadinessLoadError ? (
           <StatusNotice
             tone="danger"
             title={t("pos.readiness.unavailableTitle")}
@@ -483,16 +510,16 @@ export default function POSConnectionScreen() {
             actionLabel={t("common.retry")}
             onAction={() => void loadPilotReadiness()}
           />
-        ) : pilotReadiness ? (
+        ) : visiblePilotReadiness ? (
           <StatusNotice
-            tone={pilotReadiness.canSend ? "success" : "warning"}
-            title={pilotReadiness.canSend
+            tone={visiblePilotReadiness.canSend ? "success" : "warning"}
+            title={visiblePilotReadiness.canSend
               ? t("pos.readiness.readyTitle")
               : t("pos.readiness.attentionTitle")}
-            message={pilotReadiness.canSend
+            message={visiblePilotReadiness.canSend
               ? t("pos.readiness.readyBody")
               : t("pos.readiness.attentionBody", {
-                  areas: pilotReadiness.areas
+                  areas: visiblePilotReadiness.areas
                     .filter((area) => area.status !== "ready")
                     .map((area) => pilotReadinessAreaLabel(area.id, t))
                     .join(", ")
@@ -509,9 +536,9 @@ export default function POSConnectionScreen() {
           </Text>
         </View>
 
-        {message && (
+        {visibleMessage && (
           <Text style={styles.message} accessibilityLiveRegion="polite">
-            {t(message.key, "values" in message ? message.values : undefined)}
+            {t(visibleMessage.key, "values" in visibleMessage ? visibleMessage.values : undefined)}
           </Text>
         )}
 
@@ -579,14 +606,18 @@ export default function POSConnectionScreen() {
                 )
               ) : (
                 <Text style={styles.meta}>
-                  {canManage ? t("common.loading") : t("pos.square.ownerRequired")}
+                  {hubUnavailable
+                    ? t("pos.square.unavailableMeta")
+                    : canManage
+                      ? t("common.loading")
+                      : t("pos.square.ownerRequired")}
                 </Text>
               )}
               <Button
                 title={t("pos.restricted.importCsv")}
                 variant="secondary"
                 onPress={() => router.push("/settings/sales-import" as never)}
-                disabled={!hubReady}
+                disabled={!hubPresentationReady}
                 accessibilityHint={t("pos.provider.hintCsvImport")}
               />
             </View>

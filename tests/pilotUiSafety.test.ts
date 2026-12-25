@@ -36,7 +36,7 @@ test("POS readiness failures remain visible and retryable instead of failing ope
   assert.match(pos, /setReadinessLoadError\(true\)/);
   assert.match(pos, /pos\.readiness\.unavailableTitle/);
   assert.match(pos, /onAction=\{\(\) => void loadPilotReadiness\(\)\}/);
-  assert.match(pos, /readinessLoadError \? \(/);
+  assert.match(pos, /visibleReadinessLoadError \? \(/);
 });
 
 test("POS soft-refresh load failures present unavailable status instead of false not-connected", () => {
@@ -44,7 +44,7 @@ test("POS soft-refresh load failures present unavailable status instead of false
   const catalog = readFileSync("i18n/catalog.ts", "utf8");
 
   assert.match(pos, /hubUnavailable\s*=\s*hubLoadState === "error"/);
-  assert.match(pos, /hubReady\s*\?\s*integration\s*:\s*null/);
+  assert.match(pos, /hubPresentationReady\s*\?\s*integration\s*:\s*null/);
   assert.match(pos, /hubLoadError\s*\?/);
   assert.match(pos, /actionLabel=\{t\("common\.retry"\)\}/);
   assert.match(pos, /actionAccessibilityLabel=\{t\("pos\.error\.retryAccessibility"\)\}/);
@@ -65,4 +65,84 @@ test("POS soft-refresh load failures present unavailable status instead of false
   assert.match(catalog, /"pos\.square\.unavailableMeta"/);
   assert.match(catalog, /"pos\.error\.retryAccessibility"/);
   assert.match(catalog, /Connect, disconnect, and sync stay locked/);
+});
+
+test("POS retry keeps status unavailable until fresh authority loads", () => {
+  const pos = readFileSync("app/settings/pos.tsx", "utf8");
+
+  assert.match(
+    pos,
+    /if \(showLoading\) setLoadingIntegration\(true\);\s*try \{\s*const next = await fetchSquarePosIntegration\(restaurantId\);/
+  );
+  assert.match(
+    pos,
+    /setLoadedRestaurantId\(restaurantId\);\s*setHubLoadErrorRestaurantId\(null\);/
+  );
+});
+
+test("POS initial load never presents unknown connection authority as disconnected", () => {
+  const pos = readFileSync("app/settings/pos.tsx", "utf8");
+  const catalog = readFileSync("i18n/catalog.ts", "utf8");
+
+  assert.match(pos, /: hubLoading\s*\?\s*t\("pos\.hero\.loading"\)/);
+  assert.match(pos, /: hubLoading\s*\?\s*t\("pos\.status\.loading"\)/);
+  assert.match(
+    pos,
+    /const liveHeroMeta = hubUnavailable[\s\S]{0,160}: hubLoading\s*\?\s*t\("common\.loading"\)/
+  );
+  assert.match(
+    pos,
+    /: hubUnavailable\s*\?\s*t\("pos\.status\.unavailableBadge"\)\s*:\s*hubLoading\s*\?\s*t\("common\.loading"\)/
+  );
+  assert.match(
+    pos,
+    /const squareConnectionMeta = hubUnavailable\s*\?\s*t\("pos\.square\.unavailableMeta"\)\s*:\s*hubLoading/
+  );
+  assert.match(catalog, /"pos\.hero\.loading"/);
+  assert.match(catalog, /"pos\.status\.loading"/);
+});
+
+test("POS presentation state never crosses restaurant changes", () => {
+  const pos = readFileSync("app/settings/pos.tsx", "utf8");
+
+  assert.match(pos, /isLoading: sessionLoading/);
+  assert.match(
+    pos,
+    /const \[hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId\]/
+  );
+  assert.match(
+    pos,
+    /const hubLoadError = Boolean\(restaurant && hubLoadErrorRestaurantId === restaurant\.id\)/
+  );
+  assert.match(pos, /const hubLoading = sessionLoading \|\|/);
+  assert.match(
+    pos,
+    /const hubPresentationReady = Boolean\(!sessionLoading && restaurant && hubReady\)/
+  );
+  assert.match(
+    pos,
+    /presentRestaurantScopedHubActionsEditable\(\{[\s\S]{0,120}hubReady: hubPresentationReady/
+  );
+  assert.match(pos, /disabled=\{!hubPresentationReady\}/);
+  assert.match(pos, /const visibleIntegration = hubPresentationReady \? integration : null/);
+  assert.match(pos, /const visibleNotice = hubPresentationReady \? notice : null/);
+  assert.match(
+    pos,
+    /const visibleReadinessLoadError = hubPresentationReady && readinessLoadError/
+  );
+  assert.match(
+    pos,
+    /const visiblePilotReadiness = hubPresentationReady \? pilotReadiness : null/
+  );
+  assert.match(pos, /const visibleMessage = hubPresentationReady \? message : null/);
+  assert.match(
+    pos,
+    /hubUnavailable\s*\?\s*t\("pos\.square\.unavailableMeta"\)\s*:\s*canManage\s*\?\s*t\("common\.loading"\)/
+  );
+  assert.match(pos, /const handledSquareResultRef = useRef/);
+  assert.match(pos, /if \(!square\) \{\s*handledSquareResultRef\.current = null;\s*return;/);
+  assert.match(
+    pos,
+    /if \(!restaurant \|\| handledSquareResultRef\.current === square\) return;/
+  );
 });
