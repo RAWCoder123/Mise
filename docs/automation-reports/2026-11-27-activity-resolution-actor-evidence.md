@@ -4,7 +4,7 @@ Date: 2026-11-27
 Baseline: `origin/main` @ `78da7376`  
 Branch: `cursor/mise-activity-resolution-actor-evidence-main`  
 Ready re-cut: `cursor/mise-activity-resolution-actor-evidence-ready`
-(`20261209010000_activity_resolution_actor_evidence.sql`)
+(`20261210670000_activity_resolution_actor_evidence.sql`)
 
 ## Gap
 

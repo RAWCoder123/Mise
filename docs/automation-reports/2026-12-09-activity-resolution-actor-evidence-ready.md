@@ -21,8 +21,9 @@ leaving an unattributable resolution. Client DML is already revoked.
 - Domain helper `validateActivityResolutionActorEvidence`
   (`missing_resolved_by`)
 - Additive migration
-  `20261209010000_activity_resolution_actor_evidence.sql`
-  (forward-dated past `20261209000000` mise_actions decision-actor tip)
+  `20261210670000_activity_resolution_actor_evidence.sql`
+  (soft-seq renamed from `20261209010000` past tip mise_actions executed_at
+  evidence `20261210660000`)
 - BEFORE INSERT tip only — intentionally **no** NOT NULL / tighter CHECK
   (preserves account-deletion anonymization UPDATEs)
 - Does not rewrite `append_activity_event`
