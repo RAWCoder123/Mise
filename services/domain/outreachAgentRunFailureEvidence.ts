@@ -1,13 +1,13 @@
 /**
  * Structural audit evidence for outreach agent run failure attribution.
  *
- * `public.outreach_agent_runs.error_summary` is nullable because running and
- * completed rows legitimately leave it null (completed runs only stamp a
- * summary when the agent collected non-fatal errors). Hosted failure
- * transitions already stamp a bounded reason into `error_summary` when
- * UPDATEing an open run to `failed`.
+ * Soft-seq onto tip #1811. `public.outreach_agent_runs.error_summary` is
+ * nullable because running and completed rows legitimately leave it null
+ * (completed runs only stamp a summary when the agent collected non-fatal
+ * errors). Hosted failure transitions already stamp a bounded reason into
+ * `error_summary` when UPDATEing an open run to `failed`.
  *
- * On current main, any INSERT that reaches the table can still mint a
+ * On current tip, any INSERT that reaches the table can still mint a
  * `failed` run with `error_summary` null or blank — a terminal non-success
  * run that audit analysis cannot explain. Authenticated client DML is already
  * revoked; service_role retains INSERT and can still mint unexplained
@@ -18,12 +18,11 @@
  * non-empty `error_summary`. It does not restore a table-level NOT NULL /
  * status-implies-error CHECK (that would block legitimate running /
  * completed rows), rewrite the outreach-agent writer, or require failure
- * evidence when status is still running or already completed. Orthogonal to
- * tip stacks through #1661, the error_summary cntrl locale pin, and
- * mise_actions failure evidence (#1305 / ready #1647). Sibling of outreach
- * message failure evidence (#1326 / ready #1661). Soft contested merge: stamp
- * `completed_at` on failed/completed success fixtures for coexistence with
- * draft #1329. Ready re-cut of draft #1327.
+ * evidence when status is still running or already completed. Soft contested
+ * merge onto tip #1811: stamp `completed_at` on failed/completed success
+ * fixtures for coexistence with alone-OK #1664 / draft #1329; tip sibling
+ * leave-alones do not INSERT `failed` without `error_summary` — no dual
+ * leave-alone fixture flip.
  */
 
 export type OutreachAgentRunStatus = "running" | "completed" | "failed";

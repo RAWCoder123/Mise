@@ -1,5 +1,6 @@
 -- Outreach agent run inserts that claim failed must carry error_summary.
 --
+-- Soft-seq onto tip #1811 (sending approved_at at 20261210560000).
 -- `public.outreach_agent_runs.error_summary` is nullable because running and
 -- completed rows legitimately leave it null (completed runs only stamp a
 -- summary when the agent collected non-fatal errors). Hosted failure
@@ -21,12 +22,10 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite the outreach-agent writer. History is never rewritten.
 -- Nothing is relaxed.
--- Alone-OK vs tip stacks through #1661, the error_summary cntrl locale pin,
--- and mise_actions failure evidence (#1305 / ready #1647). Sibling of outreach
--- message failure evidence (#1326 / ready #1661). Soft contested merge: stamp
--- completed_at on failed/completed success fixtures for coexistence with
--- draft #1329. Ready re-cut of draft #1327.
--- Forward-dated past 20261209170000 outreach message failure tip.
+-- Soft-seq onto tip #1811: stamp completed_at on failed/completed success
+-- fixtures for coexistence with alone-OK #1664 / draft #1329; tip sibling
+-- leave-alones do not INSERT failed without error_summary — no dual
+-- leave-alone fixture flip. Leave running alone.
 
 create or replace function private.enforce_outreach_agent_run_failure_evidence()
 returns trigger

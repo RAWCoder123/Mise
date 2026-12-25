@@ -1,9 +1,8 @@
-# Ready cut: outreach agent run failed error_summary evidence INSERT tip
+# Soft-seq ready cut: outreach agent run failed error_summary evidence
 
-Date: 2026-12-09  
-Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-outreach-agent-run-failure-evidence-ready`  
-Ready re-cut of draft **#1327**
+Date: 2026-12-25  
+Soft-seq of alone-OK **#1662** / draft **#1327** onto tip **#1811** @ `a4031d31`  
+Branch: `cursor/mise-outreach-agent-run-failure-evidence-soft-seq-ready`
 
 ## Gap
 
@@ -19,27 +18,23 @@ service_role retains INSERT.
 - Domain helper `validateOutreachAgentRunFailureEvidence`
   (`missing_error_summary`)
 - Additive migration
-  `20261209180000_outreach_agent_run_failure_evidence.sql`
-  (forward-dated past `20261209170000` outreach message failure tip)
+  `20261210570000_outreach_agent_run_failure_evidence.sql`
+  (renamed from `20261209180000` past tip #1811 sending approved_at `20261210560000`)
 - BEFORE INSERT tip only — intentionally **no** NOT NULL /
   status-implies-error CHECK
 - Does not rewrite the outreach-agent writer
 - Running / completed inserts and failure UPDATEs remain allowed
 - pgTAP plan=8 from assertion call sites
 
-## Alone-OK / soft-seq
+## Soft-seq
 
-Ready re-cut of draft **#1327** onto `origin/main` @ `78da7376`.
-Orthogonal to tip stacks through #1661, the error_summary cntrl locale pin,
-and mise_actions failure evidence (#1305 / ready #1647). Sibling of outreach
-message failure evidence (#1326 / ready #1661). Soft contested merge:
-
-- stamp `completed_at` on failed and completed success fixtures for
-  coexistence with draft **#1329** (`completed_at` on completed/failed).
-
-Agent writer INSERTs `status = 'running'` without `error_summary` and stamps
-failure evidence on UPDATE. No main fixture INSERTs a successful failed run
-without failure text.
+- Stacked on tip **#1811** @ `a4031d31`
+- Cherry-pick `bca4bcc1` (clean)
+- Migration renamed `20261209180000` → `20261210570000`
+- Soft contested: stamp `completed_at` on failed and completed success
+  fixtures for coexistence with alone-OK **#1664** / draft **#1329**; tip
+  sibling leave-alones do not INSERT `failed` without `error_summary` — no
+  dual leave-alone fixture flip; leave running alone
 
 ## Verification
 
@@ -51,6 +46,7 @@ without failure text.
 
 ## Close when merged
 
-Close draft **#1327**.
+Close alone-OK **#1662** and draft **#1327**. Do not also merge those.
+Suggested merge order: … → **#1811** → this PR.
 
 Deploy the additive migration before hosted use.

@@ -45,6 +45,9 @@ select is(
   'direct outreach_agent_runs insert cannot mint failed status with blank error_summary'
 );
 
+-- Soft-seq onto tip #1811: stamp completed_at on failed/completed success
+-- fixtures for coexistence with alone-OK #1664 / draft #1329. Tip siblings
+-- do not INSERT failed without error_summary — no dual leave-alone fixture flip.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_agent_runs (
