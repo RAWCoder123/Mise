@@ -6,30 +6,34 @@ import { Screen } from "../../components/ui/Screen";
 import { StatusNotice } from "../../components/ui/StatusNotice";
 import { useLocale } from "../../contexts/LocaleContext";
 import { useMiseSession } from "../../contexts/MiseSessionContext";
-import { createSessionFromUrl, isMiseAuthCallbackUrl } from "../../lib/authOAuth";
+import { createSessionFromUrl, getAuthRedirectTo } from "../../lib/authOAuth";
+import { completeOAuthCallback } from "../../services/application/authCallback";
 import { captureMiseError } from "../../services/telemetry";
+
+type CallbackState = "processing" | "complete" | "error";
 
 export default function AuthCallbackScreen() {
   const { t } = useLocale();
   const { ready, restaurant, user } = useMiseSession();
-  const [error, setError] = useState(false);
+  const [callbackState, setCallbackState] = useState<CallbackState>("processing");
 
   useEffect(() => {
     let mounted = true;
 
     async function complete() {
       try {
-        const url =
-          typeof window !== "undefined" && typeof window.location?.href === "string"
-            ? window.location.href
-            : await Linking.getInitialURL();
-
-        if (!url || !isMiseAuthCallbackUrl(url)) throw new Error("OAuth callback URL is missing or invalid.");
-        const session = await createSessionFromUrl(url);
-        if (!session) throw new Error("OAuth callback did not establish a session.");
+        await completeOAuthCallback({
+          getCallbackUrl: async () =>
+            typeof window !== "undefined" && typeof window.location?.href === "string"
+              ? window.location.href
+              : Linking.getInitialURL(),
+          expectedRedirectUrl: getAuthRedirectTo(),
+          createSession: createSessionFromUrl
+        });
+        if (mounted) setCallbackState("complete");
       } catch (callbackError) {
         captureMiseError(callbackError, { flow: "oauth", operation: "auth_callback_screen" });
-        if (mounted) setError(true);
+        if (mounted) setCallbackState("error");
       }
     }
 
@@ -40,7 +44,7 @@ export default function AuthCallbackScreen() {
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (callbackState !== "complete" || !ready) return;
     if (restaurant) {
       router.replace("/home");
       return;
@@ -48,11 +52,11 @@ export default function AuthCallbackScreen() {
     if (user) {
       router.replace("/setup");
     }
-  }, [ready, restaurant, user]);
+  }, [callbackState, ready, restaurant, user]);
 
   return (
-    <Screen title={t("boot.title")} subtitle={t("boot.subtitle")} loading={!error}>
-      {error ? (
+    <Screen title={t("boot.title")} subtitle={t("boot.subtitle")} loading={callbackState !== "error"}>
+      {callbackState === "error" ? (
         <StatusNotice
           tone="danger"
           title={t("login.error.oauth")}

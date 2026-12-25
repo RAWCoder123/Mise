@@ -1,9 +1,9 @@
 import * as QueryParams from "expo-auth-session/build/QueryParams";
 import { makeRedirectUri } from "expo-auth-session";
-import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 
+import { isExactAuthCallbackUrl } from "../services/domain/authCallback";
 import { isSupabaseConfigured, supabase } from "./supabase";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -18,30 +18,13 @@ export function getAuthRedirectTo() {
 }
 
 export function isMiseAuthCallbackUrl(url: string) {
-  if (!url) return false;
-  try {
-    const parsed = Linking.parse(url);
-    const path = (parsed.path ?? "").replace(/^\//, "");
-    if (path === "auth/callback" || path.endsWith("auth/callback")) return true;
-  } catch {
-    // Fall through to string checks for partial deep links.
-  }
-  return (
-    url.includes("/auth/callback") ||
-    url.startsWith("mise://auth/callback") ||
-    url.includes("--/auth/callback")
-  );
+  return Boolean(url) && isExactAuthCallbackUrl(url, getAuthRedirectTo());
 }
 
 /** Exchange an OAuth redirect URL for a Supabase session (PKCE or implicit tokens). */
 export async function createSessionFromUrl(url: string) {
   if (!isSupabaseConfigured || !supabase) {
     throw new Error("Supabase is not configured. Enable local demo mode for device-only testing.");
-  }
-
-  const { data: existing } = await supabase.auth.getSession();
-  if (existing.session) {
-    return existing.session;
   }
 
   const { params, errorCode } = QueryParams.getQueryParams(url);
@@ -52,6 +35,15 @@ export async function createSessionFromUrl(url: string) {
   const accessToken = typeof params.access_token === "string" ? params.access_token : null;
   const refreshToken = typeof params.refresh_token === "string" ? params.refresh_token : null;
   const code = typeof params.code === "string" ? params.code : null;
+
+  if (Boolean(accessToken) !== Boolean(refreshToken)) {
+    throw new Error("OAuth callback credentials are incomplete.");
+  }
+
+  const { data: existing } = await supabase.auth.getSession();
+  if (existing.session) {
+    return existing.session;
+  }
 
   if (code) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
