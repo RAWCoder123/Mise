@@ -49,3 +49,8 @@ Does not touch UI, i18n, or `miseValidation`.
 ## Classification
 
 Controlled pilot integrity hardening. Does not change App Store / founder blockers.
+
+
+## Soft-seq (2026-12-26 20:00Z)
+
+Restacked onto tip #1842 as soft-seq ready cut; migration stamped `20261210880000`. See `2026-12-26-inventory-correction-source-allowlist-soft-seq-ready.md`.

@@ -97,6 +97,8 @@ test("domain still accepts operator_correction and non-correction events", () =>
     input({
       eventType: "waste",
       source: "operator_waste",
+      // Tip waste-reason evidence requires an allowlisted reason before accept.
+      reasonCode: "spoilage",
       quantity: 50,
       supersedesEventId: null,
       clientEventId: "waste-event-1",

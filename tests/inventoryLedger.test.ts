@@ -159,6 +159,9 @@ test("rejects zero-quantity movements while allowing zero counts, stockouts, and
       candidate: input({
         eventType,
         quantity: 0,
+        // Corrections must use the production write-path label or the allowlist
+        // rejects before the zero-quantity guard under test.
+        ...(eventType === "correction" ? { source: "operator_correction" as const } : {}),
         clientEventId: `zero-${eventType}`,
         idempotencyKey: `zero-${eventType}`
       }),
@@ -244,14 +247,16 @@ test("rejects future-dated receipts, waste, usage, adjustments, and stockouts", 
         effectiveAt: futureAt,
         clientEventId: `future-${eventType}`,
         idempotencyKey: `future-${eventType}`,
-        // Receipts must use a production write-path label or the allowlist
-        // rejects before the clock guard under test.
+        // Receipts/corrections must use production write-path labels or the
+        // allowlists reject before the clock guard under test.
         source:
           eventType === "transfer"
             ? "transfer_inventory"
             : eventType === "receipt"
               ? "operator_receipt"
-              : "receiving",
+              : eventType === "correction"
+                ? "operator_correction"
+                : "receiving",
         reasonCode: eventType === "transfer" ? "transfer" : null
       }),
       authority
@@ -298,14 +303,16 @@ test("rejects inventory events effective more than 90 days before the accept clo
         quantity: eventType === "stockout" || eventType === "transfer" ? 0 : 100,
         effectiveAt: tooOldAt,
         // Counts require session provenance before far-past can be evaluated.
-        // Receipts must use a production write-path label or the allowlist
-        // rejects before the far-past guard under test.
+        // Receipts/corrections must use production write-path labels or the
+        // allowlists reject before the far-past guard under test.
         source:
           eventType === "count"
             ? "approve_count_session"
             : eventType === "receipt"
               ? "operator_receipt"
-              : "receiving",
+              : eventType === "correction"
+                ? "operator_correction"
+                : "receiving",
         clientEventId: `far-past-${eventType}`,
         idempotencyKey: `far-past-${eventType}`
       }),
