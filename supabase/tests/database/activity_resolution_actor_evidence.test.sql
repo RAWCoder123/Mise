@@ -40,13 +40,14 @@ select is(
   pg_temp.error_of($sql$
     insert into public.activity_events (
       restaurant_id, event_type, category, title, summary, occurred_at,
-      source, actor_type, trigger_type, autonomy_level, status,
+      source, actor_type, actor_user_id, trigger_type, autonomy_level, status,
       idempotency_key, resolved_at
     ) values (
       'c0000000-0000-4000-8000-00000000000c',
       'task_completed', 'tasks', 'Null resolver probe',
       'Resolved without an actor.', now(),
-      'mise', 'user', 'activity_resolution_actor_probe', 2, 'completed',
+      'mise', 'user', 'c1111111-1111-4111-8111-11111111111c',
+      'activity_resolution_actor_probe', 2, 'completed',
       'activity-resolution-actor-null-resolver', now()
     )
   $sql$),
@@ -58,14 +59,15 @@ select is(
   pg_temp.error_of($sql$
     insert into public.activity_events (
       id, restaurant_id, event_type, category, title, summary, occurred_at,
-      source, actor_type, trigger_type, autonomy_level, status,
+      source, actor_type, actor_user_id, trigger_type, autonomy_level, status,
       idempotency_key, resolved_at, resolved_by
     ) values (
       'c0000000-0000-4000-8000-0000000000ca',
       'c0000000-0000-4000-8000-00000000000c',
       'task_completed', 'tasks', 'Attributed resolution probe',
       'Resolved by a real operator.', now(),
-      'mise', 'user', 'activity_resolution_actor_probe', 2, 'completed',
+      'mise', 'user', 'c1111111-1111-4111-8111-11111111111c',
+      'activity_resolution_actor_probe', 2, 'completed',
       'activity-resolution-actor-attributed',
       now(), 'c1111111-1111-4111-8111-11111111111c'
     )
