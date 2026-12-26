@@ -1,11 +1,11 @@
 # Gmail soft-refresh fail-closed polish (2026-08-25)
 
-Updated 2026-12-25 with the authoritative OAuth return and lifecycle consolidation.
+Updated 2026-12-26 with the final OAuth return and lifecycle review resolution.
 
 - Baseline: `origin/main` at `78da7376` (also the branch merge base)
-- Code head: `b52df9b8` (Gmail lifecycle consolidation). Report head before this
-  status update: `0bb20fa9`. The "Verification" section records historical runs
-  at `c185eb19`; later runs are labeled by commit.
+- Code head before this report update: `cae3b261` (final Gmail lifecycle
+  resolution). The "Verification" section records historical runs at
+  `c185eb19`; later runs are labeled by commit.
 - Branch: `cursor/mise-gmail-soft-refresh-fail-closed` (draft PR #163)
 
 ## Problem
@@ -157,6 +157,61 @@ Fresh coordinator verification after that review:
 The two fresh full-suite runs are not passing runs. They reproduce the unrelated
 recalculation cancellations described below and add no Gmail-focused failure.
 
+### Final lifecycle resolution (`767866d8`, `cae3b261`)
+
+The 2026-12-26 cycle added behavioral lifecycle tests and closed both Important
+findings above:
+
+- A new, unclaimed `gmail=connected` query drops retained authority during
+  render, before a passive effect can paint the prior connected card or editable
+  controls.
+- Return-read ownership uses the same request generation that accepts the
+  result. A newer read supersedes that ownership immediately, and an obsolete
+  settlement cannot clear a newer owner.
+
+The first final whole-branch review then found two additional Important cases.
+Both were reproduced with failing tests and fixed in `cae3b261`:
+
+- A new `gmail=connection_failed` query synchronously suppresses the prior
+  success/provider notice while preserving the authoritative connected card.
+  The failed-return warning appears after the query is claimed.
+- Every read now retires only a superseded read-only Refresh lock. A stale
+  refresh settlement cannot clear a newer action, while connect/disconnect
+  mutation locks remain intact.
+
+The final independent re-review reported no Critical or Important findings and
+marked the branch **READY**. Its remaining Minor limitation is that the combined
+restaurant-switch plus late-settlement sequence is covered by behavioral
+transition helpers and source contracts, not a mounted-screen test.
+
+TDD evidence:
+
+- Initial lifecycle RED: 16 tests, 11 pass and 5 fail because the render and
+  generation helpers did not exist.
+- Final-review RED: 20 tests, 16 pass and 4 fail; the stale notice was returned
+  and the refresh transitions were missing.
+- Final focused GREEN: 40 pass, 0 fail, 0 cancelled, 0 skipped.
+
+Fresh coordinator verification at `cae3b261`:
+
+| Command | Result |
+| --- | --- |
+| `node --test --import tsx tests/gmailReturnVerification.test.ts tests/gmailClient.test.ts tests/clientTenantSafety.test.ts tests/hubLoadState.test.ts` | 40 pass, 0 fail, 0 cancelled, 0 skipped |
+| `npm run typecheck` | Pass |
+| `npm run security:backend` | Pass |
+| `npm run security:static` | Pass |
+| `npm run design:static` | Pass |
+| `npm test` | 712 pass, 0 fail, 0 cancelled, 0 skipped |
+| `npm run qa:routes` | 20 of 20 routes returned HTTP 200 |
+| `npm run qa:mobile-layout` | 27 routes at 390x844, zero horizontal overflow |
+| `git diff --check` and `git diff --check origin/main..HEAD` | Pass |
+
+One earlier mobile-layout run was started concurrently with route smoke on cold
+Expo servers and exited 1 because the first five routes returned zero rendered
+text. The isolated rerun passed all 27 routes, and the final post-fix isolated
+run passed again. This is recorded as a transient verification failure, not a
+passing run.
+
 ## Paths
 
 - `app/settings/gmail.tsx`
@@ -189,6 +244,8 @@ recalculation cancellations described below and add no Gmail-focused failure.
 | `3d4c1211` | docs: record Gmail A-B-A action fix |
 | `b52df9b8` | fix: coordinate Gmail settings lifecycle and notice authority |
 | `0bb20fa9` | docs: record Gmail lifecycle consolidation |
+| `767866d8` | fix: drop Gmail authority at render and bind return reads to request generation |
+| `cae3b261` | fix: hide stale Gmail notices on new returns and release superseded refresh locks |
 
 ## Verification
 
@@ -243,11 +300,10 @@ What those runs do not show:
 - `qa:routes` checks the served app shell only. It does not render a screen.
 - `qa:mobile-layout` loads `/settings/gmail` without a `gmail` query. It checks
   layout, runtime errors, and non-sparse text, not which Gmail state rendered.
-- The screen orchestration (verifying, success, warning, Retry, restaurant
-  switch, focus, action continuations and cleanup) is covered by source-contract
-  assertions, not by a running app. Only the pure helpers in
-  `gmailReturnVerification.ts` are tested behaviorally. This does not measure
-  actual Expo focus/deep-link ordering, request counts, or A→B→A in a running app.
+- The return decisions and read/refresh ownership transitions are tested
+  behaviorally, while their screen wiring remains covered by source contracts
+  rather than a mounted-screen test. This does not measure actual Expo
+  focus/deep-link ordering, request counts, or A→B→A in a running app.
 
 What the action guard does not do:
 
