@@ -28,7 +28,10 @@ import {
   resolveGmailReturnAuthority,
   resolveGmailReturnVerification,
   retainGmailNoticeAfterLoad,
+  runGmailRefresh,
   shouldDeferGmailRead,
+  startGmailRead,
+  type GmailAction,
   type GmailNoticeScope,
   type GmailReturnResult
 } from "../../services/presentation/gmailReturnVerification";
@@ -40,7 +43,6 @@ import { canDeleteRestaurantData } from "../../services/tenantAccess";
 import { captureMiseError } from "../../services/telemetry";
 import type { RestaurantEmailConnection } from "../../types/mise";
 
-type GmailAction = "connect" | "disconnect" | "refresh";
 type Translate = ReturnType<typeof useLocale>["t"];
 type GmailStatusPresentation = RestaurantEmailConnection["status"] | "unavailable";
 
@@ -83,9 +85,10 @@ export default function GmailConnectionScreen() {
   // Loading presentation only. Verification clears `loadedRestaurantId`, not this.
   const presentedRestaurantIdRef = useRef<string | null>(null);
   const requestIdRef = useRef(0);
-  const actionLockRef = useRef(false);
+  const actionLockRef = useRef<GmailAction | null>(null);
   const actionGenerationRef = useRef(0);
   const activeRestaurantIdRef = useRef<string | null>(null);
+  const lifecycleRefs = { requestId: requestIdRef, actionLock: actionLockRef, actionGeneration: actionGenerationRef };
 
   const canManageConnection = canDeleteRestaurantData(memberships, restaurant?.id);
 
@@ -94,7 +97,7 @@ export default function GmailConnectionScreen() {
     return () => {
       requestIdRef.current += 1;
       actionGenerationRef.current += 1;
-      actionLockRef.current = false;
+      actionLockRef.current = null;
       activeRestaurantIdRef.current = null;
       returnReadOwnsFocusRef.current = false;
       // Remember the still-present query on a switch, without letting it bind to the next scope.
@@ -124,10 +127,13 @@ export default function GmailConnectionScreen() {
     router.setParams({ gmail: undefined });
   }, [navigation]);
 
-  const load = useCallback(async (showLoading = true, ownsGmailReturn = false) => {
+  const load = useCallback(async (
+    showLoading = true,
+    { ownsGmailReturn = false, refreshGeneration }: { ownsGmailReturn?: boolean; refreshGeneration?: number } = {}
+  ) => {
     if (!restaurant || activeRestaurantIdRef.current !== restaurant.id) return;
     const restaurantId = restaurant.id;
-    const requestId = ++requestIdRef.current;
+    const requestId = startGmailRead(lifecycleRefs, setBusyAction, refreshGeneration);
     if (ownsGmailReturn) returnReadGenerationRef.current = requestId;
     if (showLoading) setLoading(true);
     try {
@@ -234,7 +240,7 @@ export default function GmailConnectionScreen() {
       setLoadedRestaurantId(null);
       setHubLoadErrorRestaurantId(null);
     }
-    void load(false, true);
+    void load(false, { ownsGmailReturn: true });
   }, [consumeTerminalGmailReturn, gmail, load, navigation, restaurant?.id]);
 
   function goBackToSettings() {
@@ -283,7 +289,7 @@ export default function GmailConnectionScreen() {
     }
     const restaurantId = restaurant.id;
     const actionGeneration = ++actionGenerationRef.current;
-    actionLockRef.current = true;
+    actionLockRef.current = "connect";
     requestIdRef.current += 1;
     setLoading(false);
     setBusyAction("connect");
@@ -319,7 +325,7 @@ export default function GmailConnectionScreen() {
       setNotice(gmailErrorNotice(connectError, t("settings.gmail.error.authorization"), t, restaurantId));
     } finally {
       if (isCurrentAction(restaurantId, actionGeneration)) {
-        actionLockRef.current = false;
+        actionLockRef.current = null;
         setBusyAction(null);
       }
     }
@@ -329,7 +335,7 @@ export default function GmailConnectionScreen() {
     if (!restaurant || actionLockRef.current || !actionsEditable || gmailReturnClaimRef.current?.phase === "pending") return;
     const restaurantId = restaurant.id;
     const actionGeneration = ++actionGenerationRef.current;
-    actionLockRef.current = true;
+    actionLockRef.current = "disconnect";
     requestIdRef.current += 1;
     setLoading(false);
     setBusyAction("disconnect");
@@ -359,32 +365,24 @@ export default function GmailConnectionScreen() {
       setNotice(gmailErrorNotice(disconnectError, t("settings.gmail.error.disconnect"), t, restaurantId));
     } finally {
       if (isCurrentAction(restaurantId, actionGeneration)) {
-        actionLockRef.current = false;
+        actionLockRef.current = null;
         setBusyAction(null);
       }
     }
   }
 
   async function refresh() {
-    if (!restaurant || actionLockRef.current) return;
-    const restaurantId = restaurant.id;
-    const actionGeneration = ++actionGenerationRef.current;
-    actionLockRef.current = true;
-    setBusyAction("refresh");
-    setNotice(null);
-    try {
-      await load(false);
-    } finally {
-      if (isCurrentAction(restaurantId, actionGeneration)) {
-        actionLockRef.current = false;
-        setBusyAction(null);
-      }
-    }
+    if (!restaurant) return;
+    await runGmailRefresh(lifecycleRefs, setBusyAction, (refreshGeneration) => {
+      setNotice(null);
+      return load(false, { refreshGeneration });
+    });
   }
 
   const hubLoadError = hubLoadErrorRestaurantId === restaurant?.id;
+  const returnQueryResult = restaurant ? parseGmailReturnResult(gmail) : undefined;
   const returnAuthority = resolveGmailReturnAuthority({
-    queryResult: restaurant ? parseGmailReturnResult(gmail) : undefined,
+    queryResult: returnQueryResult,
     claimedResult: claimedReturnResult,
     pendingResult: pendingGmailReturn?.restaurantId === restaurant?.id ? pendingGmailReturn?.result : undefined,
     loadState: resolveRestaurantScopedHubLoadState({
@@ -408,7 +406,9 @@ export default function GmailConnectionScreen() {
   const visibleNotice = presentGmailNotice(notice, {
     restaurantId: restaurant?.id,
     loadState: hubLoadState,
-    connectionStatus: visibleConnection?.status ?? null
+    connectionStatus: visibleConnection?.status ?? null,
+    queryResult: returnQueryResult,
+    claimedResult: claimedReturnResult
   });
   const status: GmailStatusPresentation = hubUnavailable
     ? "unavailable"

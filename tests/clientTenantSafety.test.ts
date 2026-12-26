@@ -86,26 +86,35 @@ test("Gmail action cleanup is scoped to the restaurant and action that started i
 
   assert.match(
     gmail,
-    /requestIdRef\.current \+= 1;\s*actionGenerationRef\.current \+= 1;\s*actionLockRef\.current = false;/,
+    /requestIdRef\.current \+= 1;\s*actionGenerationRef\.current \+= 1;\s*actionLockRef\.current = null;/,
     "a restaurant reset retires every running action"
   );
-  for (const action of ["connect", "disconnect", "refresh"]) {
+  for (const action of ["connect", "disconnect"]) {
     const start = gmail.indexOf(`async function ${action}() {`);
     assert.notEqual(start, -1, `${action} action is missing`);
     const body = gmail.slice(start, gmail.indexOf("\n  }\n", start));
     assert.match(
       body,
-      /const restaurantId = restaurant\.id;\s*const actionGeneration = \+\+actionGenerationRef\.current;\s*actionLockRef\.current = true;/,
+      new RegExp(`const restaurantId = restaurant\\.id;\\s*const actionGeneration = \\+\\+actionGenerationRef\\.current;\\s*actionLockRef\\.current = "${action}";`),
       `${action} must capture its restaurant and generation before locking`
     );
     assert.match(
       body,
-      /finally \{\s*if \(isCurrentAction\(restaurantId, actionGeneration\)\) \{\s*actionLockRef\.current = false;\s*setBusyAction\(null\);\s*\}\s*\}/,
+      /finally \{\s*if \(isCurrentAction\(restaurantId, actionGeneration\)\) \{\s*actionLockRef\.current = null;\s*setBusyAction\(null\);\s*\}\s*\}/,
       `${action} may release only its own lock and busy state`
     );
-    assert.equal(body.match(/actionLockRef\.current = false/g)?.length, 1, `${action} has one guarded release`);
+    assert.equal(body.match(/actionLockRef\.current = null/g)?.length, 1, `${action} has one guarded release`);
     assert.equal(body.match(/setBusyAction\(null\)/g)?.length, 1, `${action} has one guarded busy reset`);
   }
+  assert.match(
+    gmail,
+    /const lifecycleRefs = \{ requestId: requestIdRef, actionLock: actionLockRef, actionGeneration: actionGenerationRef \};/
+  );
+  assert.match(
+    gmail,
+    /async function refresh\(\) \{\s*if \(!restaurant\) return;\s*await runGmailRefresh\(lifecycleRefs, setBusyAction, \(refreshGeneration\) => \{\s*setNotice\(null\);\s*return load\(false, \{ refreshGeneration \}\);\s*\}\);\s*\}/,
+    "refresh locks and releases only through its production transition"
+  );
 });
 
 test("Gmail connect and disconnect discard late results from a retired action", () => {

@@ -250,13 +250,13 @@ test("Gmail focus yields the initial read to the return effect, even when focus 
   assert.match(settings, /gmailReturnParamRef\.current = gmail;/);
   assert.match(
     settings,
-    /returnReadOwnsFocusRef\.current = navigation\.isFocused\(\);[\s\S]*?setClaimedReturnResult\(result\);[\s\S]*?if \(result === "connected"\) \{\s*setLoadedRestaurantId\(null\);\s*setHubLoadErrorRestaurantId\(null\);\s*\}\s*void load\(false, true\);/,
+    /returnReadOwnsFocusRef\.current = navigation\.isFocused\(\);[\s\S]*?setClaimedReturnResult\(result\);[\s\S]*?if \(result === "connected"\) \{\s*setLoadedRestaurantId\(null\);\s*setHubLoadErrorRestaurantId\(null\);\s*\}\s*void load\(false, \{ ownsGmailReturn: true \}\);/,
     "the return effect claims its focus interval, drops old authority, and starts the read that owns the return"
   );
   const load = sourceBetween(settings, "const load = useCallback(", "}, [restaurant?.id]);");
   assert.match(
     load,
-    /const requestId = \+\+requestIdRef\.current;\s*if \(ownsGmailReturn\) returnReadGenerationRef\.current = requestId;[\s\S]*await fetchEmailConnectionState/,
+    /const requestId = startGmailRead\(lifecycleRefs, setBusyAction, refreshGeneration\);\s*if \(ownsGmailReturn\) returnReadGenerationRef\.current = requestId;[\s\S]*await fetchEmailConnectionState/,
     "ownership is bound to the generation that decides whether the read is accepted"
   );
   assert.match(
@@ -295,7 +295,7 @@ test("Gmail clears only a terminal query for this focused route and keeps failed
   );
   assert.match(
     settings,
-    /const returnAuthority = resolveGmailReturnAuthority\(\{\s*queryResult: restaurant \? parseGmailReturnResult\(gmail\) : undefined,\s*claimedResult: claimedReturnResult,[\s\S]*?const hubLoadState = returnAuthority\.loadState;/,
+    /const returnQueryResult = restaurant \? parseGmailReturnResult\(gmail\) : undefined;\s*const returnAuthority = resolveGmailReturnAuthority\(\{\s*queryResult: returnQueryResult,\s*claimedResult: claimedReturnResult,[\s\S]*?const hubLoadState = returnAuthority\.loadState;/,
     "render-time authority comes from the return boundary, not only from effects"
   );
   assert.match(resolve, /resolveGmailReturnVerification\(\{\s*\.\.\.returnAuthority,/);
@@ -316,7 +316,7 @@ test("Gmail unmount retires request, action, and return ownership without updati
   for (const invalidation of [
     /requestIdRef\.current \+= 1;/,
     /actionGenerationRef\.current \+= 1;/,
-    /actionLockRef\.current = false;/,
+    /actionLockRef\.current = null;/,
     /activeRestaurantIdRef\.current = null;/,
     /returnReadOwnsFocusRef\.current = false;/,
     /if \(gmailReturnClaimRef\.current\) gmailReturnClaimRef\.current\.retired = true;/
@@ -335,7 +335,7 @@ test("Gmail mutations retire earlier reads before starting and before applying a
     const body = sourceBetween(settings, `async function ${action}() {`, "\n  }\n");
     assert.match(
       body,
-      new RegExp(`actionLockRef\\.current = true;\\s*requestIdRef\\.current \\+= 1;[\\s\\S]*await ${action}RestaurantGmail\\(restaurantId\\);`),
+      new RegExp(`actionLockRef\\.current = "${action}";\\s*requestIdRef\\.current \\+= 1;[\\s\\S]*await ${action}RestaurantGmail\\(restaurantId\\);`),
       `${action} must retire any read that started before the mutation`
     );
     assert.match(
@@ -358,7 +358,7 @@ test("Gmail renders only synchronous visible notices, behind Retry, and hides an
 
   assert.match(
     settings,
-    /const visibleNotice = presentGmailNotice\(notice, \{\s*restaurantId: restaurant\?\.id,\s*loadState: hubLoadState,\s*connectionStatus: visibleConnection\?\.status \?\? null\s*\}\);/
+    /const visibleNotice = presentGmailNotice\(notice, \{\s*restaurantId: restaurant\?\.id,\s*loadState: hubLoadState,\s*connectionStatus: visibleConnection\?\.status \?\? null,\s*queryResult: returnQueryResult,\s*claimedResult: claimedReturnResult\s*\}\);/
   );
   assert.match(settings, /\{visibleNotice && !hubLoadError \? \(\s*<StatusNotice tone=\{visibleNotice\.tone\} title=\{visibleNotice\.title\} message=\{visibleNotice\.message\}/);
   assert.doesNotMatch(settings, /tone=\{notice\.tone\}|message=\{notice\.message\}/);

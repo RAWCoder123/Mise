@@ -9,7 +9,10 @@ import {
   resolveGmailReturnAuthority,
   resolveGmailReturnVerification,
   retainGmailNoticeAfterLoad,
-  shouldDeferGmailRead
+  runGmailRefresh,
+  shouldDeferGmailRead,
+  startGmailRead,
+  type GmailAction
 } from "../services/presentation/gmailReturnVerification";
 import { presentRestaurantScopedHubActionsEditable } from "../services/presentation/hubLoadState";
 
@@ -259,4 +262,117 @@ test("settling an obsolete Gmail read cannot clear newer return ownership", () =
   assert.equal(isGmailReturnReadInFlight(owner, newer), true);
   assert.equal(releaseGmailReturnRead(owner, newer), null);
   assert.equal(releaseGmailReturnRead(null, obsolete), null);
+});
+
+test("a new failed return hides the prior success notice in its first render and keeps the connected card", () => {
+  const firstRender = (claimedResult: "connected" | "connection_failed" | undefined) => resolveGmailReturnAuthority({
+    queryResult: "connection_failed",
+    claimedResult,
+    pendingResult: undefined,
+    loadState: "ready"
+  });
+  const noticeFor = (
+    notice: typeof connectedNotice | typeof providerNotice,
+    claimedResult: "connected" | "connection_failed" | undefined
+  ) => presentGmailNotice(notice, {
+    restaurantId,
+    loadState: firstRender(claimedResult).loadState,
+    connectionStatus: "connected",
+    queryResult: "connection_failed",
+    claimedResult
+  });
+
+  // The prior return was consumed (undefined) or its query is still attached (connected).
+  for (const claimedResult of [undefined, "connected"] as const) {
+    assert.equal(firstRender(claimedResult).loadState, "ready", "the accepted connected card stays authoritative");
+    assert.equal(noticeFor(connectedNotice, claimedResult), null);
+    assert.equal(noticeFor(providerNotice, claimedResult), null);
+  }
+  assert.equal(noticeFor(providerNotice, "connection_failed"), providerNotice, "the installed warning renders");
+});
+
+function gmailScreenLifecycle() {
+  const refs = {
+    requestId: { current: 0 },
+    actionLock: { current: null as GmailAction | null },
+    actionGeneration: { current: 0 }
+  };
+  let busy: GmailAction | null = null;
+  const setBusyAction = (action: GmailAction | null) => { busy = action; };
+  // The same two transitions the screen's load() and refresh() go through.
+  const load = (settled: Promise<void>, refreshGeneration?: number) => {
+    startGmailRead(refs, setBusyAction, refreshGeneration);
+    return settled;
+  };
+  const refresh = (settled: Promise<void>) =>
+    runGmailRefresh(refs, setBusyAction, (refreshGeneration) => load(settled, refreshGeneration));
+  return { refs, setBusyAction, load, refresh, held: () => ({ lock: refs.actionLock.current, busy }) };
+}
+
+function deferredRead() {
+  let resolve!: () => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<void>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
+}
+
+const free = { lock: null, busy: null };
+const refreshing = { lock: "refresh", busy: "refresh" };
+
+test("a newer read releases a pending refresh without waiting for it to settle", async () => {
+  assert.equal(typeof runGmailRefresh, "function", "refresh ownership needs a production transition");
+  const screen = gmailScreenLifecycle();
+  const obsolete = deferredRead();
+  const first = screen.refresh(obsolete.promise);
+  assert.deepEqual(screen.held(), refreshing, "the refresh read does not retire itself");
+
+  const newer = deferredRead();
+  void screen.load(newer.promise); // Focus, foreground, Retry, or return read.
+  assert.deepEqual(screen.held(), free);
+
+  obsolete.resolve();
+  await first;
+  assert.deepEqual(screen.held(), free);
+});
+
+test("a superseded refresh that settles late cannot release a newer action", async () => {
+  assert.equal(typeof runGmailRefresh, "function", "refresh ownership needs a production transition");
+  for (const settle of ["resolve", "reject"] as const) {
+    const screen = gmailScreenLifecycle();
+    const obsolete = deferredRead();
+    const first = screen.refresh(obsolete.promise).catch(() => undefined);
+    void screen.load(deferredRead().promise);
+
+    const current = deferredRead();
+    const second = screen.refresh(current.promise);
+    assert.deepEqual(screen.held(), refreshing, "the released lock accepts a new refresh");
+
+    obsolete[settle](new Error("obsolete read"));
+    await first;
+    assert.deepEqual(screen.held(), refreshing);
+
+    current.resolve();
+    await second;
+    assert.deepEqual(screen.held(), free, "a current refresh releases itself");
+  }
+});
+
+test("reads never release a connect or disconnect lock, and a held lock rejects refresh", async () => {
+  assert.equal(typeof startGmailRead, "function", "reads need a production transition");
+  for (const mutation of ["connect", "disconnect"] as const) {
+    const screen = gmailScreenLifecycle();
+    screen.refs.actionLock.current = mutation;
+    screen.setBusyAction(mutation);
+
+    const before = screen.refs.requestId.current;
+    void screen.load(deferredRead().promise);
+    await screen.refresh(deferredRead().promise);
+
+    assert.deepEqual(screen.held(), { lock: mutation, busy: mutation });
+    assert.equal(screen.refs.actionGeneration.current, 0, "the mutation is still the current action");
+    assert.equal(screen.refs.requestId.current, before + 1, "the rejected refresh started no read");
+  }
 });

@@ -84,6 +84,53 @@ export function isGmailActionCurrent(
   return action.restaurantId === current.restaurantId && action.generation === current.generation;
 }
 
+export type GmailAction = "connect" | "disconnect" | "refresh";
+
+/** The screen's refs for read acceptance and action ownership. */
+export interface GmailLifecycleRefs {
+  requestId: { current: number };
+  actionLock: { current: GmailAction | null };
+  actionGeneration: { current: number };
+}
+
+/**
+ * Every Gmail read starts here. A refresh only reads, so any read but its own takes
+ * over at once instead of waiting for the obsolete promise. Connect and disconnect
+ * keep their lock until they settle.
+ */
+export function startGmailRead(
+  refs: GmailLifecycleRefs,
+  setBusyAction: (action: GmailAction | null) => void,
+  refreshGeneration?: number
+): number {
+  if (refs.actionLock.current === "refresh" && refs.actionGeneration.current !== refreshGeneration) {
+    refs.actionGeneration.current += 1;
+    refs.actionLock.current = null;
+    setBusyAction(null);
+  }
+  return ++refs.requestId.current;
+}
+
+/** Holds the action lock for one refresh read, unless a newer read retires it first. */
+export async function runGmailRefresh(
+  refs: GmailLifecycleRefs,
+  setBusyAction: (action: GmailAction | null) => void,
+  read: (refreshGeneration: number) => Promise<void>
+): Promise<void> {
+  if (refs.actionLock.current) return;
+  const generation = ++refs.actionGeneration.current;
+  refs.actionLock.current = "refresh";
+  setBusyAction("refresh");
+  try {
+    await read(generation);
+  } finally {
+    if (refs.actionGeneration.current === generation) {
+      refs.actionLock.current = null;
+      setBusyAction(null);
+    }
+  }
+}
+
 /** Retire contradicted evidence on an accepted read so it cannot reappear later. */
 export function retainGmailNoticeAfterLoad<Notice extends GmailNoticeScope>(
   notice: Notice | null,
@@ -97,8 +144,14 @@ export function retainGmailNoticeAfterLoad<Notice extends GmailNoticeScope>(
 /** Render from the active scope, even before its reset or load effect runs. */
 export function presentGmailNotice<Notice extends GmailNoticeScope>(
   notice: Notice | null,
-  hub: GmailNoticeConnection & { loadState: RestaurantScopedHubLoadState }
+  hub: GmailNoticeConnection & {
+    loadState: RestaurantScopedHubLoadState;
+    queryResult?: GmailReturnResult;
+    claimedResult?: GmailReturnResult;
+  }
 ): Notice | null {
+  // A return that no effect has claimed yet is newer than anything already on screen.
+  if (hub.queryResult && hub.queryResult !== hub.claimedResult) return null;
   if (notice?.evidence && hub.loadState !== "ready") return null;
   return retainGmailNoticeAfterLoad(notice, hub);
 }
