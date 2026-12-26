@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateSetupAttachmentCreatedByEvidence } from "../services/domain/setupAttachmentCreatedByEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261208180000_setup_attachment_created_by_evidence.sql";
+  "supabase/migrations/20261210740000_setup_attachment_created_by_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/setup_attachment_created_by_evidence.test.sql",
