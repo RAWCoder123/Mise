@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as Linking from "expo-linking";
 import { KeyRound } from "lucide-react-native";
 import { router } from "expo-router";
@@ -12,6 +12,7 @@ import { colors, icon, iconStroke, radii, typography } from "../../constants/the
 import { useLocale } from "../../contexts/LocaleContext";
 import { useMiseSession } from "../../contexts/MiseSessionContext";
 import type { MessageKey } from "../../i18n/catalog";
+import { isMiseInviteCallbackDestination } from "../../services/domain/accountAuth";
 import {
   acceptOwnerInvitation,
   InviteAcceptanceError,
@@ -35,55 +36,65 @@ const inviteErrorKeys: Record<InviteAcceptanceErrorCode, MessageKey> = {
   invite_password_update_failed: "invite.error.passwordUpdateFailed"
 };
 
-/** Destination check only — never inspect fragment/query credential values. */
-function isMiseInviteCallbackUrl(url: string) {
-  return (
-    url === "mise://accept-invite" ||
-    url.startsWith("mise://accept-invite#") ||
-    url.startsWith("mise://accept-invite?")
-  );
-}
+type InviteCallbackResolution = "resolving" | "missing" | "failed" | "ready";
 
 export default function AcceptInviteScreen() {
   const { t } = useLocale();
   const { authUser, isLoading, memberships, ready, restaurant } = useMiseSession();
   const [callbackUrl, setCallbackUrl] = useState<string | null>(null);
-  const [callbackResolved, setCallbackResolved] = useState(false);
+  const [callbackResolution, setCallbackResolution] =
+    useState<InviteCallbackResolution>("resolving");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
   const consumedCallbackRef = useRef(false);
+  const callbackResolutionRequestRef = useRef(0);
+
+  const resolveInitialCallback = useCallback(async () => {
+    const request = ++callbackResolutionRequestRef.current;
+    setCallbackResolution("resolving");
+
+    try {
+      const url = await Linking.getInitialURL();
+      if (callbackResolutionRequestRef.current !== request) return;
+
+      if (url && isMiseInviteCallbackDestination(url)) {
+        consumedCallbackRef.current = true;
+        setCallbackUrl(url);
+        setCallbackResolution("ready");
+        return;
+      }
+
+      setCallbackUrl(null);
+      setCallbackResolution("missing");
+    } catch (error) {
+      if (callbackResolutionRequestRef.current !== request) return;
+      captureMiseError(error, {
+        flow: "accept_invite",
+        operation: "resolve_initial_callback"
+      });
+      setCallbackResolution("failed");
+    }
+  }, []);
 
   useEffect(() => {
-    let mounted = true;
-
-    function consumeCallback(url: string | null) {
-      if (!mounted || !url || consumedCallbackRef.current) return;
-      if (!isMiseInviteCallbackUrl(url)) return;
-      consumedCallbackRef.current = true;
-      setCallbackUrl(url);
-    }
-
-    void Linking.getInitialURL()
-      .then((url) => {
-        consumeCallback(url);
-        if (mounted) setCallbackResolved(true);
-      })
-      .catch(() => {
-        if (mounted) setCallbackResolved(true);
-      });
+    void resolveInitialCallback();
 
     const subscription = Linking.addEventListener("url", ({ url }) => {
-      consumeCallback(url);
+      if (consumedCallbackRef.current || !isMiseInviteCallbackDestination(url)) return;
+      callbackResolutionRequestRef.current += 1;
+      consumedCallbackRef.current = true;
+      setCallbackUrl(url);
+      setCallbackResolution("ready");
     });
 
     return () => {
-      mounted = false;
+      callbackResolutionRequestRef.current += 1;
       subscription.remove();
     };
-  }, []);
+  }, [resolveInitialCallback]);
 
   useEffect(() => {
     if (!accepted || !ready || isLoading) return;
@@ -124,11 +135,11 @@ export default function AcceptInviteScreen() {
     }
   }
 
-  if (!callbackResolved) {
+  if (callbackResolution === "resolving") {
     return <Screen title={t("invite.title")} subtitle={t("invite.loading")} loading />;
   }
 
-  if (!callbackUrl) {
+  if (callbackResolution === "missing") {
     return (
       <Screen title={t("invite.title")} subtitle={t("invite.invalid.subtitle")} scroll>
         <View style={styles.stack}>
@@ -144,6 +155,24 @@ export default function AcceptInviteScreen() {
             onPress={() => router.replace("/login")}
             fullWidth
             style={styles.primaryButton}
+          />
+          <LegalLinks />
+        </View>
+      </Screen>
+    );
+  }
+
+  if (callbackResolution === "failed") {
+    return (
+      <Screen title={t("invite.title")} subtitle={t("invite.resolution.errorSubtitle")} scroll>
+        <View style={styles.stack}>
+          <StatusNotice
+            tone="danger"
+            title={t("invite.resolution.errorTitle")}
+            message={t("invite.resolution.errorBody")}
+            actionLabel={t("common.retry")}
+            actionAccessibilityLabel={t("invite.resolution.retryAccessibility")}
+            onAction={() => void resolveInitialCallback()}
           />
           <LegalLinks />
         </View>

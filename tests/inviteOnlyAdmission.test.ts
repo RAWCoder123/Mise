@@ -4,6 +4,7 @@ import test from "node:test";
 
 const login = readFileSync("app/(auth)/login.tsx", "utf8");
 const setup = readFileSync("app/(auth)/setup.tsx", "utf8");
+const inviteAcceptance = readFileSync("app/(auth)/accept-invite.tsx", "utf8");
 const catalog = readFileSync("i18n/catalog.ts", "utf8");
 const localConfig = readFileSync("supabase/config.toml", "utf8");
 const stagingConfig = readFileSync(
@@ -65,6 +66,20 @@ test("invite acceptance sets one bounded session and clears partial password fai
     /updated\.error[\s\S]*supabase\.auth\.signOut\(\{\s*scope:\s*"local"\s*\}\)/
   );
   assert.doesNotMatch(accountApplication, /console\.(?:log|error)/);
+});
+
+test("invite acceptance makes transient initial callback lookup failures retryable", () => {
+  assert.match(
+    inviteAcceptance,
+    /type InviteCallbackResolution = "resolving" \| "missing" \| "failed" \| "ready"/
+  );
+  assert.match(inviteAcceptance, /callbackResolutionRequestRef/);
+  assert.match(inviteAcceptance, /setCallbackResolution\("failed"\)/);
+  assert.match(inviteAcceptance, /operation: "resolve_initial_callback"/);
+  assert.match(inviteAcceptance, /invite\.resolution\.errorTitle/);
+  assert.match(inviteAcceptance, /actionLabel=\{t\("common\.retry"\)\}/);
+  assert.match(inviteAcceptance, /onAction=\{\(\) => void resolveInitialCallback\(\)\}/);
+  assert.match(catalog, /"invite\.resolution\.retryAccessibility"/);
 });
 
 test("local and hosted Auth policy disables registration without disabling email login", () => {
