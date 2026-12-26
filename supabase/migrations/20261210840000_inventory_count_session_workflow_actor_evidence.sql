@@ -21,7 +21,12 @@
 -- revokes, tenant isolation, and RLS stay in place. Does not rewrite
 -- service_begin / submit / approve / cancel writers. History is never
 -- rewritten. Nothing is relaxed.
--- Contested merge: #1295/#1627 attributed cancelled fixture needs cancelled_by.
+-- Soft-seq onto tip #1838 (restaurant-memory decision-actor evidence
+-- 20261210830000). Tip already has companion inventory_count_sessions BEFORE
+-- INSERT tips (approved submitter #1816 / submit-time #1817) — Alone-OK as
+-- orthogonal third trigger on this table. Null approver reject stamps
+-- submitted_by / submitted_at for Alone-OK with tip #1816/#1817. Contested
+-- merge: #1295/#1627 attributed cancelled fixture needs cancelled_by.
 
 create or replace function private.enforce_inventory_count_session_workflow_actor_evidence()
 returns trigger
