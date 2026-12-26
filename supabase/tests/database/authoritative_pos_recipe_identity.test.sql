@@ -91,7 +91,8 @@ values (
 
 insert into public.pos_catalog_item_mappings (
   id, restaurant_id, pos_location_id, external_catalog_item_id, external_variation_id,
-  external_name, menu_item_id, verification_status, confidence, effective_from
+  external_name, menu_item_id, verification_status, confidence, effective_from,
+  verified_at, verified_by
 )
 values
   (
@@ -104,7 +105,9 @@ values
     'e0000000-0000-4000-8000-000000000301',
     'verified',
     1,
-    '2026-08-10T00:00:00Z'
+    '2026-08-10T00:00:00Z',
+    '2026-08-10T00:00:00Z',
+    'e1111111-1111-4111-8111-111111111111'
   ),
   (
     'e0000000-0000-4000-8000-000000000402',
@@ -116,7 +119,9 @@ values
     'e0000000-0000-4000-8000-000000000302',
     'verified',
     1,
-    '2026-08-10T00:00:00Z'
+    '2026-08-10T00:00:00Z',
+    '2026-08-10T00:00:00Z',
+    'e1111111-1111-4111-8111-111111111111'
   );
 
 set local role service_role;
