@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateRestaurantAutonomyRuleCreatedByEvidence } from "../services/domain/restaurantAutonomyRuleCreatedByEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261208220000_restaurant_autonomy_rule_created_by_evidence.sql";
+  "supabase/migrations/20261210700000_restaurant_autonomy_rule_created_by_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/restaurant_autonomy_rule_created_by_evidence.test.sql",
