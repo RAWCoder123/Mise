@@ -53,18 +53,21 @@ insert into public.inventory_items (
     'g', 453.592, 'verified', now(), 'a1111111-1111-4111-8111-111111111111'
   );
 
+-- Soft-seq with supplier-order sent_at / sent_by evidence (#1641 / #1640):
+-- tip fixtures that INSERT status='sent' must carry sent_at + sent_by_user_id.
 insert into public.supplier_orders (
-  id, restaurant_id, supplier_id, supplier_name, order_message, status, delivery_date
+  id, restaurant_id, supplier_id, supplier_name, order_message, status, delivery_date,
+  sent_at, sent_by_user_id
 ) values
   (
     'a0000000-0000-4000-8000-000000000020', 'a0000000-0000-4000-8000-000000000001',
     'a0000000-0000-4000-8000-000000000010', 'Provenance Co', 'Provenance fixture order', 'sent',
-    current_date + 1
+    current_date + 1, now(), 'a1111111-1111-4111-8111-111111111111'
   ),
   (
     'b0000000-0000-4000-8000-000000000020', 'b0000000-0000-4000-8000-000000000001',
     'b0000000-0000-4000-8000-000000000010', 'Other Co', 'Other fixture order', 'sent',
-    current_date + 1
+    current_date + 1, now(), 'b1111111-1111-4111-8111-111111111111'
   );
 
 -- Soft-seq with supplier delivery verified_by evidence (#1643 / soft-seq ready):
