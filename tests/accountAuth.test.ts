@@ -6,6 +6,7 @@ import {
   MAX_INVITE_PASSWORD_LENGTH,
   MIN_INVITE_PASSWORD_LENGTH,
   interpretSignUpResult,
+  isMiseInviteCallbackDestination,
   isUserAlreadyRegisteredError,
   isValidAccountEmail,
   parseInviteCallbackUrl,
@@ -49,6 +50,20 @@ test("already-registered auth errors are recognized by code and message", () => 
   assert.ok(!isUserAlreadyRegisteredError(new Error("Invalid login credentials")));
   assert.ok(!isUserAlreadyRegisteredError(null));
   assert.ok(!isUserAlreadyRegisteredError("already registered"));
+});
+
+test("owner invite destination checks accept only the exact Mise callback route", () => {
+  assert.equal(isMiseInviteCallbackDestination("mise://accept-invite"), true);
+  assert.equal(
+    isMiseInviteCallbackDestination(
+      "mise://accept-invite#access_token=secret&refresh_token=secret&type=invite"
+    ),
+    true
+  );
+  assert.equal(isMiseInviteCallbackDestination("mise://accept-invite?type=invite"), true);
+  assert.equal(isMiseInviteCallbackDestination("mise://accept-invited"), false);
+  assert.equal(isMiseInviteCallbackDestination("mise://accept-invite/extra"), false);
+  assert.equal(isMiseInviteCallbackDestination("https://example.com/accept-invite"), false);
 });
 
 test("owner invite callbacks accept one complete invite session from the Mise route", () => {

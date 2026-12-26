@@ -37,6 +37,15 @@ export interface InviteCallbackTokens {
   refreshToken: string;
 }
 
+/** Checks only the custom-scheme destination and never reads callback credentials. */
+export function isMiseInviteCallbackDestination(value: string): boolean {
+  return (
+    value === "mise://accept-invite" ||
+    value.startsWith("mise://accept-invite#") ||
+    value.startsWith("mise://accept-invite?")
+  );
+}
+
 export function isValidAccountEmail(value: string) {
   const normalized = value.trim();
   return (
