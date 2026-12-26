@@ -44,6 +44,25 @@ test("translations interpolate values without changing restaurant-entered conten
   assert.equal(translate("zh-Hans", "relative.dueIn", { duration: "2小时" }), "2小时后到期");
 });
 
+test("invite resolution retry accessibility labels include their visible action", () => {
+  const mismatches = SUPPORTED_LOCALES.filter(
+    (locale) =>
+      !translate(locale, "invite.resolution.retryAccessibility").includes(
+        translate(locale, "common.retry")
+      )
+  );
+
+  assert.deepEqual(mismatches, []);
+});
+
+test("Spanish invite resolution failure copy stays compact and truthful", () => {
+  assert.equal(translate("es", "invite.resolution.errorTitle"), "No se pudo comprobar");
+  assert.equal(
+    translate("es", "invite.resolution.errorBody"),
+    "Mise no pudo revisar el enlace. Inténtalo de nuevo."
+  );
+});
+
 test("number, currency, and date helpers honor locale and restaurant settings", () => {
   assert.equal(formatLocalizedNumber("en", 1234.5), "1,234.5");
   assert.equal(formatLocalizedNumber("es", 1234.5), "1234,5");

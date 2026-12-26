@@ -62,6 +62,8 @@ test("owner invite destination checks accept only the exact Mise callback route"
   );
   assert.equal(isMiseInviteCallbackDestination("mise://accept-invite?type=invite"), true);
   assert.equal(isMiseInviteCallbackDestination("mise://accept-invited"), false);
+  assert.equal(isMiseInviteCallbackDestination("mise://accept-invite/"), false);
+  assert.equal(isMiseInviteCallbackDestination("mise://accept-invite/#type=invite"), false);
   assert.equal(isMiseInviteCallbackDestination("mise://accept-invite/extra"), false);
   assert.equal(isMiseInviteCallbackDestination("https://example.com/accept-invite"), false);
 });

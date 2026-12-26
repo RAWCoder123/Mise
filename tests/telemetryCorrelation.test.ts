@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -6,6 +7,15 @@ import {
   buildTelemetryCorrelation
 } from "../services/domain/telemetrySecurity";
 import { redactSentryEvent } from "../services/telemetry";
+
+const telemetrySource = readFileSync("services/telemetry.ts", "utf8");
+
+test("PostHog initialization disables automatic app lifecycle capture", () => {
+  assert.match(
+    telemetrySource,
+    /new PostHog\(posthogKey,\s*\{\s*host:\s*posthogHost,\s*captureAppLifecycleEvents:\s*false\s*\}\)/
+  );
+});
 
 test("telemetry correlation is complete, bounded, and secret rejecting", () => {
   assert.deepEqual(

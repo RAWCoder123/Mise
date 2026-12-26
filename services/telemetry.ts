@@ -57,7 +57,10 @@ interface PosthogClient {
 }
 
 interface PosthogModule {
-  PostHog: new (apiKey: string, options: { host: string }) => PosthogClient;
+  PostHog: new (
+    apiKey: string,
+    options: { host: string; captureAppLifecycleEvents: boolean }
+  ) => PosthogClient;
 }
 
 let telemetryInitialized = false;
@@ -99,7 +102,10 @@ export function initMiseTelemetry() {
   if (posthogKey && posthogHost) {
     try {
       const { PostHog } = require("posthog-react-native") as PosthogModule;
-      posthogSdk = new PostHog(posthogKey, { host: posthogHost });
+      posthogSdk = new PostHog(posthogKey, {
+        host: posthogHost,
+        captureAppLifecycleEvents: false
+      });
     } catch {
       posthogSdk = null;
     }

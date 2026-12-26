@@ -14,6 +14,9 @@ import { useMiseSession } from "../../contexts/MiseSessionContext";
 import type { MessageKey } from "../../i18n/catalog";
 import { isMiseInviteCallbackDestination } from "../../services/domain/accountAuth";
 import {
+  maySettleInviteCallbackResolution
+} from "../../services/presentation/inviteCallbackResolution";
+import {
   acceptOwnerInvitation,
   InviteAcceptanceError,
   type InviteAcceptanceErrorCode
@@ -53,12 +56,21 @@ export default function AcceptInviteScreen() {
   const callbackResolutionRequestRef = useRef(0);
 
   const resolveInitialCallback = useCallback(async () => {
+    if (consumedCallbackRef.current) return;
     const request = ++callbackResolutionRequestRef.current;
     setCallbackResolution("resolving");
 
     try {
       const url = await Linking.getInitialURL();
-      if (callbackResolutionRequestRef.current !== request) return;
+      if (
+        !maySettleInviteCallbackResolution({
+          requestGeneration: request,
+          currentGeneration: callbackResolutionRequestRef.current,
+          callbackConsumed: consumedCallbackRef.current
+        })
+      ) {
+        return;
+      }
 
       if (url && isMiseInviteCallbackDestination(url)) {
         consumedCallbackRef.current = true;
@@ -70,7 +82,15 @@ export default function AcceptInviteScreen() {
       setCallbackUrl(null);
       setCallbackResolution("missing");
     } catch (error) {
-      if (callbackResolutionRequestRef.current !== request) return;
+      if (
+        !maySettleInviteCallbackResolution({
+          requestGeneration: request,
+          currentGeneration: callbackResolutionRequestRef.current,
+          callbackConsumed: consumedCallbackRef.current
+        })
+      ) {
+        return;
+      }
       captureMiseError(error, {
         flow: "accept_invite",
         operation: "resolve_initial_callback"
@@ -173,6 +193,14 @@ export default function AcceptInviteScreen() {
             actionLabel={t("common.retry")}
             actionAccessibilityLabel={t("invite.resolution.retryAccessibility")}
             onAction={() => void resolveInitialCallback()}
+          />
+          <Button
+            title={t("invite.action.backToLogin")}
+            variant="secondary"
+            accessibilityLabel={t("invite.action.backToLogin")}
+            accessibilityHint={t("invite.action.backToLoginHint")}
+            onPress={() => router.replace("/login")}
+            fullWidth
           />
           <LegalLinks />
         </View>

@@ -20,6 +20,12 @@ const stagingAccountDeletion = readFileSync("scripts/staging-account-deletion-ch
 const stagingLearning = readFileSync("scripts/staging-learning-check.mjs", "utf8");
 const sessionContext = readFileSync("contexts/MiseSessionContext.tsx", "utf8");
 const accountApplication = readFileSync("services/application/account.ts", "utf8");
+const failedResolutionState = inviteAcceptance.slice(
+  inviteAcceptance.indexOf('if (callbackResolution === "failed")'),
+  inviteAcceptance.indexOf(
+    '<Screen title={t("invite.title")} subtitle={t("invite.subtitle")} scroll keyboardAware>'
+  )
+);
 
 test("beta login is sign-in-only while preserving bounded demo and public help access", () => {
   assert.doesNotMatch(login, /\bsignUp\b/);
@@ -74,12 +80,25 @@ test("invite acceptance makes transient initial callback lookup failures retryab
     /type InviteCallbackResolution = "resolving" \| "missing" \| "failed" \| "ready"/
   );
   assert.match(inviteAcceptance, /callbackResolutionRequestRef/);
+  assert.match(inviteAcceptance, /maySettleInviteCallbackResolution\(\{/);
   assert.match(inviteAcceptance, /setCallbackResolution\("failed"\)/);
   assert.match(inviteAcceptance, /operation: "resolve_initial_callback"/);
   assert.match(inviteAcceptance, /invite\.resolution\.errorTitle/);
   assert.match(inviteAcceptance, /actionLabel=\{t\("common\.retry"\)\}/);
   assert.match(inviteAcceptance, /onAction=\{\(\) => void resolveInitialCallback\(\)\}/);
   assert.match(catalog, /"invite\.resolution\.retryAccessibility"/);
+});
+
+test("failed invite callback resolution keeps the existing return-to-sign-in action", () => {
+  assert.match(failedResolutionState, /title=\{t\("invite\.action\.backToLogin"\)\}/);
+  assert.match(failedResolutionState, /onPress=\{\(\) => router\.replace\("\/login"\)\}/);
+});
+
+test("consumed live invite callbacks prevent stale initial lookup retries", () => {
+  assert.match(
+    inviteAcceptance,
+    /const resolveInitialCallback = useCallback\(async \(\) => \{\s*if \(consumedCallbackRef\.current\) return;\s*const request = \+\+callbackResolutionRequestRef\.current/
+  );
 });
 
 test("local and hosted Auth policy disables registration without disabling email login", () => {
