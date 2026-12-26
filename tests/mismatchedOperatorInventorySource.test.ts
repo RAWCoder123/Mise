@@ -28,7 +28,8 @@ function input(overrides: Partial<InventoryEventInput> = {}): InventoryEventInpu
     effectiveAt: "2026-07-26T10:00:00.000Z",
     source: "operator_waste",
     sourceReference: null,
-    reasonCode: null,
+    // Soft-seq recon: tip waste-reason evidence requires an allowlisted reason.
+    reasonCode: "spoilage",
     clientEventId: "device-event-1",
     idempotencyKey: "operator_waste:device-event-1",
     supersedesEventId: null,

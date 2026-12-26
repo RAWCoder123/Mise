@@ -58,10 +58,13 @@ test("domain rejects receipt sources outside the production write-path allowlist
     assert.equal(forged.reason, "unsupported_receipt_source");
   }
 
+  // Soft-seq recon with mismatched operator_* guard: case variants of
+  // operator_receipt settle as mismatched_operator_source before the receipt
+  // allowlist. Non-operator forgeries still hit the allowlist.
   const mixedCase = accept(input({ source: "Operator_Receipt" }));
   assert.equal(mixedCase.status, "rejected");
   if (mixedCase.status === "rejected") {
-    assert.equal(mixedCase.reason, "unsupported_receipt_source");
+    assert.equal(mixedCase.reason, "mismatched_operator_source");
   }
 
   const manual = accept(input({ source: "manual" }));

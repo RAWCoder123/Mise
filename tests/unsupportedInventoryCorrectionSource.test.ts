@@ -58,10 +58,13 @@ test("domain rejects correction sources outside the production write-path allowl
     assert.equal(forged.reason, "unsupported_correction_source");
   }
 
+  // Soft-seq recon with mismatched operator_* guard: case variants and
+  // cross-typed operator_* labels settle as mismatched_operator_source before
+  // the correction allowlist. Non-operator forgeries still hit the allowlist.
   const mixedCase = accept(input({ source: "Operator_Correction" }));
   assert.equal(mixedCase.status, "rejected");
   if (mixedCase.status === "rejected") {
-    assert.equal(mixedCase.reason, "unsupported_correction_source");
+    assert.equal(mixedCase.reason, "mismatched_operator_source");
   }
 
   const demo = accept(input({ source: "demo_correction" }));
@@ -73,7 +76,7 @@ test("domain rejects correction sources outside the production write-path allowl
   const mismatchedOperator = accept(input({ source: "operator_waste" }));
   assert.equal(mismatchedOperator.status, "rejected");
   if (mismatchedOperator.status === "rejected") {
-    assert.equal(mismatchedOperator.reason, "unsupported_correction_source");
+    assert.equal(mismatchedOperator.reason, "mismatched_operator_source");
   }
 });
 

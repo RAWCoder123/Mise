@@ -159,9 +159,10 @@ test("rejects zero-quantity movements while allowing zero counts, stockouts, and
       candidate: input({
         eventType,
         quantity: 0,
-        // Corrections must use the production write-path label or the allowlist
-        // rejects before the zero-quantity guard under test.
-        ...(eventType === "correction" ? { source: "operator_correction" as const } : {}),
+        // Soft-seq recon: operator_* sources must match event_type, and
+        // corrections must use the production write-path label, or earlier
+        // guards reject before the zero-quantity check under test.
+        source: `operator_${eventType}`,
         clientEventId: `zero-${eventType}`,
         idempotencyKey: `zero-${eventType}`
       }),
@@ -193,6 +194,8 @@ test("rejects zero-quantity movements while allowing zero counts, stockouts, and
     candidate: input({
       eventType: "stockout",
       quantity: 0,
+      // Soft-seq recon: operator_* source must match stockout event type.
+      source: "operator_stockout",
       clientEventId: "zero-stockout",
       idempotencyKey: "zero-stockout"
     }),
@@ -449,6 +452,8 @@ test("projects counts, receipts, usage, waste, and corrections in server sequenc
     input({
       eventType: "usage",
       quantity: 400,
+      // Soft-seq recon: operator_* source must match usage event type.
+      source: "operator_usage",
       clientEventId: "usage-1",
       idempotencyKey: "usage-1"
     }),
@@ -518,7 +523,12 @@ test("rejects quantity with more than 6 decimal places", () => {
 test("rejects signed quantity with more than 6 decimal places", () => {
   const result = acceptInventoryEvent({
     existingEvents: [],
-    candidate: input({ eventType: "adjustment", quantity: -1.0000001 }),
+    candidate: input({
+      eventType: "adjustment",
+      quantity: -1.0000001,
+      // Soft-seq recon: operator_* source must match adjustment event type.
+      source: "operator_adjustment"
+    }),
     authority: { id: "event-1", actorUserId: "user-1", recordedAt: "2026-07-26T10:00:00.000Z" }
   });
   assert.equal(result.status, "rejected");

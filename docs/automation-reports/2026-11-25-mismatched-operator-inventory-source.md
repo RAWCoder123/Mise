@@ -25,3 +25,8 @@ on-hand, and present the wrong write-path provenance in Activity / history.
 
 Orthogonal to #1259–#1263 (provenance / allowlist / mise / evidence / count-session)
 and purchase-line #1238/#1250–#1258. Does not invent MOQ, lead time, or expiration.
+
+
+## Soft-seq (2026-12-26 21:00Z)
+
+Restacked onto tip #1843 as soft-seq ready cut; migration stamped `20261210890000`. See `2026-12-26-mismatched-operator-inventory-source-soft-seq-ready.md`.
