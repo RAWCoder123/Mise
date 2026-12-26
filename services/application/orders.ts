@@ -256,7 +256,7 @@ export async function fetchOrderAutomationAssessment(
 }
 
 export async function fetchEmailConnectionState(restaurantId: string) {
-  return repository.fetchEmailConnectionState(restaurantId);
+  return repository.fetchEmailConnectionState(requireWorkflowId(restaurantId, "restaurant"));
 }
 
 export async function connectRestaurantGmail(restaurantId: string): Promise<GmailConnectionWorkflowResult> {

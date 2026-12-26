@@ -50,6 +50,20 @@ test("operational screens reject late requests and render only active-restaurant
   assert.match(screens.team, /hubReady\s*\?\s*members\s*:\s*\[\]/);
   assert.match(screens.suppliers, /hubReady\s*\?\s*entries\s*:\s*\[\]/);
   assert.match(screens.gmail, /hubReady\s*\?\s*connection\s*:\s*null/);
+  assert.match(screens.gmail, /hubUnavailable\s*\?\s*"unavailable"/);
+  assert.match(screens.gmail, /actionLabel=\{t\("common\.retry"\)\}/);
+  assert.match(screens.gmail, /presentRestaurantScopedHubActionsEditable/);
+  assert.match(
+    screens.gmail,
+    /useEffect\(\(\) => \{\s*presentedRestaurantIdRef\.current = null;[^}]*setPendingGmailReturn\(null\);[^}]*\}, \[restaurant\?\.id\]\);/,
+    "a restaurant switch clears the pending Gmail return"
+  );
+  assert.match(
+    screens.gmail,
+    /if \(claim\?\.value\.result === result\) \{\s*if \(claim\.retired \|\| claim\.value\.restaurantId !== restaurant\.id\) \{[\s\S]*?consumeTerminalGmailReturn\(\);\s*void load\(true\);\s*\}\s*return;/,
+    "a query claimed by a retired scope must trigger only a normal status read, even after A→B→A"
+  );
+  assert.match(screens.gmail, /pendingGmailReturn\?\.restaurantId === restaurant\?\.id/);
   assert.match(screens.inventoryDetail, /hubReady\s*\?\s*outlook\s*:\s*null/);
   assert.match(screens.orderDetail, /hubReady\s*\?\s*order\s*:\s*null/);
   assert.match(screens.autonomy, /hubReady\s*\?\s*rules\s*:\s*\[\]/);
@@ -64,6 +78,84 @@ test("operational screens reject late requests and render only active-restaurant
   assert.match(
     source("services/presentation/hubLoadState.ts"),
     /if \(input\.loadError\) return "error";\s*if \(input\.loadedRestaurantId === input\.restaurantId\) return "ready";/
+  );
+});
+
+test("Gmail action cleanup is scoped to the restaurant and action that started it", () => {
+  const gmail = source("app/settings/gmail.tsx");
+
+  assert.match(
+    gmail,
+    /requestIdRef\.current \+= 1;\s*actionGenerationRef\.current \+= 1;\s*actionLockRef\.current = null;/,
+    "a restaurant reset retires every running action"
+  );
+  for (const action of ["connect", "disconnect"]) {
+    const start = gmail.indexOf(`async function ${action}() {`);
+    assert.notEqual(start, -1, `${action} action is missing`);
+    const body = gmail.slice(start, gmail.indexOf("\n  }\n", start));
+    assert.match(
+      body,
+      new RegExp(`const restaurantId = restaurant\\.id;\\s*const actionGeneration = \\+\\+actionGenerationRef\\.current;\\s*actionLockRef\\.current = "${action}";`),
+      `${action} must capture its restaurant and generation before locking`
+    );
+    assert.match(
+      body,
+      /finally \{\s*if \(isCurrentAction\(restaurantId, actionGeneration\)\) \{\s*actionLockRef\.current = null;\s*setBusyAction\(null\);\s*\}\s*\}/,
+      `${action} may release only its own lock and busy state`
+    );
+    assert.equal(body.match(/actionLockRef\.current = null/g)?.length, 1, `${action} has one guarded release`);
+    assert.equal(body.match(/setBusyAction\(null\)/g)?.length, 1, `${action} has one guarded busy reset`);
+  }
+  assert.match(
+    gmail,
+    /const lifecycleRefs = \{ requestId: requestIdRef, actionLock: actionLockRef, actionGeneration: actionGenerationRef \};/
+  );
+  assert.match(
+    gmail,
+    /async function refresh\(\) \{\s*if \(!restaurant\) return;\s*await runGmailRefresh\(lifecycleRefs, setBusyAction, \(refreshGeneration\) => \{\s*setNotice\(null\);\s*return load\(false, \{ refreshGeneration \}\);\s*\}\);\s*\}/,
+    "refresh locks and releases only through its production transition"
+  );
+});
+
+test("Gmail connect and disconnect discard late results from a retired action", () => {
+  const gmail = source("app/settings/gmail.tsx");
+  const guard = "if \\(!isCurrentAction\\(restaurantId, actionGeneration\\)\\) return;";
+
+  assert.match(
+    gmail,
+    /function isCurrentAction\(restaurantId: string, generation: number\) \{\s*return isGmailActionCurrent\(\s*\{ restaurantId, generation \},\s*\{ restaurantId: activeRestaurantIdRef\.current, generation: actionGenerationRef\.current \}\s*\);\s*\}/,
+    "the screen compares the captured action against the live restaurant and generation"
+  );
+
+  for (const [action, awaitCount] of [["connect", 3], ["disconnect", 1]] as const) {
+    const start = gmail.indexOf(`async function ${action}() {`);
+    assert.notEqual(start, -1, `${action} action is missing`);
+    const body = gmail.slice(start, gmail.indexOf("\n  }\n", start));
+
+    assert.equal(body.match(/\bawait\b/g)?.length, awaitCount, `${action} await count changed`);
+    assert.equal(
+      body.match(new RegExp(`await [^;]+;\\s*${guard}`, "g"))?.length,
+      awaitCount,
+      `${action} must re-check the action immediately after every await`
+    );
+    assert.match(
+      body,
+      new RegExp(`\\} catch \\(\\w+\\) \\{\\s*${guard}\\s*setNotice\\(`),
+      `${action} may raise a failure notice only for its own action`
+    );
+    assert.doesNotMatch(
+      body,
+      /activeRestaurantIdRef/,
+      `${action} must not fall back to a restaurant-only check`
+    );
+  }
+
+  assert.match(
+    gmail,
+    new RegExp(
+      `await Linking\\.canOpenURL\\(result\\.authorizationUrl\\);\\s*${guard}[\\s\\S]*?await Linking\\.openURL\\(result\\.authorizationUrl\\);`
+    ),
+    "a switched-away connect must not open stale authorization"
   );
 });
 
