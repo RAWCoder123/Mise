@@ -55,8 +55,11 @@ export default function RootLayout() {
               <Stack.Screen name="more/daily-report" />
               <Stack.Screen name="more/daily-brief" />
               <Stack.Screen name="more/waste" />
+              <Stack.Screen name="more/purchase-line-entry" />
+              <Stack.Screen name="more/purchase-line-correction" />
               <Stack.Screen name="more/activity" />
               <Stack.Screen name="more/restaurant-memory" />
+              <Stack.Screen name="more/pos-depletion" />
               <Stack.Screen name="settings/pos" />
               <Stack.Screen name="settings/pos-mappings" />
               <Stack.Screen name="settings/recipes" />
