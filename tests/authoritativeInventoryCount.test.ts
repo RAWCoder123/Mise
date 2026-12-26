@@ -463,7 +463,7 @@ test("count evidence anchors the projected on-hand a screen reads", () => {
   assert.equal(yesterdayCount.countEvidence, "verified_count");
   assert.equal(yesterdayCount.isTemporallyAuthoritative, true);
 
-  // Count today: the counter already saw the morning's sales.
+  // Count today without sold_at: date-only sales stay unattributed.
   const middayCount = buildInventoryPrediction(
     countedItem,
     sales,
@@ -479,6 +479,37 @@ test("count evidence anchors the projected on-hand a screen reads", () => {
   assert.equal(middayCount.isTemporallyAuthoritative, false);
   // Demand memory still sees the real sales, so coverage is not silently inflated.
   assert.ok(middayCount.averageDailyUsage > 0);
+
+  // Count today with sold_at: only post-count sales deplete the baseline.
+  const timedSales: PosSale[] = [
+    {
+      ...sales[0]!,
+      id: "sale-morning-timed",
+      source_record_id: "pos-morning",
+      quantity_sold: 4,
+      sold_at: "2026-08-17T11:00:00.000Z"
+    },
+    {
+      ...sales[0]!,
+      id: "sale-afternoon-timed",
+      source_record_id: "pos-afternoon",
+      quantity_sold: 6,
+      sold_at: "2026-08-17T15:00:00.000Z"
+    }
+  ];
+  const middayTimed = buildInventoryPrediction(
+    countedItem,
+    timedSales,
+    mappings,
+    operatingDate,
+    undefined,
+    undefined,
+    evidenceFor([countEvent("2026-08-17T13:00:00.000Z", 10)], { item: countedItem })
+  );
+  assert.equal(middayTimed.todayDepletion, 3); // 6 sales * 0.5 lb
+  assert.equal(middayTimed.projectedQuantity, 7);
+  assert.equal(middayTimed.unattributedTodayDepletion, 2); // 4 morning * 0.5
+  assert.equal(middayTimed.isTemporallyAuthoritative, false);
 
   // No verified count: the projection is labeled unverified even though
   // `last_updated` was touched moments ago.
@@ -529,8 +560,31 @@ test("server-shared signals anchor depletion and unsuppression to verified count
     ...snapshotBase,
     inventoryLedgerEvents: [countEvent("2026-08-17T13:00:00.000Z", 12)]
   });
-  // 12 counted at 13:00 stays 12; the morning's 4 lb is not subtracted again.
+  // 12 counted at 13:00 stays 12; date-only same-day sales are not subtracted again.
   assert.equal(lowStockProjectedQuantity(middayCounted.insights), 12);
+
+  const middayTimed = calculateOperationalSignals({
+    ...snapshotBase,
+    sales: [
+      {
+        restaurant_id: restaurantA,
+        sale_date: operatingDate,
+        item_name: "Chicken bowl",
+        quantity_sold: 4,
+        sold_at: "2026-08-17T11:00:00.000Z"
+      },
+      {
+        restaurant_id: restaurantA,
+        sale_date: operatingDate,
+        item_name: "Chicken bowl",
+        quantity_sold: 6,
+        sold_at: "2026-08-17T15:00:00.000Z"
+      }
+    ],
+    inventoryLedgerEvents: [countEvent("2026-08-17T13:00:00.000Z", 12)]
+  });
+  // Afternoon 6 * 0.5 lb depletes the midday count; morning stays unattributed.
+  assert.equal(lowStockProjectedQuantity(middayTimed.insights), 9);
 
   const countedYesterday = calculateOperationalSignals({
     ...snapshotBase,
@@ -936,19 +990,24 @@ test("the ledger refuses to append future-dated count evidence", () => {
   });
   assert.equal(current.status, "accepted");
 
-  // Non-count evidence keeps its existing behavior; this change is count-scoped.
+  // Non-count ledger rows share the same clock-skew guard: future receipts must
+  // not project into on-hand ahead of the server clock.
+  // Use an ordinary operator source — receipts outside {operator_receipt,
+  // supplier_delivery} are rejected by the receipt-source allowlist first.
   const futureReceipt = acceptInventoryEvent({
     existingEvents: [],
     candidate: {
       ...base,
       eventType: "receipt",
+      source: "operator_receipt",
       effectiveAt: "2026-08-24T08:00:00.000Z",
       clientEventId: "client-receipt-1",
       idempotencyKey: "idem-receipt-1"
     },
     authority
   });
-  assert.equal(futureReceipt.status, "accepted");
+  assert.equal(futureReceipt.status, "rejected");
+  assert.equal("reason" in futureReceipt ? futureReceipt.reason : null, "future_dated_event");
 });
 
 test("a current-time count approval still produces usable authoritative evidence", () => {
@@ -1032,6 +1091,39 @@ test("the planning snapshot and ledger trigger both exclude future-dated counts"
   assert.doesNotMatch(triggerMigration, /^\s*alter\s+table\s/im);
   // The pre-existing append-only guard is left in place.
   assert.doesNotMatch(triggerMigration, /reject_inventory_event_mutation/i);
+});
+
+test("the broadened ledger trigger rejects future-dated events of every type", () => {
+  const broadenedMigration = readFileSync(
+    "supabase/migrations/20261110210000_reject_future_dated_inventory_events.sql",
+    "utf8"
+  );
+
+  assert.match(
+    broadenedMigration,
+    /create\s+or\s+replace\s+function\s+private\.reject_future_dated_inventory_event/i
+  );
+  assert.match(broadenedMigration, /security\s+invoker[\s\S]*set\s+search_path\s*=\s*''/i);
+  // No event_type filter — every inventory_events row is guarded.
+  assert.match(
+    broadenedMigration,
+    /if\s+new\.effective_at\s*>\s*clock_timestamp\(\)\s*\+\s*interval\s*'2 minutes'/i
+  );
+  assert.doesNotMatch(
+    broadenedMigration,
+    /if\s+new\.event_type\s*=\s*'count'\s*\n\s*and\s+new\.effective_at/i
+  );
+  assert.match(
+    broadenedMigration,
+    /create\s+trigger\s+reject_future_dated_inventory_event[\s\S]*before\s+insert\s+on\s+public\.inventory_events/i
+  );
+  assert.match(
+    broadenedMigration,
+    /Inventory ledger events cannot be effective in the future/i
+  );
+  assert.doesNotMatch(broadenedMigration, /^\s*(grant|revoke)\s/im);
+  assert.doesNotMatch(broadenedMigration, /^\s*(create|drop)\s+policy\s/im);
+  assert.doesNotMatch(broadenedMigration, /^\s*alter\s+table\s/im);
 });
 
 test("a future ledger movement cannot inflate projected inventory", () => {
@@ -1725,7 +1817,10 @@ test("the ledger boundary migration retains history and only narrows the project
   // Demo mode mirrors the same boundary so both paths agree.
   const demoRepository = readFileSync("services/repositories/demoRepository.ts", "utf8");
   assert.match(demoRepository, /function inventoryEventMovesProjection/);
-  assert.match(demoRepository, /if \(projectionApplied\) \{\n\s*item\.current_quantity = projectedQuantity;/);
+  assert.match(
+    demoRepository,
+    /if \(projectionApplied\) \{[\s\S]*?item\.current_quantity = projectedQuantity;/
+  );
 });
 
 // ---------------------------------------------------------------------------
