@@ -27,6 +27,8 @@ cannot be compared for Activity / station-transfer analysis. The production
 - Does not create `storage_locations` or enforce FK membership
 - Tip zero-quantity suite stamps distinct UUID from/to location ids on its
   accepted transfer fixture for Alone-OK with this tip
+- Tip `inventoryLedger` domain test stamps the same provenance on its accepted
+  zero-quantity transfer for Alone-OK with this tip
 - pgTAP plan derived from assertion call sites
 
 ## Soft-seq
@@ -62,8 +64,14 @@ waste / supplier-delivery guards.
 ## Verification
 
 - Assertion call sites from source: TS `assert.*` **42**; pgTAP plan **9**
-- focused suite — pending in this invent commit; recorded after gates
-- `npm run supabase:test` — not run (Docker typically unavailable)
+- focused suite — **12/12** passed (transfer-location + zero-quantity migration);
+  tip `inventoryLedger` zero-quantity transfer fixture stamped for Alone-OK
+- `npm test` — **1356** total / **1356** pass / **0** fail / **0** cancelled
+  after Alone-OK ledger stamp (pre-stamp: 1 fail on bare zero-quantity transfer
+  accept)
+- `npm run typecheck` — passed
+- `npm run design:static` / `security:static` / `security:backend` — passed
+- `npm run supabase:test` — not run (Docker unavailable)
 
 ## Close when merged
 
