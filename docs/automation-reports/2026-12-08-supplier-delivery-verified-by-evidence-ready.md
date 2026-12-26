@@ -3,7 +3,10 @@
 Date: 2026-12-08  
 Baseline: `origin/main` @ `78da7376`  
 Branch: `cursor/mise-supplier-delivery-verified-by-evidence-ready`  
-Ready re-cut of draft **#1297**
+Ready re-cut of draft **#1297**  
+**Superseded by soft-seq ready cut** on
+`cursor/mise-supplier-delivery-verified-by-evidence-soft-seq-ready`
+(stacked on tip #1823). Do not also merge this alone-OK tip.
 
 ## Gap
 
@@ -19,8 +22,10 @@ is already revoked; service_role / direct INSERT paths still reach the table.
 - Domain helper `validateSupplierDeliveryVerifiedByEvidence`
   (`missing_verified_by`)
 - Additive migration
-  `20261208230000_supplier_delivery_verified_by_evidence.sql`
-  (forward-dated past `20261208220000` autonomy-rule created_by tip)
+  `20261210690000_supplier_delivery_verified_by_evidence.sql`
+  (soft-seq renamed past tip mise_actions decision actor evidence
+  `20261210680000`; originally `20261208230000` past `20261208220000`
+  autonomy-rule created_by tip)
 - BEFORE INSERT tip only — intentionally **no** NOT NULL / CHECK restore
   (preserves account-deletion anonymization UPDATEs)
 - Does not rewrite `record_supplier_delivery`

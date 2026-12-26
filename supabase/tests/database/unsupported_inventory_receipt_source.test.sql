@@ -136,12 +136,15 @@ insert into public.supplier_orders (
   current_date + 1
 );
 
+-- Soft-seq with supplier delivery verified_by evidence (#1643 / soft-seq ready):
+-- tip fixtures must carry verified_by so INSERT stays attributable under the tip.
 insert into public.supplier_deliveries (
-  id, restaurant_id, supplier_order_id, status, received_at,
+  id, restaurant_id, supplier_order_id, status, received_at, verified_by,
   client_delivery_id, idempotency_key
 ) values (
   'e0000000-0000-4000-8000-000000000030', 'e0000000-0000-4000-8000-000000000001',
   'e0000000-0000-4000-8000-000000000020', 'received', now(),
+  'e1111111-1111-4111-8111-111111111111',
   'client-delivery-allowlist', 'idem-delivery-allowlist'
 );
 

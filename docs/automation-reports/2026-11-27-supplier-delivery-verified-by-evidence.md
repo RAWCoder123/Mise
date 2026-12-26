@@ -2,7 +2,10 @@
 
 Date: 2026-11-27  
 Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-supplier-delivery-verified-by-evidence-main`
+Branch: `cursor/mise-supplier-delivery-verified-by-evidence-main`  
+**Superseded by soft-seq ready cut** on
+`cursor/mise-supplier-delivery-verified-by-evidence-soft-seq-ready`
+(stacked on tip #1823). Do not also merge this alone-OK tip.
 
 ## Gap
 
