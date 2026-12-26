@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateRestaurantMemoryDecisionActorEvidence } from "../services/domain/restaurantMemoryDecisionActorEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261208090000_restaurant_memory_decision_actor_evidence.sql";
+  "supabase/migrations/20261210830000_restaurant_memory_decision_actor_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/restaurant_memory_decision_actor_evidence.test.sql",
