@@ -13,7 +13,7 @@ import {
 } from "../services/domain/inventoryTransferLocationEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261126050000_inventory_transfer_location_evidence.sql";
+  "supabase/migrations/20261210870000_inventory_transfer_location_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/inventory_transfer_location_evidence.test.sql",

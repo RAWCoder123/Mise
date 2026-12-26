@@ -147,7 +147,12 @@ select ok(
     'a0000000-0000-4000-8000-000000000001',
     'a0000000-0000-4000-8000-000000000011',
     'transfer', 0, 'g', now() - interval '1 hour', 'transfer_inventory',
-    'zero-qty-transfer-0', 'zero-qty-transfer-0'
+    'zero-qty-transfer-0', 'zero-qty-transfer-0',
+    null, null, null,
+    jsonb_build_object(
+      'from_storage_location_id', 'a2222222-2222-4222-8222-222222222221',
+      'to_storage_location_id', 'a3333333-3333-4333-8333-333333333331'
+    )
   )).id is not null,
   'a station transfer quantity-0 ledger row remains accepted'
 );
