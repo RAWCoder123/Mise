@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateRestaurantMemoryDecisionTimeEvidence } from "../services/domain/restaurantMemoryDecisionTimeEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261208100000_restaurant_memory_decision_time_evidence.sql";
+  "supabase/migrations/20261210820000_restaurant_memory_decision_time_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/restaurant_memory_decision_time_evidence.test.sql",
@@ -147,4 +147,10 @@ test("pgTAP plan equals assertion call sites and covers null decision time plus 
   assert.match(pgTap, /INSERT-only tip/);
   assert.match(pgTap, /delete from auth\.users/);
   assert.match(pgTap, /pg_temp\.error_of/);
+  // Null corrected_at reject stamps corrected_by for Alone-OK with companion
+  // actor tip (#1629) when both BEFORE INSERT tips are stacked.
+  assert.match(
+    pgTap,
+    /null corrected_at probe[\s\S]*'b1111111-1111-4111-8111-11111111111b',\s*null/
+  );
 });

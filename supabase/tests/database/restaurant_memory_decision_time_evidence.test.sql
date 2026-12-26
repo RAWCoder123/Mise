@@ -40,11 +40,13 @@ select is(
   pg_temp.error_of($sql$
     insert into public.restaurant_memories (
       restaurant_id, memory_type, statement, evidence, confidence,
-      first_observed_at, last_updated_at, scope, source, status, dedupe_key
+      first_observed_at, last_updated_at, scope, source, status,
+      corrected_by, corrected_at, dedupe_key
     ) values (
       'b0000000-0000-4000-8000-00000000000b',
       'waste_pattern', 'null corrected_at probe', '[]'::jsonb, 0.5,
       now(), now(), 'restaurant', 'operator_decision', 'corrected',
+      'b1111111-1111-4111-8111-11111111111b', null,
       'memory-decision-time-null-corrected'
     )
   $sql$),
@@ -56,11 +58,13 @@ select is(
   pg_temp.error_of($sql$
     insert into public.restaurant_memories (
       restaurant_id, memory_type, statement, evidence, confidence,
-      first_observed_at, last_updated_at, scope, source, status, dedupe_key
+      first_observed_at, last_updated_at, scope, source, status,
+      corrected_by, corrected_at, dedupe_key
     ) values (
       'b0000000-0000-4000-8000-00000000000b',
       'waste_pattern', 'null dismissed_at probe', '[]'::jsonb, 0.5,
       now(), now(), 'restaurant', 'operator_decision', 'dismissed',
+      'b1111111-1111-4111-8111-11111111111b', null,
       'memory-decision-time-null-dismissed'
     )
   $sql$),
