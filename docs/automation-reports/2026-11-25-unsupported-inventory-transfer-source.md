@@ -2,7 +2,10 @@
 
 Date: 2026-11-25  
 Baseline: `origin/main` @ `78da7376`  
-Branch: `cursor/mise-transfer-source-allowlist-main`
+Branch: `cursor/mise-transfer-source-allowlist-main`  
+Soft-seq ready (2026-12-26): see
+`2026-12-26-unsupported-inventory-transfer-source-soft-seq-ready.md`
+(supersedes main-tip #1553 when that soft-seq PR merges).
 
 ## Gap
 

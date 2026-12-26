@@ -56,14 +56,24 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', 'f1111111-1111-4111-8111-111111111115', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
 
+-- Soft-seq recon: tip enforce_transfer_event_invariants requires quantity 0 and
+-- tip transfer-location evidence requires distinct UUID from/to ids before this
+-- allowlist can observe the forged source. Stamp both so the expected error is
+-- the transfer-source message rather than quantity/location failures.
+
 select is(
   pg_temp.error_of($sql$
     select public.record_inventory_event(
       'f0000000-0000-4000-8000-000000000005',
       'f0000000-0000-4000-8000-000000000051',
-      'transfer', 100, 'g', now(), 'manual',
+      'transfer', 0, 'g', now(), 'manual',
       'client-transfer-forged-1', 'idem-transfer-forged-1',
-      null, null, null, '{}'::jsonb
+      null, 'station_transfer', null,
+      jsonb_build_object(
+        'from_storage_location_id', 'f2222222-2222-4222-8222-222222222221',
+        'to_storage_location_id', 'f3333333-3333-4333-8333-333333333331',
+        'quantity_moved', 2
+      )
     )
   $sql$),
   'Inventory transfer source must be transfer_inventory',
@@ -75,9 +85,14 @@ select is(
     select public.record_inventory_event(
       'f0000000-0000-4000-8000-000000000005',
       'f0000000-0000-4000-8000-000000000051',
-      'transfer', 50, 'g', now(), 'Transfer_Inventory',
+      'transfer', 0, 'g', now(), 'Transfer_Inventory',
       'client-transfer-forged-2', 'idem-transfer-forged-2',
-      null, null, null, '{}'::jsonb
+      null, 'station_transfer', null,
+      jsonb_build_object(
+        'from_storage_location_id', 'f2222222-2222-4222-8222-222222222221',
+        'to_storage_location_id', 'f3333333-3333-4333-8333-333333333331',
+        'quantity_moved', 2
+      )
     )
   $sql$),
   'Inventory transfer source must be transfer_inventory',
@@ -89,9 +104,14 @@ select is(
     select public.record_inventory_event(
       'f0000000-0000-4000-8000-000000000005',
       'f0000000-0000-4000-8000-000000000051',
-      'transfer', 25, 'g', now(), 'demo_transfer',
+      'transfer', 0, 'g', now(), 'demo_transfer',
       'client-transfer-forged-3', 'idem-transfer-forged-3',
-      null, null, null, '{}'::jsonb
+      null, 'station_transfer', null,
+      jsonb_build_object(
+        'from_storage_location_id', 'f2222222-2222-4222-8222-222222222221',
+        'to_storage_location_id', 'f3333333-3333-4333-8333-333333333331',
+        'quantity_moved', 2
+      )
     )
   $sql$),
   'Inventory transfer source must be transfer_inventory',
@@ -105,7 +125,12 @@ select is(
       'f0000000-0000-4000-8000-000000000051',
       'transfer', 0, 'g', now(), 'transfer_inventory',
       'client-transfer-ok-1', 'idem-transfer-ok-1',
-      null, null, null, '{}'::jsonb
+      null, 'station_transfer', null,
+      jsonb_build_object(
+        'from_storage_location_id', 'f2222222-2222-4222-8222-222222222221',
+        'to_storage_location_id', 'f3333333-3333-4333-8333-333333333331',
+        'quantity_moved', 2
+      )
     )
   $sql$),
   null,
@@ -139,13 +164,20 @@ select is(
   pg_temp.error_of($sql$
     insert into public.inventory_events (
       restaurant_id, inventory_item_id, event_type, quantity, canonical_unit,
-      effective_at, actor_user_id, source, client_event_id, idempotency_key
+      effective_at, actor_user_id, source, client_event_id, idempotency_key,
+      reason_code, metadata
     ) values (
       'f0000000-0000-4000-8000-000000000005',
       'f0000000-0000-4000-8000-000000000051',
-      'transfer', 50, 'g', now(),
+      'transfer', 0, 'g', now(),
       'f1111111-1111-4111-8111-111111111115',
-      'manual', 'fixture-manual-transfer-blocked-1', 'fixture-manual-transfer-blocked-1'
+      'manual', 'fixture-manual-transfer-blocked-1', 'fixture-manual-transfer-blocked-1',
+      'station_transfer',
+      jsonb_build_object(
+        'from_storage_location_id', 'f2222222-2222-4222-8222-222222222221',
+        'to_storage_location_id', 'f3333333-3333-4333-8333-333333333331',
+        'quantity_moved', 2
+      )
     )
   $sql$),
   'Inventory transfer source must be transfer_inventory',

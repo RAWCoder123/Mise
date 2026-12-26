@@ -306,16 +306,18 @@ test("rejects inventory events effective more than 90 days before the accept clo
         quantity: eventType === "stockout" || eventType === "transfer" ? 0 : 100,
         effectiveAt: tooOldAt,
         // Counts require session provenance before far-past can be evaluated.
-        // Receipts/corrections must use production write-path labels or the
-        // allowlists reject before the far-past guard under test.
+        // Receipts/corrections/transfers must use production write-path labels
+        // or the allowlists reject before the far-past guard under test.
         source:
           eventType === "count"
             ? "approve_count_session"
-            : eventType === "receipt"
-              ? "operator_receipt"
-              : eventType === "correction"
-                ? "operator_correction"
-                : "receiving",
+            : eventType === "transfer"
+              ? "transfer_inventory"
+              : eventType === "receipt"
+                ? "operator_receipt"
+                : eventType === "correction"
+                  ? "operator_correction"
+                  : "receiving",
         clientEventId: `far-past-${eventType}`,
         idempotencyKey: `far-past-${eventType}`
       }),
