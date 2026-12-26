@@ -55,11 +55,14 @@ select has_function(
 select is(
   pg_temp.error_of($sql$
     insert into public.inventory_count_sessions (
-      restaurant_id, status, started_by, started_at, note
+      restaurant_id, status, started_by, started_at,
+      cancelled_by, cancelled_at, note
     ) values (
       'c0000000-0000-4000-8000-00000000000a',
       'cancelled',
       null,
+      now(),
+      'c1111111-1111-4111-8111-11111111111a',
       now(),
       'null starter probe'
     )
@@ -71,13 +74,15 @@ select is(
 select is(
   pg_temp.error_of($sql$
     insert into public.inventory_count_sessions (
-      id, restaurant_id, status, started_by, started_at, cancelled_at, note
+      id, restaurant_id, status, started_by, started_at,
+      cancelled_by, cancelled_at, note
     ) values (
       'c0000000-0000-4000-8000-0000000000aa',
       'c0000000-0000-4000-8000-00000000000a',
       'cancelled',
       'c1111111-1111-4111-8111-11111111111a',
       now(),
+      'c1111111-1111-4111-8111-11111111111a',
       now(),
       'attributed starter probe'
     )

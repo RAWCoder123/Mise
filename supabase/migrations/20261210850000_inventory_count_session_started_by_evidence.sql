@@ -18,6 +18,11 @@
 -- grants/revokes, tenant isolation, and RLS stay in place. Does not rewrite
 -- service_begin / submit / approve / cancel writers. History is never
 -- rewritten. Nothing is relaxed.
+-- Soft-seq onto tip #1839 (count-session workflow-actor evidence
+-- 20261210840000). Tip already has companion inventory_count_sessions BEFORE
+-- INSERT tips (approved submitter #1816 / submit-time #1817 / workflow-actor
+-- #1839) — Alone-OK as orthogonal fourth trigger on this table. Cancelled
+-- fixtures stamp cancelled_by / cancelled_at for Alone-OK with tip #1839.
 
 create or replace function private.enforce_inventory_count_session_started_by_evidence()
 returns trigger
