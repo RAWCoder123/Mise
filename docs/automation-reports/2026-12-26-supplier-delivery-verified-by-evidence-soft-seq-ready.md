@@ -46,10 +46,10 @@ Cherry-pick of `205a9e54` onto tip **#1823** was clean.
 ## Verification
 
 - Assertion call sites from source: TS `assert.*` **24**; pgTAP plan **8**
-- focused suite — pending
-- `npm test` — pending
-- `npm run typecheck` — pending
-- `npm run design:static` / `security:static` / `security:backend` — pending
+- focused suite — **4/4** passed
+- `npm test` — **1280** total / **1280** pass / **0** fail / **0** cancelled
+- `npm run typecheck` — passed
+- `npm run design:static` / `security:static` / `security:backend` — passed
 - `npm run supabase:test` — not run (Docker unavailable)
 
 ## Close when merged
