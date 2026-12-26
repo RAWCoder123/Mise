@@ -42,11 +42,11 @@ Cherry-pick of `a21cfa2e` onto tip **#1828** was clean.
 
 ## Verification
 
-- Assertion call sites from source: TS `assert.*` **TBD**; pgTAP plan **8**
-- focused suite — **TBD**
-- `npm test` — **TBD**
-- `npm run typecheck` — **TBD**
-- `npm run design:static` / `security:static` / `security:backend` — **TBD**
+- Assertion call sites from source: TS `assert.*` **23**; pgTAP plan **8**
+- focused suite — **4/4** passed
+- `npm test` — **1300** total / **1293** pass / **0** fail / **7** cancelled (inherited recalculationCycles)
+- `npm run typecheck` — passed
+- `npm run design:static` / `security:static` / `security:backend` — passed
 - `npm run supabase:test` — not run (Docker unavailable)
 
 ## Close when merged
