@@ -61,11 +61,12 @@ Cherry-pick of `9243f83c` onto tip **#1839** was clean.
 
 ## Verification
 
-- Assertion call sites from source: TS `assert.*` **36**; pgTAP plan **8**
+- Assertion call sites from source: TS `assert.*` **25**; pgTAP plan **8**
 - focused suite — **4/4** passed
-- `npm test` — pending recording in verification commit
-- `npm run typecheck` — pending recording in verification commit
-- `npm run design:static` / `security:static` / `security:backend` — pending
+- `npm test` — **1344** total / **1337** pass / **0** fail / **7** cancelled
+  (inherited `recalculationCycles` withTimeout parent cancellations)
+- `npm run typecheck` — passed
+- `npm run design:static` / `security:static` / `security:backend` — passed
 - `npm run supabase:test` — not run (Docker unavailable)
 
 ## Close when merged
