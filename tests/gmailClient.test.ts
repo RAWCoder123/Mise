@@ -245,13 +245,24 @@ test("Gmail focus yields the initial read to the return effect, even when focus 
   assert.match(focus, /\}, \[consumeTerminalGmailReturn, load, restaurant\?\.id\]\)/);
   assert.match(
     focus,
-    /if \(shouldDeferGmailRead\(\s*gmailReturnParamRef\.current,\s*returnReadInFlightRef\.current !== null,\s*returnReadOwnsFocusRef\.current\s*\)\) \{\s*consumeTerminalGmailReturn\(\);\s*return;\s*\}\s*void load\(presentedRestaurantIdRef\.current !== restaurant\?\.id\);/
+    /if \(shouldDeferGmailRead\(\s*gmailReturnParamRef\.current,\s*isGmailReturnReadInFlight\(returnReadGenerationRef\.current, requestIdRef\.current\),\s*returnReadOwnsFocusRef\.current\s*\)\) \{\s*consumeTerminalGmailReturn\(\);\s*return;\s*\}\s*void load\(presentedRestaurantIdRef\.current !== restaurant\?\.id\);/
   );
   assert.match(settings, /gmailReturnParamRef\.current = gmail;/);
   assert.match(
     settings,
-    /returnReadOwnsFocusRef\.current = navigation\.isFocused\(\);[\s\S]*?returnReadInFlightRef\.current = pendingReturn;[\s\S]*?if \(result === "connected"\) setLoadedRestaurantId\(null\);\s*void load\(false\)\.finally\(\(\) => \{\s*if \(returnReadInFlightRef\.current === pendingReturn\) returnReadInFlightRef\.current = null;/,
-    "the return effect claims its focus interval and read before loading; an old read cannot clear a newer claim"
+    /returnReadOwnsFocusRef\.current = navigation\.isFocused\(\);[\s\S]*?setClaimedReturnResult\(result\);[\s\S]*?if \(result === "connected"\) \{\s*setLoadedRestaurantId\(null\);\s*setHubLoadErrorRestaurantId\(null\);\s*\}\s*void load\(false, true\);/,
+    "the return effect claims its focus interval, drops old authority, and starts the read that owns the return"
+  );
+  const load = sourceBetween(settings, "const load = useCallback(", "}, [restaurant?.id]);");
+  assert.match(
+    load,
+    /const requestId = \+\+requestIdRef\.current;\s*if \(ownsGmailReturn\) returnReadGenerationRef\.current = requestId;[\s\S]*await fetchEmailConnectionState/,
+    "ownership is bound to the generation that decides whether the read is accepted"
+  );
+  assert.match(
+    load,
+    /returnReadGenerationRef\.current = releaseGmailReturnRead\(returnReadGenerationRef\.current, requestId\);/,
+    "an obsolete read can release only its own generation"
   );
   assert.match(
     settings,
@@ -260,7 +271,7 @@ test("Gmail focus yields the initial read to the return effect, even when focus 
   );
   assert.match(
     settings,
-    /if \(state === "active" && restaurant && !shouldDeferGmailRead\(\s*gmailReturnParamRef\.current,\s*returnReadInFlightRef\.current !== null\s*\)\) \{\s*void load\(false\);/,
+    /if \(state === "active" && restaurant && !shouldDeferGmailRead\(\s*gmailReturnParamRef\.current,\s*isGmailReturnReadInFlight\(returnReadGenerationRef\.current, requestIdRef\.current\)\s*\)\) \{\s*void load\(false\);/,
     "a foreground event cannot race the initial return read either"
   );
 });
@@ -279,8 +290,19 @@ test("Gmail clears only a terminal query for this focused route and keeps failed
   assert.match(resolve, /setPendingGmailReturn\(null\);\s*claim\.phase = "terminal";\s*consumeTerminalGmailReturn\(\);/);
   assert.match(
     settings,
-    /if \(!result\) \{\s*gmailReturnClaimRef\.current = null;\s*setPendingGmailReturn\(null\);\s*return;\s*\}/,
+    /if \(!result\) \{\s*gmailReturnClaimRef\.current = null;\s*setClaimedReturnResult\(undefined\);\s*setPendingGmailReturn\(null\);\s*return;\s*\}/,
     "observing the cleared query allows a future return with the same result"
+  );
+  assert.match(
+    settings,
+    /const returnAuthority = resolveGmailReturnAuthority\(\{\s*queryResult: restaurant \? parseGmailReturnResult\(gmail\) : undefined,\s*claimedResult: claimedReturnResult,[\s\S]*?const hubLoadState = returnAuthority\.loadState;/,
+    "render-time authority comes from the return boundary, not only from effects"
+  );
+  assert.match(resolve, /resolveGmailReturnVerification\(\{\s*\.\.\.returnAuthority,/);
+  assert.equal(
+    settings.match(/setClaimedReturnResult\(/g)?.length,
+    2,
+    "a restaurant switch must not forget the claim, or an abandoned query would verify forever"
   );
 });
 
@@ -296,7 +318,6 @@ test("Gmail unmount retires request, action, and return ownership without updati
     /actionGenerationRef\.current \+= 1;/,
     /actionLockRef\.current = false;/,
     /activeRestaurantIdRef\.current = null;/,
-    /returnReadInFlightRef\.current = null;/,
     /returnReadOwnsFocusRef\.current = false;/,
     /if \(gmailReturnClaimRef\.current\) gmailReturnClaimRef\.current\.retired = true;/
   ]) assert.match(cleanup, invalidation);

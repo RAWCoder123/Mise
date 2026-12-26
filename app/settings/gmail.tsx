@@ -21,8 +21,11 @@ import {
 } from "../../services/miseService";
 import {
   isGmailActionCurrent,
+  isGmailReturnReadInFlight,
   parseGmailReturnResult,
   presentGmailNotice,
+  releaseGmailReturnRead,
+  resolveGmailReturnAuthority,
   resolveGmailReturnVerification,
   retainGmailNoticeAfterLoad,
   shouldDeferGmailRead,
@@ -71,9 +74,11 @@ export default function GmailConnectionScreen() {
   const [notice, setNotice] = useState<GmailNotice | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [pendingGmailReturn, setPendingGmailReturn] = useState<PendingGmailReturn | null>(null);
+  // Render-visible mirror of the claim. It outlives the pending return and restaurant switches.
+  const [claimedReturnResult, setClaimedReturnResult] = useState<GmailReturnResult>(undefined);
   const gmailReturnParamRef = useRef(gmail);
   const gmailReturnClaimRef = useRef<GmailReturnClaim | null>(null);
-  const returnReadInFlightRef = useRef<PendingGmailReturn | null>(null);
+  const returnReadGenerationRef = useRef<number | null>(null);
   const returnReadOwnsFocusRef = useRef(false);
   // Loading presentation only. Verification clears `loadedRestaurantId`, not this.
   const presentedRestaurantIdRef = useRef<string | null>(null);
@@ -91,7 +96,6 @@ export default function GmailConnectionScreen() {
       actionGenerationRef.current += 1;
       actionLockRef.current = false;
       activeRestaurantIdRef.current = null;
-      returnReadInFlightRef.current = null;
       returnReadOwnsFocusRef.current = false;
       // Remember the still-present query on a switch, without letting it bind to the next scope.
       if (gmailReturnClaimRef.current) gmailReturnClaimRef.current.retired = true;
@@ -120,10 +124,11 @@ export default function GmailConnectionScreen() {
     router.setParams({ gmail: undefined });
   }, [navigation]);
 
-  const load = useCallback(async (showLoading = true) => {
+  const load = useCallback(async (showLoading = true, ownsGmailReturn = false) => {
     if (!restaurant || activeRestaurantIdRef.current !== restaurant.id) return;
     const restaurantId = restaurant.id;
     const requestId = ++requestIdRef.current;
+    if (ownsGmailReturn) returnReadGenerationRef.current = requestId;
     if (showLoading) setLoading(true);
     try {
       const nextConnection = await fetchEmailConnectionState(restaurantId);
@@ -152,6 +157,7 @@ export default function GmailConnectionScreen() {
       });
     } finally {
       if (requestId === requestIdRef.current && activeRestaurantIdRef.current === restaurantId) setLoading(false);
+      returnReadGenerationRef.current = releaseGmailReturnRead(returnReadGenerationRef.current, requestId);
     }
   }, [restaurant?.id]);
 
@@ -171,7 +177,7 @@ export default function GmailConnectionScreen() {
     useCallback(() => {
       if (shouldDeferGmailRead(
         gmailReturnParamRef.current,
-        returnReadInFlightRef.current !== null,
+        isGmailReturnReadInFlight(returnReadGenerationRef.current, requestIdRef.current),
         returnReadOwnsFocusRef.current
       )) {
         consumeTerminalGmailReturn();
@@ -185,7 +191,7 @@ export default function GmailConnectionScreen() {
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active" && restaurant && !shouldDeferGmailRead(
         gmailReturnParamRef.current,
-        returnReadInFlightRef.current !== null
+        isGmailReturnReadInFlight(returnReadGenerationRef.current, requestIdRef.current)
       )) {
         void load(false);
       }
@@ -197,6 +203,7 @@ export default function GmailConnectionScreen() {
     const result = parseGmailReturnResult(gmail);
     if (!result) {
       gmailReturnClaimRef.current = null;
+      setClaimedReturnResult(undefined);
       setPendingGmailReturn(null);
       return;
     }
@@ -218,14 +225,16 @@ export default function GmailConnectionScreen() {
     // Keep ownership through this focus interval even if Expo initializes its hook
     // after the return read and its query have both settled.
     returnReadOwnsFocusRef.current = navigation.isFocused();
-    returnReadInFlightRef.current = pendingReturn;
     setNotice(null);
+    setClaimedReturnResult(result);
     setPendingGmailReturn(pendingReturn);
-    // The return query is not authority: drop the retained read before the next render.
-    if (result === "connected") setLoadedRestaurantId(null);
-    void load(false).finally(() => {
-      if (returnReadInFlightRef.current === pendingReturn) returnReadInFlightRef.current = null;
-    });
+    // The return query is not authority: keep the retained read dropped once claimed.
+    // An error from an earlier read must not pre-empt this return's own verification.
+    if (result === "connected") {
+      setLoadedRestaurantId(null);
+      setHubLoadErrorRestaurantId(null);
+    }
+    void load(false, true);
   }, [consumeTerminalGmailReturn, gmail, load, navigation, restaurant?.id]);
 
   function goBackToSettings() {
@@ -246,7 +255,6 @@ export default function GmailConnectionScreen() {
   ) {
     // A read started during the mutation may still have the pre-mutation value.
     requestIdRef.current += 1;
-    returnReadInFlightRef.current = null;
     setConnection(nextConnection);
     setLoadedRestaurantId(restaurantId);
     presentedRestaurantIdRef.current = restaurantId;
@@ -375,11 +383,17 @@ export default function GmailConnectionScreen() {
   }
 
   const hubLoadError = hubLoadErrorRestaurantId === restaurant?.id;
-  const hubLoadState = resolveRestaurantScopedHubLoadState({
-    restaurantId: restaurant?.id,
-    loadedRestaurantId,
-    loadError: hubLoadError
+  const returnAuthority = resolveGmailReturnAuthority({
+    queryResult: restaurant ? parseGmailReturnResult(gmail) : undefined,
+    claimedResult: claimedReturnResult,
+    pendingResult: pendingGmailReturn?.restaurantId === restaurant?.id ? pendingGmailReturn?.result : undefined,
+    loadState: resolveRestaurantScopedHubLoadState({
+      restaurantId: restaurant?.id,
+      loadedRestaurantId,
+      loadError: hubLoadError
+    })
   });
+  const hubLoadState = returnAuthority.loadState;
   const hubReady = hubLoadState === "ready";
   const hubUnavailable = hubLoadState === "error";
   const mutationAllowed = canManageConnection && hubReady;
@@ -412,10 +426,7 @@ export default function GmailConnectionScreen() {
       ? formatDate(visibleConnection.last_verified_at, { dateStyle: "medium", timeStyle: "short" })
       : t("settings.gmail.detail.notVerified");
   const gmailReturnVerification = resolveGmailReturnVerification({
-    result: pendingGmailReturn?.restaurantId === restaurant?.id && pendingGmailReturn?.result === gmail
-      ? pendingGmailReturn?.result
-      : undefined,
-    loadState: hubLoadState,
+    ...returnAuthority,
     connectionStatus: visibleConnection?.status ?? null
   });
 

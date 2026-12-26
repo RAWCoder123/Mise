@@ -35,6 +35,35 @@ export function parseGmailReturnResult(result: string | string[] | undefined): G
   return result === "connected" || result === "connection_failed" ? result : undefined;
 }
 
+/**
+ * A `connected` query that no effect has claimed yet must drop retained authority
+ * during render: waiting for the claim would paint the previous card and controls once.
+ * A claimed query with no pending return is settled or abandoned, so it passes through.
+ */
+export function resolveGmailReturnAuthority(input: {
+  queryResult: GmailReturnResult;
+  claimedResult: GmailReturnResult;
+  pendingResult: GmailReturnResult;
+  loadState: RestaurantScopedHubLoadState;
+}): { result: GmailReturnResult; loadState: RestaurantScopedHubLoadState } {
+  if (input.queryResult === "connected" && input.claimedResult !== "connected") {
+    return { result: "connected", loadState: "loading" };
+  }
+  return {
+    result: input.pendingResult === input.queryResult ? input.pendingResult : undefined,
+    loadState: input.loadState
+  };
+}
+
+/** A return read owns deferral only while its request generation can still be accepted. */
+export function isGmailReturnReadInFlight(owner: number | null, requestGeneration: number): boolean {
+  return owner === requestGeneration;
+}
+
+export function releaseGmailReturnRead(owner: number | null, settledGeneration: number): number | null {
+  return owner === settledGeneration ? null : owner;
+}
+
 /** Focus may initialize after the return read and the query have both settled. */
 export function shouldDeferGmailRead(
   result: string | string[] | undefined,

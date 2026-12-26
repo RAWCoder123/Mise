@@ -3,11 +3,15 @@ import test from "node:test";
 
 import {
   isGmailActionCurrent,
+  isGmailReturnReadInFlight,
   presentGmailNotice,
+  releaseGmailReturnRead,
+  resolveGmailReturnAuthority,
   resolveGmailReturnVerification,
   retainGmailNoticeAfterLoad,
   shouldDeferGmailRead
 } from "../services/presentation/gmailReturnVerification";
+import { presentRestaurantScopedHubActionsEditable } from "../services/presentation/hubLoadState";
 
 test("Gmail connected returns stay verifying until a fresh authoritative load", () => {
   assert.equal(resolveGmailReturnVerification({
@@ -166,4 +170,93 @@ test("Gmail return ownership survives query consumption and expires for a later 
   assert.equal(shouldDeferGmailRead(undefined, true, false), true, "the query cleared before the read settled");
   assert.equal(shouldDeferGmailRead(undefined, false, true), true, "focus initializes after query and read settled");
   assert.equal(shouldDeferGmailRead(undefined, false, false), false, "the original focus ended");
+});
+
+test("an unclaimed connected return has no retained authority in its first render", () => {
+  assert.equal(typeof resolveGmailReturnAuthority, "function", "Gmail needs a render-time return boundary");
+
+  for (const loadState of ["ready", "error", "loading"] as const) {
+    for (const claimedResult of [undefined, "connection_failed"] as const) {
+      const authority = resolveGmailReturnAuthority({
+        queryResult: "connected",
+        claimedResult,
+        pendingResult: claimedResult,
+        loadState
+      });
+      const hubReady = authority.loadState === "ready";
+
+      assert.equal(resolveGmailReturnVerification({ ...authority, connectionStatus: "connected" }), "verifying");
+      assert.equal(presentRestaurantScopedHubActionsEditable({ allowed: true, hubReady, busy: false }), false);
+      assert.equal(presentGmailNotice(connectedNotice, {
+        restaurantId,
+        loadState: authority.loadState,
+        connectionStatus: "connected"
+      }), null);
+    }
+  }
+});
+
+test("a claimed connected return follows its read, then releases the screen once terminal", () => {
+  assert.equal(typeof resolveGmailReturnAuthority, "function", "Gmail needs a render-time return boundary");
+  const claimed = { queryResult: "connected", claimedResult: "connected" } as const;
+  const verificationFor = (loadState: "loading" | "error" | "ready") => resolveGmailReturnVerification({
+    ...resolveGmailReturnAuthority({ ...claimed, pendingResult: "connected", loadState }),
+    connectionStatus: "connected"
+  });
+
+  assert.equal(verificationFor("loading"), "verifying");
+  assert.equal(verificationFor("error"), "load_error");
+  assert.equal(verificationFor("ready"), "connected");
+  assert.deepEqual(
+    resolveGmailReturnAuthority({ ...claimed, pendingResult: undefined, loadState: "ready" }),
+    { result: undefined, loadState: "ready" },
+    "a settled or abandoned return must not invalidate again while its query is still attached"
+  );
+});
+
+test("failed and absent Gmail queries leave retained authority alone", () => {
+  assert.equal(typeof resolveGmailReturnAuthority, "function", "Gmail needs a render-time return boundary");
+
+  assert.deepEqual(resolveGmailReturnAuthority({
+    queryResult: "connection_failed",
+    claimedResult: undefined,
+    pendingResult: undefined,
+    loadState: "ready"
+  }), { result: undefined, loadState: "ready" });
+  assert.deepEqual(resolveGmailReturnAuthority({
+    queryResult: "connection_failed",
+    claimedResult: "connection_failed",
+    pendingResult: "connection_failed",
+    loadState: "ready"
+  }), { result: "connection_failed", loadState: "ready" });
+  assert.deepEqual(resolveGmailReturnAuthority({
+    queryResult: undefined,
+    claimedResult: "connected",
+    pendingResult: "connected",
+    loadState: "ready"
+  }), { result: undefined, loadState: "ready" });
+});
+
+test("a newer read retires Gmail return ownership before the superseded read settles", () => {
+  assert.equal(typeof isGmailReturnReadInFlight, "function", "return ownership needs a request generation");
+  let generation = 0;
+  const owner = ++generation;
+  const defersForegroundRead = () => shouldDeferGmailRead(undefined, isGmailReturnReadInFlight(owner, generation));
+
+  assert.equal(defersForegroundRead(), true);
+  generation += 1; // A manual or normal read starts; the return read is still unsettled.
+  assert.equal(defersForegroundRead(), false);
+  assert.equal(isGmailReturnReadInFlight(null, generation), false);
+});
+
+test("settling an obsolete Gmail read cannot clear newer return ownership", () => {
+  assert.equal(typeof releaseGmailReturnRead, "function", "return ownership needs a generation-bound release");
+  const obsolete = 1;
+  const newer = 3;
+
+  const owner = releaseGmailReturnRead(newer, obsolete);
+  assert.equal(owner, newer);
+  assert.equal(isGmailReturnReadInFlight(owner, newer), true);
+  assert.equal(releaseGmailReturnRead(owner, newer), null);
+  assert.equal(releaseGmailReturnRead(null, obsolete), null);
 });
