@@ -216,7 +216,8 @@ test("rejects zero-quantity movements while allowing zero counts, stockouts, and
       reasonCode: "transfer",
       metadata: {
         from_storage_location_id: "a2222222-2222-4222-8222-222222222221",
-        to_storage_location_id: "a3333333-3333-4333-8333-333333333331"
+        to_storage_location_id: "a3333333-3333-4333-8333-333333333331",
+        quantity_moved: 2
       }
     }),
     authority
