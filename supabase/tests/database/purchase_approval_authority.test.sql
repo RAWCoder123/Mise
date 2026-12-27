@@ -146,12 +146,15 @@ where id = '3a000000-0000-4000-8000-000000000301';
 
 insert into public.pos_catalog_item_mappings (
   id, restaurant_id, pos_location_id, external_catalog_item_id, external_variation_id,
-  external_name, menu_item_id, verification_status, confidence, effective_from
+  external_name, menu_item_id, verification_status, confidence, effective_from,
+  verified_at, verified_by
 ) values (
   '3a000000-0000-4000-8000-000000000303', '3a000000-0000-4000-8000-000000000001',
   '3a000000-0000-4000-8000-000000000202', 'sandwich-item', 'sandwich-variation',
   'Chicken Sandwich', '3a000000-0000-4000-8000-000000000301', 'verified', 1,
-  clock_timestamp() - interval '40 days'
+  clock_timestamp() - interval '40 days',
+  clock_timestamp() - interval '40 days',
+  '3a111111-1111-4111-8111-111111111111'
 );
 
 insert into public.pos_sales (
