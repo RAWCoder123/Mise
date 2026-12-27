@@ -41,6 +41,14 @@ follow-up UI tip should require a note when the operator picks Other.
 Does not touch `app/inventory/[id].tsx`, `i18n/catalog.ts`, or
 `miseValidation.ts`.
 
+## Soft-seq ready cut (2026-12-27 14:00Z)
+
+Stacked onto tip **#1860** @ `db9761a5` as
+`cursor/mise-other-reason-note-evidence-soft-seq-ready` (feature `ac66d52a`).
+Migration renamed `20261126030000` → `20261211070000`. Tip waste allowlist
+accept loop stamps a note for `other`. Full evidence:
+`docs/automation-reports/2026-12-27-inventory-other-reason-note-evidence-soft-seq.md`.
+
 ## Verification
 
 - `npm run typecheck`
