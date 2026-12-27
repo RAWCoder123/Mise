@@ -9,7 +9,7 @@ import {
 import { validatePurchaseLineNormalizedItemKeyEvidence } from "../services/domain/purchaseLineNormalizedItemKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261126140000_purchase_line_normalized_item_key_unpadded_evidence.sql";
+  "supabase/migrations/20261211140000_purchase_line_normalized_item_key_unpadded_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/purchase_line_normalized_item_key_unpadded_evidence.test.sql",
