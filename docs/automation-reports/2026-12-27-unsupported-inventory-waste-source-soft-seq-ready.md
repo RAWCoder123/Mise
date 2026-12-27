@@ -3,7 +3,7 @@
 Date: 2026-12-27 05:00Z  
 Alone-OK / main tip superseded: **#1551** (ready re-cut of draft **#1265**)  
 Soft-seq ready PR branch: `cursor/mise-waste-source-allowlist-soft-seq-ready`  
-Stacked on tip **#1851** @ `b69003fd` (`cursor/mise-supplier-delivery-canonical-receipt-soft-seq-ready`)
+Stacked on tip **#1851** @ `b69003fd` (soft-seq HEAD `e7efc843`) (`cursor/mise-supplier-delivery-canonical-receipt-soft-seq-ready`)
 
 ## Change
 
