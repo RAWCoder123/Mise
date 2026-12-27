@@ -8,7 +8,7 @@ import {
 } from "../services/domain/posLocationIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261201020000_pos_location_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211160000_pos_location_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/pos_location_padded_identity_key_evidence.test.sql",
