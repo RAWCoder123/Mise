@@ -12,7 +12,7 @@ import {
 } from "../services/domain/supplierItemUniqueKeyIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261202110000_supplier_item_unique_key_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211130000_supplier_item_unique_key_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/supplier_item_unique_key_padded_identity_key_evidence.test.sql",
