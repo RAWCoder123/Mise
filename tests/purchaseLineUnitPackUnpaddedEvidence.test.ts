@@ -9,7 +9,7 @@ import {
 } from "../services/domain/purchaseLineUnitPackEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261126120000_purchase_line_unit_pack_unpadded_evidence.sql";
+  "supabase/migrations/20261211150000_purchase_line_unit_pack_unpadded_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/purchase_line_unit_pack_unpadded_evidence.test.sql",
