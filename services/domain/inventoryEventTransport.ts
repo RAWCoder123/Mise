@@ -211,9 +211,192 @@ function normalizeMetadata(value: unknown): Readonly<Record<string, unknown>> {
 }
 
 function rejectionReason(message: string) {
+  // Match ahead of the generic "quantity" / zero-quantity branches — the hosted
+  // message names on-hand zeroing without using the phrase "zero quantity".
+  if (message.includes("already zero") || message.includes("stockout would not change")) {
+    return "noop_stockout";
+  }
+  // Match before the generic "evidence" substring so forged Mise attribution
+  // settles as a terminal outbox reason.
+  if (message.includes("mise attribution")) return "forged_mise_attribution_source";
+  // Match before the generic "evidence" substring so forged count-session
+  // provenance settles as a terminal outbox reason. Ahead of tip receipt/
+  // generic evidence matchers; those messages do not contain this phrase.
+  if (message.includes("count-session provenance")) {
+    return "forged_approve_count_session_source";
+  }
+  // Match before tip "receipt source" — the forged-provenance hosted message
+  // also contains that substring ("Supplier delivery receipt source requires…").
+  // Tip order-path supplier-attribution messages also begin with "supplier
+  // delivery…", so they settle here rather than as ad-hoc missing_supplier.
+  if (message.includes("supplier delivery")) return "invalid_supplier_delivery_reference";
+  // Match before the generic "event type" / "evidence" substrings so an
+  // unsupported receipt source settles as a terminal outbox reason.
+  if (message.includes("receipt source")) return "unsupported_receipt_source";
+  // Match before the generic "event type" / "evidence" substrings so a mismatched
+  // operator_* source settles as a terminal outbox reason.
+  if (message.includes("operator source must match")) {
+    return "mismatched_operator_source";
+  }
+  // Match after tip "supplier delivery" — hosted operator-receipt supplier
+  // attribution names the durable supplier contract without that prefix.
+  // `message` is already lowercased by inventoryEventRejectionFromRpcError.
+  if (
+    message.includes("durable supplier identity") ||
+    message.includes("must match the inventory item supplier") ||
+    message.includes("durable supplier uuid")
+  ) {
+    if (message.includes("must match")) return "supplier_mismatch";
+    if (message.includes("uuid")) return "invalid_supplier";
+    return "missing_supplier";
+  }
+  // Hosted projection / purchase authority: "Inventory item canonical conversion is not verified".
+  // Must be checked before the "canonical unit" substring so conversion failures do not
+  // collapse into invalid_canonical_unit.
+  if (message.includes("canonical conversion")) return "canonical_conversion_unverified";
+  // Match before the generic "event type" / "evidence" substrings so an
+  // unsupported transfer source settles as a terminal outbox reason.
+  // Ahead of tip transfer-location matchers; those messages do not contain
+  // "transfer source".
+  if (message.includes("transfer source")) return "unsupported_transfer_source";
+  // Match before the generic "event type" / "evidence" substrings so an
+  // unsupported waste source settles as a terminal outbox reason.
+  // Ahead of tip waste-reason matchers; those messages say "waste events" /
+  // "waste reason" and do not contain "waste source".
+  if (message.includes("waste source")) return "unsupported_waste_source";
+  // Match before the generic "event type" / "evidence" substrings so an
+  // unsupported stockout source settles as a terminal outbox reason.
+  // Ahead of tip noop_stockout / length / slug matchers; those messages do not
+  // contain "stockout source". noop_stockout is already matched earlier via
+  // "already zero" / "stockout would not change".
+  if (message.includes("stockout source")) return "unsupported_stockout_source";
+  // Match before the generic "event type" / "evidence" substrings so an
+  // unsupported usage source settles as a terminal outbox reason.
+  // Ahead of tip length / slug / generic evidence matchers; those messages do
+  // not contain "usage source".
+  if (message.includes("usage source")) return "unsupported_usage_source";
+  // Match before the generic "event type" / "evidence" substrings so an
+  // unsupported adjustment source settles as a terminal outbox reason.
+  // Ahead of tip length / slug / generic evidence matchers; those messages do
+  // not contain "adjustment source".
+  if (message.includes("adjustment source")) return "unsupported_adjustment_source";
+  // Match before the generic "evidence" substring so transfer-location failures
+  // settle as terminal outbox reasons instead of incomplete_evidence.
+  if (message.includes("transfer events require from and to storage location")) {
+    return "transfer_requires_locations";
+  }
+  if (message.includes("transfer storage locations are invalid")) {
+    return "invalid_transfer_locations";
+  }
+  // Match before the generic "quantity" substring so transfer quantity_moved
+  // failures settle as terminal outbox reasons instead of invalid_quantity.
+  // Soft-seq: after tip transfer-location matchers; those messages do not
+  // contain "quantity_moved".
+  if (message.includes("transfer events require a positive quantity_moved")) {
+    return "transfer_requires_quantity_moved";
+  }
+  // Match before the generic "evidence" substring so oversized evidence fields
+  // settle as terminal outbox reasons instead of incomplete_evidence.
+  // Ahead of tip waste-reason / length matchers; those messages do not contain
+  // these bounded-size phrases.
+  if (message.includes("metadata exceeds the bounded size")) return "oversized_metadata";
+  if (message.includes("source reference exceeds the bounded length")) {
+    return "oversized_source_reference";
+  }
+  if (message.includes("reason code exceeds the bounded length")) {
+    return "oversized_reason_code";
+  }
+  // Match before the generic "evidence" substring so source slug failures
+  // settle as terminal outbox reasons instead of incomplete_evidence.
+  // Soft-seq: ahead of tip waste-reason / length / generic evidence; those
+  // messages do not contain this phrase. Hosted zz_* trigger sorts after tip
+  // reject_* source guards so tip forge/allowlist messages still win first.
+  if (message.includes("source must be a slug")) return "invalid_source_shape";
+  // Match before the generic "evidence" substring so reason_code slug failures
+  // settle as terminal outbox reasons instead of incomplete_evidence.
+  // Soft-seq: after tip oversized reason_code length matcher (distinct phrase)
+  // and ahead of tip waste-reason / generic evidence; those messages do not
+  // contain this phrase.
+  if (message.includes("reason code must be a slug")) {
+    return "invalid_reason_code_shape";
+  }
+  // Match before the generic "evidence" substring so correction-note failures
+  // settle as terminal outbox reasons instead of incomplete_evidence.
+  // Soft-seq: after tip reason-slug / transfer / allowlist matchers; those
+  // messages do not contain "correction events require a note".
+  if (message.includes("correction events require a note")) return "correction_requires_note";
   if (message.includes("canonical unit")) return "invalid_canonical_unit";
+  if (message.includes("source is too long")) return "source_too_long";
+  if (message.includes("client event id is too long")) return "client_event_id_too_long";
+  if (message.includes("idempotency key is too long")) return "idempotency_key_too_long";
+  if (message.includes("approved count session")) return "count_requires_session";
+  // Match ahead of the generic future/past phrasing so count-specific and
+  // broadened ledger clock guards stay distinct for operator-facing reasons.
+  // `message` is already lowercased by inventoryEventRejectionFromRpcError.
+  if (message.includes("physical count evidence cannot be effective in the future")) {
+    return "future_dated_count";
+  }
+  if (message.includes("cannot be effective in the future")) {
+    return "future_dated_event";
+  }
+  if (message.includes("more than 90 days") || message.includes("too far in the past")) {
+    return "effective_at_too_old";
+  }
+  if (
+    message.includes("cannot have a zero quantity") ||
+    message.includes("zero quantity")
+  ) {
+    return "zero_quantity_not_allowed";
+  }
+  // Match before the generic "evidence" / "quantity" substrings so waste reason
+  // failures settle as terminal outbox reasons instead of incomplete_evidence.
+  if (message.includes("waste events require a reason code")) {
+    return "waste_requires_reason";
+  }
+  if (message.includes("waste reason code is not allowed")) {
+    return "invalid_waste_reason";
+  }
+  // Ahead of the generic quantity matcher so magnitude and scale bounds stay
+  // distinct from sign / null quantity failures.
+  if (message.includes("quantity exceeds supported limits")) return "quantity_too_large";
+  if (message.includes("quantity scale")) return "invalid_quantity_scale";
   if (message.includes("quantity")) return "invalid_quantity";
   if (message.includes("event type")) return "unsupported_event_type";
+  // Match before the generic "evidence" substring so unsupported correction
+  // sources settle as terminal outbox reasons instead of incomplete_evidence.
+  if (message.includes("correction source")) return "unsupported_correction_source";
   if (message.includes("evidence")) return "incomplete_evidence";
   return "invalid_inventory_event";
+}
+
+/**
+ * Known terminal outbox / RPC rejection reasons that have operator-facing copy.
+ * Unknown codes remain raw so new server reasons stay visible during rollout.
+ */
+export const INVENTORY_EVENT_REASON_MESSAGE_KEYS = {
+  canonical_conversion_unverified: "inventory.ops.queue.reasonCode.canonical_conversion_unverified",
+  future_dated_count: "inventory.ops.queue.reasonCode.future_dated_count",
+  future_dated_event: "inventory.ops.queue.reasonCode.future_dated_event",
+  invalid_canonical_unit: "inventory.ops.queue.reasonCode.invalid_canonical_unit",
+  invalid_quantity: "inventory.ops.queue.reasonCode.invalid_quantity",
+  unsupported_event_type: "inventory.ops.queue.reasonCode.unsupported_event_type",
+  incomplete_evidence: "inventory.ops.queue.reasonCode.incomplete_evidence",
+  invalid_inventory_event: "inventory.ops.queue.reasonCode.invalid_inventory_event",
+  idempotency_payload_mismatch: "inventory.ops.queue.reasonCode.idempotency_payload_mismatch",
+  event_already_superseded: "inventory.ops.queue.reasonCode.event_already_superseded",
+  inventory_item_not_found: "inventory.ops.queue.reasonCode.inventory_item_not_found",
+  superseded_event_not_found: "inventory.ops.queue.reasonCode.superseded_event_not_found",
+  network_retry: "inventory.ops.queue.reasonCode.network_retry",
+  server_deduplicated: "inventory.ops.queue.reasonCode.server_deduplicated"
+} as const;
+
+export type InventoryEventReasonCode = keyof typeof INVENTORY_EVENT_REASON_MESSAGE_KEYS;
+
+export function inventoryEventReasonMessageKey(
+  reason: string
+): (typeof INVENTORY_EVENT_REASON_MESSAGE_KEYS)[InventoryEventReasonCode] | null {
+  if (Object.prototype.hasOwnProperty.call(INVENTORY_EVENT_REASON_MESSAGE_KEYS, reason)) {
+    return INVENTORY_EVENT_REASON_MESSAGE_KEYS[reason as InventoryEventReasonCode];
+  }
+  return null;
 }
