@@ -250,6 +250,8 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (!input.clientEventId.trim() || !input.idempotencyKey.trim()) return "missing_idempotency";
   // Identity keys must already be trimmed (matches DB tip). Blankness stays
   // with missing_idempotency above; padding invents a parallel unique identity.
+  // Soft-seq: after missing_idempotency and before tip forged-mise / length /
+  // allowlist / slug guards so padded keys settle distinctly from *_too_long.
   const clientEventIdEvidence = validateClientEventIdEvidence({
     clientEventId: input.clientEventId
   });
