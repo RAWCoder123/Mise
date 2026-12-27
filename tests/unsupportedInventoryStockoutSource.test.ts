@@ -93,6 +93,8 @@ test("domain still accepts operator_stockout and non-stockout events", () => {
       eventType: "waste",
       source: "operator_waste",
       quantity: 50,
+      // Soft-seq recon: tip waste-reason evidence requires an allowlisted reason.
+      reasonCode: "spoilage",
       clientEventId: "waste-event-1",
       idempotencyKey: "operator_waste:waste-event-1"
     })
