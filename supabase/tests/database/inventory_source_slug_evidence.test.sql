@@ -61,12 +61,14 @@ select is(
     select public.record_inventory_event(
       'l0000000-0000-4000-8000-00000000000a',
       'l0000000-0000-4000-8000-000000000091',
+      -- Soft-seq: tip adjustment-source allowlist settles before the slug gate
+      -- for free-form / non-allowlisted labels on adjustment rows.
       'adjustment', 1, 'g', now(), 'bad source',
       'client-source-slug-space-1', 'idem-source-slug-space-1',
       null, null, null, '{}'::jsonb
     )
   $sql$),
-  'Inventory event source must be a slug',
+  'Inventory adjustment source must be operator_adjustment',
   'manager JWT cannot mint an event with a spaced source'
 );
 
@@ -75,14 +77,14 @@ select is(
     select public.record_inventory_event(
       'l0000000-0000-4000-8000-00000000000a',
       'l0000000-0000-4000-8000-000000000091',
-      -- Soft-seq: tip mismatched-operator would claim Operator_* first; prove
-      -- the slug gate with a non-operator mixed-case free-form label.
+      -- Soft-seq: tip mismatched-operator would claim Operator_* first; tip
+      -- adjustment allowlist claims non-operator free-form ahead of slug.
       'adjustment', 1, 'g', now(), 'FreeForm_Source',
       'client-source-slug-case-1', 'idem-source-slug-case-1',
       null, null, null, '{}'::jsonb
     )
   $sql$),
-  'Inventory event source must be a slug',
+  'Inventory adjustment source must be operator_adjustment',
   'manager JWT cannot mint an event with a case-variant source'
 );
 
@@ -96,7 +98,7 @@ select is(
       null, null, null, '{}'::jsonb
     )
   $sql$),
-  'Inventory event source must be a slug',
+  'Inventory adjustment source must be operator_adjustment',
   'manager JWT cannot mint an event with a too-short source'
 );
 
@@ -110,7 +112,7 @@ select is(
       null, null, null, '{}'::jsonb
     )
   $sql$),
-  'Inventory event source must be a slug',
+  'Inventory adjustment source must be operator_adjustment',
   'manager JWT cannot mint an event with a hyphenated source'
 );
 
@@ -180,7 +182,9 @@ select is(
       'l0000000-0000-4000-8000-000000000091',
       'adjustment', 1, 'g', now(),
       'l1111111-1111-4111-8111-11111111111a',
-      'Not A Slug', 'client-source-slug-direct-1', 'idem-source-slug-direct-1',
+      -- Soft-seq: tip adjustment allowlist compares btrim(source), so a padded
+      -- allowlisted label still reaches the zz_* slug guard on direct insert.
+      ' operator_adjustment', 'client-source-slug-direct-1', 'idem-source-slug-direct-1',
       null, '{}'::jsonb
     )
   $sql$),

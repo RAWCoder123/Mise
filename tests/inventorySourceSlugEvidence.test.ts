@@ -83,6 +83,8 @@ test("validateSourceSlugEvidence rejects blank and non-slug sources", () => {
 });
 
 test("rejects non-slug sources before accept", () => {
+  // Soft-seq: tip adjustment-source allowlist settles before the slug gate for
+  // free-form / non-allowlisted labels on adjustment rows.
   assert.equal(
     (
       decide(
@@ -93,10 +95,11 @@ test("rejects non-slug sources before accept", () => {
         })
       ) as { reason: string }
     ).reason,
-    "invalid_source_shape"
+    "unsupported_adjustment_source"
   );
   // Soft-seq: tip mismatched-operator settles before the slug gate for
-  // operator_* case variants. Prove shape with a non-operator free-form label.
+  // operator_* case variants. Non-operator free-form still hits the adjustment
+  // allowlist ahead of slug shape.
   assert.equal(
     (
       decide(
@@ -107,7 +110,7 @@ test("rejects non-slug sources before accept", () => {
         })
       ) as { reason: string }
     ).reason,
-    "invalid_source_shape"
+    "unsupported_adjustment_source"
   );
   assert.equal(
     (
@@ -119,7 +122,7 @@ test("rejects non-slug sources before accept", () => {
         })
       ) as { reason: string }
     ).reason,
-    "invalid_source_shape"
+    "unsupported_adjustment_source"
   );
   assert.equal(
     (
@@ -131,8 +134,10 @@ test("rejects non-slug sources before accept", () => {
         })
       ) as { reason: string }
     ).reason,
-    "invalid_source_shape"
+    "unsupported_adjustment_source"
   );
+  // Soft-seq: allowlist compares trimmed source, so a padded allowlisted label
+  // still reaches the slug gate and settles as invalid_source_shape.
   assert.equal(
     (
       decide(

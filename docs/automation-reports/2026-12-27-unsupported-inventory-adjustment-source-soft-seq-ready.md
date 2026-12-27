@@ -32,6 +32,10 @@ Cherry-pick of `7c0e00f3` onto tip #1854:
 - Max-length identity boundary fixture keeps allowlisted `operator_adjustment`
   as source and proves max length on clientEventId / idempotencyKey (source
   MAX+1 remains covered by the reject-oversized path).
+- Source-slug evidence soft-seq recon: free-form adjustment labels settle as
+  tip `unsupported_adjustment_source` ahead of slug shape; padded
+  ` operator_adjustment` still reaches `invalid_source_shape` because the
+  allowlist compares trimmed source.
 
 ## Soft contested / Alone-OK
 
@@ -49,13 +53,21 @@ Cherry-pick of `7c0e00f3` onto tip #1854:
 ## Verification plan (from source, not from a run)
 
 - TS `assert.*` call sites in `tests/unsupportedInventoryAdjustmentSource.test.ts`:
-  count from source before claiming results.
+  **27**.
 - pgTAP plan from assertion call sites in
   `unsupported_inventory_adjustment_source.test.sql`: **8**.
 
 ## Verification results
 
-- Recorded after local gates in this soft-seq run.
+- `npm run typecheck` — passed
+- dedicated `tests/unsupportedInventoryAdjustmentSource.test.ts` — 5/5 passed
+  (TS `assert.*` call sites from source: **27**)
+- related allowlist/ledger/transport/slug suites — 76/76 passed
+- `npm test` — 1429 total / 1422 pass / 0 fail / 7 cancelled (inherited
+  `recalculationCycles` withTimeout harness)
+- `npm run security:static` / `security:backend` / `design:static` — passed
+- `npm run supabase:test` — Docker unavailable this run; pgTAP plan=8 committed
+  from assertion call sites
 
 ## Classification
 
