@@ -82,7 +82,8 @@ test("demo waste recording fails closed on omitted, Unicode-padded, or invalid r
       quantity: 100,
       canonicalUnit: item.canonical_unit!,
       effectiveAt,
-      source: "manual_adjustment",
+      // Soft-seq recon: tip waste-source allowlist requires operator_waste.
+      source: "operator_waste",
       sourceReference: null,
       reasonCode: "spoilage",
       clientEventId,

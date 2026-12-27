@@ -250,8 +250,8 @@ test("rejects future-dated receipts, waste, usage, adjustments, and stockouts", 
         effectiveAt: futureAt,
         clientEventId: `future-${eventType}`,
         idempotencyKey: `future-${eventType}`,
-        // Receipts/corrections must use production write-path labels or the
-        // allowlists reject before the clock guard under test.
+        // Receipts/corrections/transfers/waste must use production write-path
+        // labels or the allowlists reject before the clock guard under test.
         source:
           eventType === "transfer"
             ? "transfer_inventory"
@@ -259,7 +259,9 @@ test("rejects future-dated receipts, waste, usage, adjustments, and stockouts", 
               ? "operator_receipt"
               : eventType === "correction"
                 ? "operator_correction"
-                : "receiving",
+                : eventType === "waste"
+                  ? "operator_waste"
+                  : "receiving",
         reasonCode: eventType === "transfer" ? "transfer" : null
       }),
       authority
@@ -306,8 +308,8 @@ test("rejects inventory events effective more than 90 days before the accept clo
         quantity: eventType === "stockout" || eventType === "transfer" ? 0 : 100,
         effectiveAt: tooOldAt,
         // Counts require session provenance before far-past can be evaluated.
-        // Receipts/corrections/transfers must use production write-path labels
-        // or the allowlists reject before the far-past guard under test.
+        // Receipts/corrections/transfers/waste must use production write-path
+        // labels or the allowlists reject before the far-past guard under test.
         source:
           eventType === "count"
             ? "approve_count_session"
@@ -317,7 +319,9 @@ test("rejects inventory events effective more than 90 days before the accept clo
                 ? "operator_receipt"
                 : eventType === "correction"
                   ? "operator_correction"
-                  : "receiving",
+                  : eventType === "waste"
+                    ? "operator_waste"
+                    : "receiving",
         clientEventId: `far-past-${eventType}`,
         idempotencyKey: `far-past-${eventType}`
       }),

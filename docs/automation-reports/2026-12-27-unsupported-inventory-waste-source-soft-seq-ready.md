@@ -26,6 +26,9 @@ Cherry-pick of `564dfec0` onto tip #1851:
   TS/pgTAP waste accept fixtures so tip waste-reason evidence does not claim
   forged/accept paths first; pgTAP `Operator_Waste` expects tip mismatched
   operator message.
+- Tip far-past / future-dated clock suite stamps `operator_waste` for waste
+  rows so this allowlist does not claim those fixtures before the clock guard.
+- Demo waste timezone suite stamps `operator_waste` (was `manual_adjustment`).
 
 ## Soft contested / Alone-OK
 
@@ -46,6 +49,17 @@ Cherry-pick of `564dfec0` onto tip #1851:
   **29**.
 - pgTAP plan from assertion call sites in
   `unsupported_inventory_waste_source.test.sql`: **8**.
+
+## Verification results
+
+- `npm run typecheck` — passed
+- dedicated `tests/unsupportedInventoryWasteSource.test.ts` — 5/5 passed
+  (TS `assert.*` call sites from source: **29**)
+- related allowlist/ledger/transport suites — 61/61 passed
+- `npm test` — 1414 total / 1414 pass / 0 fail / 0 cancelled
+- `npm run security:static` / `security:backend` / `design:static` — passed
+- `npm run supabase:test` — Docker unavailable this run; pgTAP plan=8 committed
+  from assertion call sites
 
 ## Classification
 
