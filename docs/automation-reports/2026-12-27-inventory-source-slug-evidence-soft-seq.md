@@ -38,4 +38,12 @@ after those land without soft-seq stamps.
 
 ## Verification
 
-Recorded after soft-seq cut in this automation run.
+- `npm run typecheck` — passed
+- focused source-slug suite — 8/8 passed
+- Assertion call sites from source (TS `assert.*` dedicated suite): **50**
+- pgTAP plan from source: **10**; dedicated fixtures updated for tip
+  `metadata.supplier_id` and non-operator case-variant slug proof
+- `npm test` — 1396 total / 1389 pass / 0 fail / 7 cancelled (inherited
+  withTimeout suite)
+- `npm run security:static` / `security:backend` / `design:static` — passed
+- `npm run supabase:test` — not run in this environment (Docker/pgTAP host)
