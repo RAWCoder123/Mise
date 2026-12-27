@@ -220,18 +220,11 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (!input.restaurantId.trim() || !input.inventoryItemId.trim()) return "missing_scope";
   if (!input.clientEventId.trim() || !input.idempotencyKey.trim()) return "missing_idempotency";
   if (!input.source.trim()) return "missing_source";
-  // Soft-seq: hosted trigger inventory_events_source_slug_evidence sorts before
-  // tip reject_* source guards, so non-slug shapes settle as invalid_source_shape
-  // in both domain and DB. Tip forged-mise / approve_count_session / allowlists
-  // still apply to valid-slug labels below.
-  const sourceSlugEvidence = validateSourceSlugEvidence({ source: input.source });
-  if (sourceSlugEvidence) return sourceSlugEvidence;
   // Activity historically treated source like 'mise%' as actor_type=mise. No production
   // inventory writer stamps that prefix; reject it so a manager JWT cannot move on-hand
   // under forged Mise attribution. Hosted fixture seeds may still use mise-* labels when
   // auth.uid() is null; the BEFORE INSERT trigger mirrors this authenticated-only rule.
-  // Evaluated after slug shape so hyphenated mise-* fails as invalid_source_shape
-  // (matching DB trigger order); valid-slug mise_* still settles distinctly here.
+  // Evaluated before tip length/allowlist/slug guards so forged mise* settles distinctly.
   if (input.source.trim().toLowerCase().startsWith("mise")) {
     return "forged_mise_attribution_source";
   }
@@ -241,8 +234,8 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   // move on-hand while Activity shows "via approve_count_session". Demo and
   // service_role session approval still accept count + this source; the hosted
   // BEFORE INSERT trigger rejects the label whenever auth.uid() is present.
-  // Evaluated before tip length/allowlist guards so forged count-session
-  // provenance settles distinctly from unsupported_*_source.
+  // Evaluated before tip length/allowlist/slug guards so forged count-session
+  // provenance settles distinctly from unsupported_*_source / invalid_source_shape.
   if (
     input.source.trim().toLowerCase() === INVENTORY_COUNT_SESSION_SOURCE &&
     input.eventType !== "count"
@@ -264,9 +257,8 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   // requireInventoryOperation). A manager JWT minting operator_receipt on waste
   // (or any other mismatch / case variant) would still move on-hand while
   // Activity and history classify the wrong operation provenance.
-  // Evaluated before tip receipt/correction allowlists so cross-typed
-  // operator_* labels settle as mismatched_operator_source rather than
-  // unsupported_*_source. Case variants that are not slugs already failed above.
+  // Evaluated before tip receipt/correction allowlists and the slug shape gate so
+  // cross-typed / case-variant operator_* labels settle as mismatched_operator_source.
   const trimmedSource = input.source.trim();
   if (
     trimmedSource.toLowerCase().startsWith("operator_") &&
@@ -294,6 +286,13 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (input.eventType === "transfer" && !ALLOWED_TRANSFER_SOURCES.has(input.source.trim())) {
     return "unsupported_transfer_source";
   }
+  // Soft-seq: source must be a comparable lowercase snake slug (matches DB tip).
+  // Evaluated after tip forged-mise / approve_count_session / length / mismatched-
+  // operator / receipt/correction/transfer allowlists so those tip settles stay
+  // distinct for mixed-case and cross-typed fixtures. Hosted trigger is named
+  // zz_* so it also sorts after tip reject_* source guards.
+  const sourceSlugEvidence = validateSourceSlugEvidence({ source: input.source });
+  if (sourceSlugEvidence) return sourceSlugEvidence;
   if (!Number.isFinite(new Date(input.effectiveAt).getTime())) return "invalid_effective_at";
   // Physical counts may only enter the ledger from audited session approval.
   // Mirrors private.enforce_inventory_count_session_source.

@@ -13,9 +13,15 @@
 -- `source` does not match `^[a-z0-9_]{3,80}$`. The existing
 -- length(trim(source)) CHECK remains; this tip adds shape.
 --
+-- Soft-seq: trigger is named zz_* so it sorts after tip reject_* source
+-- forgery / allowlist / oversized-evidence guards. Mixed-case tip fixtures
+-- (Approve_Count_Session, MiseLearning, Operator_Waste) therefore keep their
+-- tip-specific messages; unconstrained free-form sources still hit this gate.
+--
 -- NOT VALID CHECKs skip validating any pre-existing rows so history is never
 -- rewritten; new inserts are still enforced by the BEFORE INSERT trigger.
--- Domain acceptInventoryEvent mirrors the same rejection reason.
+-- Domain acceptInventoryEvent mirrors the same rejection reason after tip
+-- source guards.
 --
 -- Preserves authentication, owner/admin/manager role gates, tenant isolation,
 -- RLS, grants/revokes, and append-only behavior. Nothing is relaxed.
@@ -42,7 +48,9 @@ $$;
 
 drop trigger if exists inventory_events_source_slug_evidence
   on public.inventory_events;
-create trigger inventory_events_source_slug_evidence
+drop trigger if exists zz_inventory_events_source_slug_evidence
+  on public.inventory_events;
+create trigger zz_inventory_events_source_slug_evidence
 before insert on public.inventory_events
 for each row execute function private.enforce_inventory_source_slug_evidence();
 
@@ -50,7 +58,7 @@ revoke all on function private.enforce_inventory_source_slug_evidence()
   from public, anon, authenticated, service_role;
 
 comment on function private.enforce_inventory_source_slug_evidence() is
-  'Fail closed: inventory_events.source must match ^[a-z0-9_]{3,80}$.';
+  'Fail closed: inventory_events.source must match ^[a-z0-9_]{3,80}$. Soft-seq zz_* trigger sorts after tip reject_* source guards.';
 
 alter table public.inventory_events
   drop constraint if exists inventory_events_source_slug_check;

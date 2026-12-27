@@ -95,13 +95,15 @@ test("rejects non-slug sources before accept", () => {
     ).reason,
     "invalid_source_shape"
   );
+  // Soft-seq: tip mismatched-operator settles before the slug gate for
+  // operator_* case variants. Prove shape with a non-operator free-form label.
   assert.equal(
     (
       decide(
         input({
           clientEventId: "device-source-slug-case",
           idempotencyKey: "adjustment:source-slug:case",
-          source: "Operator_Adjustment"
+          source: "FreeForm_Source"
         })
       ) as { reason: string }
     ).reason,
@@ -143,6 +145,8 @@ test("rejects non-slug sources before accept", () => {
     ).reason,
     "invalid_source_shape"
   );
+  // Soft-seq: tip identity-length guard settles before the slug gate for
+  // sources longer than 80 characters.
   assert.equal(
     (
       decide(
@@ -153,7 +157,7 @@ test("rejects non-slug sources before accept", () => {
         })
       ) as { reason: string }
     ).reason,
-    "invalid_source_shape"
+    "source_too_long"
   );
 });
 
@@ -212,7 +216,7 @@ test("additive migration pins the BEFORE INSERT source slug guard", () => {
   );
   assert.match(
     migration,
-    /before insert on public\.inventory_events[\s\S]*enforce_inventory_source_slug_evidence/
+    /create trigger zz_inventory_events_source_slug_evidence[\s\S]*before insert on public\.inventory_events[\s\S]*enforce_inventory_source_slug_evidence/
   );
   assert.match(migration, /Inventory event source must be a slug/);
   assert.match(migration, /\^\[a-z0-9_\]\{3,80\}\$/);

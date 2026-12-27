@@ -75,7 +75,9 @@ select is(
     select public.record_inventory_event(
       'l0000000-0000-4000-8000-00000000000a',
       'l0000000-0000-4000-8000-000000000091',
-      'adjustment', 1, 'g', now(), 'Operator_Adjustment',
+      -- Soft-seq: tip mismatched-operator would claim Operator_* first; prove
+      -- the slug gate with a non-operator mixed-case free-form label.
+      'adjustment', 1, 'g', now(), 'FreeForm_Source',
       'client-source-slug-case-1', 'idem-source-slug-case-1',
       null, null, null, '{}'::jsonb
     )
