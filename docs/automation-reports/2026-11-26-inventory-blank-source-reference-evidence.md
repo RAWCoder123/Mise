@@ -47,3 +47,10 @@ strings; this tip rejects blank/padded shape).
 - `npm run security:backend` — passed
 - `npm run design:static` — passed
 - `npm run supabase:test` — not run in this environment
+
+## Soft-seq ready cut
+
+See `docs/automation-reports/2026-12-27-inventory-blank-source-reference-evidence-soft-seq.md`.
+Soft-seq ready PR stacks this tip onto **#1858** with migration stamp
+`20261211050000` and tip rejection-order recon. Prefer the soft-seq PR over
+alone-OK **#1517** / draft **#1282**.
