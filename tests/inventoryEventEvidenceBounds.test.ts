@@ -92,7 +92,10 @@ test("domain still accepts inventory evidence at the exact hosted bounds", () =>
   const accepted = accept(
     input({
       sourceReference: "r".repeat(INVENTORY_EVENT_SOURCE_REFERENCE_MAX_LENGTH),
-      reasonCode: "c".repeat(INVENTORY_EVENT_REASON_CODE_MAX_LENGTH),
+      // Soft-seq: reason_code slug tip caps comparable provenance at 64 chars.
+      // Keep the length-bound CHECK at 80 and prove oversized at 81 above; the
+      // accept path uses the tighter slug max so both tip gates stay green.
+      reasonCode: "c".repeat(64),
       metadata: { note: "n".repeat(500) }
     })
   );

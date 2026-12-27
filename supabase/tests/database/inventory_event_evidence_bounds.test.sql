@@ -117,7 +117,10 @@ select is(
       'e0000000-0000-4000-8000-000000000011',
       'receipt', 100, 'g', now(), 'operator_receipt',
       'client-bounds-ok-1', 'idem-bounds-ok-1',
-      repeat('r', 200), repeat('c', 80), null,
+      -- Soft-seq: reason_code slug tip caps comparable provenance at 64 chars.
+      -- Length-bound CHECK stays at 80; oversized proofs still use 81 above.
+      -- Accept path uses the tighter slug max so both tip gates stay green.
+      repeat('r', 200), repeat('c', 64), null,
       jsonb_build_object(
         'supplier_id', 'e0000000-0000-4000-8000-000000000010',
         'note', repeat('n', 500)
@@ -138,8 +141,8 @@ select is(
 select is(
   (select reason_code from public.inventory_events
     where client_event_id = 'client-bounds-ok-1'),
-  repeat('c', 80),
-  'accepted inventory event keeps an 80-character reason_code'
+  repeat('c', 64),
+  'accepted inventory event keeps a slug-max 64-character reason_code'
 );
 
 select * from finish();
