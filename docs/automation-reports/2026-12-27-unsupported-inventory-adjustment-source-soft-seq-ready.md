@@ -3,7 +3,6 @@
 Date: 2026-12-27 08:00Z  
 Alone-OK / main tip superseded: **#1547** (ready re-cut of draft **#1268**)  
 Soft-seq ready PR branch: `cursor/mise-adjustment-source-allowlist-soft-seq-ready`  
-Final HEAD: `940078d1`  
 Stacked on tip **#1854** @ `fb1762d9` (`cursor/mise-usage-source-allowlist-soft-seq-ready`)
 
 ## Change
