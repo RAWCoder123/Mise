@@ -68,8 +68,8 @@ select is(
       'client-transfer-qty-bare-1', 'idem-transfer-qty-bare-1',
       null, 'station_transfer', null,
       jsonb_build_object(
-        'from_storage_location_id', 'i2222222-2222-4222-8222-222222222221',
-        'to_storage_location_id', 'i3333333-3333-4333-8333-333333333331'
+        'from_storage_location_id', 'a2222222-2222-4222-8222-222222222221',
+        'to_storage_location_id', 'b3333333-3333-4333-8333-333333333331'
       )
     )
   $sql$),
@@ -86,8 +86,8 @@ select is(
       'client-transfer-qty-zero-1', 'idem-transfer-qty-zero-1',
       null, 'station_transfer', null,
       jsonb_build_object(
-        'from_storage_location_id', 'i2222222-2222-4222-8222-222222222221',
-        'to_storage_location_id', 'i3333333-3333-4333-8333-333333333331',
+        'from_storage_location_id', 'a2222222-2222-4222-8222-222222222221',
+        'to_storage_location_id', 'b3333333-3333-4333-8333-333333333331',
         'quantity_moved', 0
       )
     )
@@ -105,8 +105,8 @@ select is(
       'client-transfer-qty-neg-1', 'idem-transfer-qty-neg-1',
       null, 'station_transfer', null,
       jsonb_build_object(
-        'from_storage_location_id', 'i2222222-2222-4222-8222-222222222221',
-        'to_storage_location_id', 'i3333333-3333-4333-8333-333333333331',
+        'from_storage_location_id', 'a2222222-2222-4222-8222-222222222221',
+        'to_storage_location_id', 'b3333333-3333-4333-8333-333333333331',
         'quantity_moved', -2
       )
     )
@@ -124,8 +124,8 @@ select is(
       'client-transfer-qty-str-1', 'idem-transfer-qty-str-1',
       null, 'station_transfer', null,
       jsonb_build_object(
-        'from_storage_location_id', 'i2222222-2222-4222-8222-222222222221',
-        'to_storage_location_id', 'i3333333-3333-4333-8333-333333333331',
+        'from_storage_location_id', 'a2222222-2222-4222-8222-222222222221',
+        'to_storage_location_id', 'b3333333-3333-4333-8333-333333333331',
         'quantity_moved', '2'
       )
     )
@@ -143,8 +143,8 @@ select is(
       'client-transfer-qty-ok-1', 'idem-transfer-qty-ok-1',
       null, 'station_transfer', null,
       jsonb_build_object(
-        'from_storage_location_id', 'i2222222-2222-4222-8222-222222222221',
-        'to_storage_location_id', 'i3333333-3333-4333-8333-333333333331',
+        'from_storage_location_id', 'a2222222-2222-4222-8222-222222222221',
+        'to_storage_location_id', 'b3333333-3333-4333-8333-333333333331',
         'quantity_moved', 2
       )
     )
@@ -190,8 +190,8 @@ select is(
       'transfer_inventory', 'client-transfer-qty-direct-1', 'idem-transfer-qty-direct-1',
       'station_transfer',
       jsonb_build_object(
-        'from_storage_location_id', 'i2222222-2222-4222-8222-222222222221',
-        'to_storage_location_id', 'i3333333-3333-4333-8333-333333333331'
+        'from_storage_location_id', 'a2222222-2222-4222-8222-222222222221',
+        'to_storage_location_id', 'b3333333-3333-4333-8333-333333333331'
       )
     )
   $sql$),
