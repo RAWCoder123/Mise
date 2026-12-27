@@ -19,9 +19,21 @@
 
 - Alone-OK vs tip verified_by BEFORE INSERT (`20261210690000`) — does not redeclare receive base
 - Soft-overlap tip putaway wrapper — stamped in `20261210970000`
-- Soft-overlap quantity magnitude/scale bounds (#1608/#1609) — sequential preferred when those merge
+- Soft-overlap tip quantity scale bounds — TS helper and SQL `round(..., 6)` so IEEE/numeric dust cannot fail tip scale ≤ 6
+- Soft-overlap quantity magnitude bounds (#1608/#1609) — sequential preferred when those merge
 - Avoided contested receive #670/#1108/#1109
+
+## Verification
+
+- `npm run typecheck` — passed
+- focused `tests/supplierDeliveryCanonical.test.ts` — 6/6 passed
+- related delivery/putaway/provenance suites — 26/26 passed
+- `npm test` — 1409 total / 1402 pass / 0 fail / 7 cancelled (inherited)
+- `npm run security:static` / `security:backend` / `design:static` — passed
+- Assertion call sites from source (TS `assert.*` dedicated suite): **35**
 
 ## Supersedes
 
 Close **#1620** / **#1247** / **#392** when this merges. Do not also merge #1620; this branch already includes tip #1850…#1690.
+
+Suggested merge order: … → **#1850** → **this PR**.

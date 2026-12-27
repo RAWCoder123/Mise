@@ -16,7 +16,7 @@ test("purchaseUnitsToCanonicalQuantity multiplies purchase units by conversion f
       purchaseQuantity: 24,
       canonicalQuantityPerUnit: 453.592
     }),
-    24 * 453.592
+    10886.208
   );
   assert.equal(
     purchaseUnitsToCanonicalQuantity({
@@ -26,7 +26,6 @@ test("purchaseUnitsToCanonicalQuantity multiplies purchase units by conversion f
     1000
   );
 });
-
 test("purchaseUnitsToCanonicalQuantity rejects invalid purchase or conversion values", () => {
   assert.throws(() =>
     purchaseUnitsToCanonicalQuantity({ purchaseQuantity: -1, canonicalQuantityPerUnit: 10 })
@@ -89,10 +88,9 @@ test("delivery line builder keeps purchase-unit quantities while labeling ledger
       purchaseQuantity: built.lines[0]!.receivedQuantity,
       canonicalQuantityPerUnit: item.canonical_quantity_per_unit!
     }),
-    24 * 453.592
+    10886.208
   );
 });
-
 test("additive migration converts purchase-unit delivery receipts before ledger write", () => {
   const migration = readFileSync(
     join(
@@ -104,7 +102,7 @@ test("additive migration converts purchase-unit delivery receipts before ledger 
   assert.match(migration, /record_supplier_delivery_mise_003b_name_base/i);
   assert.match(
     migration,
-    /purchase_net_quantity\s*\*\s*target_item_row\.canonical_quantity_per_unit/i
+    /round\(\s*purchase_net_quantity\s*\*\s*target_item_row\.canonical_quantity_per_unit\s*,\s*6\s*\)/i
   );
   assert.match(migration, /purchaseUnitQuantity/i);
   assert.match(migration, /canonicalQuantityPerUnit/i);
@@ -246,9 +244,10 @@ test("demo supplier receive writes converted canonical ledger receipts and nativ
     );
     assert.ok(receipt);
     assert.equal(receipt.canonicalUnit, "g");
-    assert.equal(receipt.quantity, purchaseQty * factor);
+    assert.equal(receipt.quantity, 10886.208);
     assert.equal(receipt.metadata?.purchaseUnitQuantity, purchaseQty);
     assert.equal(receipt.metadata?.canonicalQuantityPerUnit, factor);
+    assert.equal(receipt.metadata?.supplier_id, order.supplier_id);
   } finally {
     restoreRepository();
   }

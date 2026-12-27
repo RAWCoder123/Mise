@@ -181,8 +181,13 @@ begin
 
     purchase_net_quantity := received_quantity - damaged_quantity;
     if purchase_net_quantity > 0 then
+      -- Round to 6 decimal places so tip inventory_events quantity scale
+      -- guards (scale <= 6) cannot reject an otherwise valid conversion.
       ledger_receipt_quantity :=
-        purchase_net_quantity * target_item_row.canonical_quantity_per_unit;
+        round(
+          purchase_net_quantity * target_item_row.canonical_quantity_per_unit,
+          6
+        );
       if ledger_receipt_quantity is null
         or ledger_receipt_quantity <= 0
         or ledger_receipt_quantity > 1000000000000
