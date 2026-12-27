@@ -4,7 +4,7 @@ import { ArrowLeft, Package, Truck } from "lucide-react-native";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 
 import { ActionIcon } from "../../components/ui/ActionIcon";
-import { Badge } from "../../components/ui/Badge";
+import { Badge, type BadgeTone } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { OperationalRow } from "../../components/ui/OperationalRow";
@@ -19,9 +19,10 @@ import {
   fetchDeliveryHistory,
   fetchInventoryItems,
   flushQueuedInventoryEvents,
-  queueInventoryOperation,
+  queueInventoryPurchaseUnitOperation,
   type DeliveryHistoryEntry
 } from "../../services/miseService";
+import { isOperatorPurchaseUnitReady } from "../../services/domain/inventoryOperatorQuantity";
 import {
   presentRestaurantScopedHubActionsEditable,
   resolveRestaurantScopedHubLoadState
@@ -42,10 +43,13 @@ function BackAction() {
 }
 
 function isCanonicalUnitReady(item: InventoryItem) {
-  return (
-    item.canonical_unit_verification_status === "verified" &&
-    (item.canonical_unit === "g" || item.canonical_unit === "ml" || item.canonical_unit === "each")
-  );
+  return isOperatorPurchaseUnitReady(item);
+}
+
+function deliveryHistorySourceTone(sourceKind: DeliveryHistoryEntry["sourceKind"]): BadgeTone {
+  if (sourceKind === "supplier_delivery") return "success";
+  if (sourceKind === "operator_receipt") return "neutral";
+  return "caution";
 }
 
 function describeFlushResult(
@@ -84,6 +88,7 @@ export default function LogDeliveryScreen() {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<InventoryItem | null>(null);
   const [quantityText, setQuantityText] = useState("");
+  const [expiresOnText, setExpiresOnText] = useState("");
   const [noteText, setNoteText] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -113,6 +118,7 @@ export default function LogDeliveryScreen() {
     setQuery("");
     setSelected(null);
     setQuantityText("");
+    setExpiresOnText("");
     setNoteText("");
     setMessage(null);
     setMessageIsError(false);
@@ -186,6 +192,7 @@ export default function LogDeliveryScreen() {
   function resetForm(keepSelection = false) {
     if (!keepSelection) setSelected(null);
     setQuantityText("");
+    setExpiresOnText("");
     setNoteText("");
     setMessage(null);
     setMessageIsError(false);
@@ -217,14 +224,15 @@ export default function LogDeliveryScreen() {
     setMessage(null);
     setMessageIsError(false);
     try {
-      await queueInventoryOperation({
+      await queueInventoryPurchaseUnitOperation({
         restaurantId,
         inventoryItemId: itemId,
         eventType: "receipt",
-        quantity,
-        canonicalUnit: selected.canonical_unit!,
+        purchaseQuantity: quantity,
+        item: selected,
         effectiveAt: new Date().toISOString(),
-        note: noteText.trim() || undefined
+        note: noteText.trim() || undefined,
+        expiresOn: expiresOnText.trim() || undefined
       });
       if (activeRestaurantIdRef.current !== restaurantId) return;
 
@@ -235,6 +243,7 @@ export default function LogDeliveryScreen() {
       setMessageIsError(flushSummary.conflicted > 0 || flushSummary.rejected > 0);
       setLastLoggedItemId(itemId);
       setQuantityText("");
+      setExpiresOnText("");
       setNoteText("");
       setSelected(null);
 
@@ -353,15 +362,36 @@ export default function LogDeliveryScreen() {
                       <Text style={styles.historyWhen}>
                         {formatWhen(entry.effectiveAt)}
                       </Text>
+                      {entry.expiresOn ? (
+                        <Text style={styles.historyWhen}>
+                          {t("logDelivery.history.expiresOn", { date: entry.expiresOn })}
+                        </Text>
+                      ) : null}
+                      {entry.supplierName ? (
+                        <Text numberOfLines={1} style={styles.historyMeta}>
+                          {t("logDelivery.history.supplier", { name: entry.supplierName })}
+                        </Text>
+                      ) : null}
                       {entry.note ? (
                         <Text numberOfLines={2} style={styles.historyNote}>
                           {entry.note}
                         </Text>
                       ) : null}
                     </View>
-                    {entry.syncing ? (
-                      <Badge label={t("logDelivery.history.syncing")} tone="warning" />
-                    ) : null}
+                    <View style={styles.historyBadges}>
+                      <Badge
+                        label={t(
+                          `logDelivery.history.source.${entry.sourceKind}` as
+                            | "logDelivery.history.source.operator_receipt"
+                            | "logDelivery.history.source.supplier_delivery"
+                            | "logDelivery.history.source.other"
+                        )}
+                        tone={deliveryHistorySourceTone(entry.sourceKind)}
+                      />
+                      {entry.syncing ? (
+                        <Badge label={t("logDelivery.history.syncing")} tone="warning" />
+                      ) : null}
+                    </View>
                   </View>
                 ))}
               </View>
@@ -410,6 +440,7 @@ export default function LogDeliveryScreen() {
                       setMessageIsError(false);
                       setLastLoggedItemId(null);
                       setQuantityText("");
+                      setExpiresOnText("");
                       setNoteText("");
                     }}
                     accessibilityLabel={t("logDelivery.row.accessibility", { item: item.item_name })}
@@ -428,6 +459,9 @@ export default function LogDeliveryScreen() {
                   ? t("logDelivery.form.helper", {
                       qty: formatNumber(selected.current_quantity, { maximumFractionDigits: 1 }),
                       displayUnit: selected.unit,
+                      factor: formatNumber(selected.canonical_quantity_per_unit ?? 0, {
+                        maximumFractionDigits: 4
+                      }),
                       unit: t(
                         `inventory.ops.unit.${selected.canonical_unit}` as
                           | "inventory.ops.unit.g"
@@ -443,12 +477,7 @@ export default function LogDeliveryScreen() {
               title={
                 isCanonicalUnitReady(selected)
                   ? t("logDelivery.field.quantityWithUnit", {
-                      unit: t(
-                        `inventory.ops.unit.${selected.canonical_unit}` as
-                          | "inventory.ops.unit.g"
-                          | "inventory.ops.unit.ml"
-                          | "inventory.ops.unit.each"
-                      )
+                      unit: selected.unit
                     })
                   : t("logDelivery.field.quantity")
               }
@@ -457,12 +486,7 @@ export default function LogDeliveryScreen() {
               accessibilityLabel={
                 isCanonicalUnitReady(selected)
                   ? t("logDelivery.field.quantityWithUnit", {
-                      unit: t(
-                        `inventory.ops.unit.${selected.canonical_unit}` as
-                          | "inventory.ops.unit.g"
-                          | "inventory.ops.unit.ml"
-                          | "inventory.ops.unit.each"
-                      )
+                      unit: selected.unit
                     })
                   : t("logDelivery.field.quantity")
               }
@@ -471,6 +495,20 @@ export default function LogDeliveryScreen() {
               value={quantityText}
               onChangeText={setQuantityText}
               keyboardType="decimal-pad"
+              style={styles.input}
+              editable={actionsEditable && isCanonicalUnitReady(selected)}
+            />
+
+            <SectionHeader title={t("logDelivery.field.expiresOn")} />
+            <TextInput
+              accessibilityLabel={t("logDelivery.field.expiresOn")}
+              placeholder={t("logDelivery.field.expiresOnPlaceholder")}
+              placeholderTextColor={colors.faint}
+              value={expiresOnText}
+              onChangeText={setExpiresOnText}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="numbers-and-punctuation"
               style={styles.input}
               editable={actionsEditable && isCanonicalUnitReady(selected)}
             />
@@ -569,6 +607,11 @@ const styles = StyleSheet.create({
   historyMain: {
     flex: 1,
     gap: 3
+  },
+  historyBadges: {
+    alignItems: "flex-end",
+    gap: 6,
+    maxWidth: "42%"
   },
   historyTitle: {
     ...typography.body,
