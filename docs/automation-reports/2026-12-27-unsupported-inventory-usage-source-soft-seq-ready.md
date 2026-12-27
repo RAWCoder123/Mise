@@ -47,18 +47,20 @@ Cherry-pick of `880f1fb7` onto tip #1853:
 ## Verification plan (from source, not from a run)
 
 - TS `assert.*` call sites in `tests/unsupportedInventoryUsageSource.test.ts`:
-  **28**.
+  **27**.
 - pgTAP plan from assertion call sites in
   `unsupported_inventory_usage_source.test.sql`: **8**.
 
 ## Verification results
 
-- `npm run typecheck` — pending in this commit; filled by follow-up soft-seq pin
-- dedicated `tests/unsupportedInventoryUsageSource.test.ts` — pending
-- related allowlist/ledger/transport suites — pending
-- `npm test` — pending
-- `npm run security:static` / `security:backend` / `design:static` — pending
-- `npm run supabase:test` — Docker availability TBD; pgTAP plan=8 committed
+- `npm run typecheck` — passed
+- dedicated `tests/unsupportedInventoryUsageSource.test.ts` — 5/5 passed
+  (TS `assert.*` call sites from source: **27**)
+- related allowlist/ledger/transport suites — 69/69 passed
+- `npm test` — 1424 total / 1417 pass / 0 fail / 7 cancelled (inherited
+  `recalculationCycles` withTimeout harness)
+- `npm run security:static` / `security:backend` / `design:static` — passed
+- `npm run supabase:test` — Docker unavailable this run; pgTAP plan=8 committed
   from assertion call sites
 
 ## Classification
