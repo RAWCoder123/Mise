@@ -75,6 +75,11 @@ select is(
   'direct square_oauth_flows insert cannot mint failed_at without failure_code'
 );
 
+-- Soft-seq with Square OAuth failure_code padded (#1475 / soft-seq ready):
+-- whitespace-only failure_code is rejected first by the padded-identity tip
+-- (alphabetical BEFORE trigger order places failure_code_padded before
+-- failure_evidence). Null failure_code probe above still proves this tip's
+-- missing-code rejection. Empty string fails the length CHECK (1..80).
 select is(
   pg_temp.error_of($sql$
     insert into private.square_oauth_flows (
@@ -92,8 +97,8 @@ select is(
       '   '
     )
   $sql$),
-  'Square OAuth failure evidence is required',
-  'direct square_oauth_flows insert cannot mint failed_at with blank failure_code'
+  'Square OAuth failure code must be unpadded',
+  'direct square_oauth_flows insert with whitespace-only failure_code is owned by padded tip'
 );
 
 select is(

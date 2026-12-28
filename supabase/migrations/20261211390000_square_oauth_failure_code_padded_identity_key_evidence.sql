@@ -25,12 +25,20 @@
 -- Domain validators mirror the same rejection shape.
 --
 -- Preserves authentication, tenant isolation, RLS, grants/revokes, and the
--- existing square_oauth_flows writers. Nothing is relaxed. Orthogonal to prior
--- padded identity tips #1382–#1420 (including gmail_oauth_flows.failure_code
--- #1420 and square_credentials.merchant_id #1402) and soft additive with
--- provider failure_code locale pin #450, square_oauth_flows.failure_code cntrl
--- locale pin #651, require-on-failed #1324, and require failed_at on
--- failure-coded #1345.
+-- existing square_oauth_flows writers. Nothing is relaxed. Soft-seq onto tip
+-- #1892 (operational-issue related-entity padded). Soft additive with tip
+-- Square OAuth failure evidence (#1654 / #1803 / 20261210480000), failed_at
+-- evidence (#1659 / #1798 / 20261210430000), and claimed_at evidence
+-- (#1657 / #1796 / 20261210410000). Soft contested: tip failure-evidence and
+-- failed_at leave-alone probes that mint whitespace-only failure_code are
+-- retargeted so this tip owns the exact unpadded rejection under alphabetical
+-- BEFORE trigger order (failure_code_padded before failure_evidence; failed_at
+-- leave-alone no longer expects unconstrained whitespace-only inserts).
+-- Orthogonal to prior padded identity tips and soft additive with provider
+-- failure_code locale pin #450, square_oauth_flows.failure_code cntrl locale
+-- pin #651. Begin / fail / complete RPCs are not rewritten. Migration renamed
+-- 20261202040000 → 20261211390000 past tip operational-issue related-entity
+-- padded 20261211380000. Soft-seq ready-cut of alone-OK #1475 / draft #1421.
 
 create or replace function private.enforce_square_oauth_failure_code_padded_identity_key_evidence()
 returns trigger

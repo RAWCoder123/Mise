@@ -156,6 +156,11 @@ select is(
   'direct square_oauth_flows insert can mint completed_at without failure time'
 );
 
+-- Soft-seq with Square OAuth failure_code padded (#1475 / soft-seq ready):
+-- whitespace-only failure_code is no longer unconstrained once the padded tip
+-- lands. This tip still does not require failed_at for blank-after-trim codes;
+-- the padded tip owns the exact rejection. Null / omitted failure_code open
+-- inserts remain the leave-alone path for this tip.
 select is(
   pg_temp.error_of($sql$
     insert into private.square_oauth_flows (
@@ -172,8 +177,8 @@ select is(
       '   '
     )
   $sql$),
-  null,
-  'direct square_oauth_flows insert with blank failure_code remains unconstrained here'
+  'Square OAuth failure code must be unpadded',
+  'direct square_oauth_flows insert with whitespace-only failure_code is owned by padded tip'
 );
 
 insert into private.square_oauth_flows (
