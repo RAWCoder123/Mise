@@ -5,6 +5,7 @@ import type {
   PurchaseRecommendation,
   SupplierOrder
 } from "../../types/mise";
+import { validateActivityIdempotencyKeyEvidence } from "./activityEventIdentityKeyEvidence";
 import type { OperationalFinding } from "./operationalFindings";
 import type { AutonomyLevel } from "./operationalStatus";
 import type { RestaurantTask } from "./restaurantTasks";
@@ -42,7 +43,15 @@ export type ActivityType =
   | "restaurant_memory_updated"
   | "inventory_count_recorded"
   | "purchase_lines_recorded"
-  | "purchase_line_confidence_downgraded";
+  | "purchase_line_confidence_downgraded"
+  | "inventory_transfer_recorded"
+  | "purchase_line_item_linked"
+  | "purchase_line_item_link_revoked"
+  | "purchase_line_linked_unit_cost_applied"
+  | "purchase_line_item_key_aliased"
+  | "purchase_line_item_key_alias_revoked"
+  | "purchase_line_credit_attached"
+  | "purchase_line_credit_attachment_revoked";
 
 export type ActivityCategory =
   | "inventory"
@@ -433,7 +442,18 @@ export function activityIdempotencyKey(event: Pick<
   "activityType" | "relatedEntityType" | "relatedEntityId" | "occurredAt" | "metadata"
 >) {
   const explicit = event.metadata.idempotencyKey;
-  if (typeof explicit === "string" && explicit.trim()) return explicit.trim();
+  // Explicit keys must already be trimmed (matches DB tip). Blank/whitespace-only
+  // fall through to the derived key; padding invents a parallel unique identity
+  // beside the hosted trim store.
+  if (typeof explicit === "string" && explicit.trim() !== "") {
+    const evidence = validateActivityIdempotencyKeyEvidence({
+      idempotencyKey: explicit
+    });
+    if (evidence) {
+      throw new Error("Activity event idempotency key must be non-blank and unpadded.");
+    }
+    return explicit;
+  }
   const bucket = event.occurredAt.slice(0, 16);
   return [
     event.activityType,
