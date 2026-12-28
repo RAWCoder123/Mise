@@ -11,7 +11,7 @@ import {
 } from "../services/domain/restaurantTaskIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261130140000_restaurant_task_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211280000_restaurant_task_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/restaurant_task_padded_identity_key_evidence.test.sql",
