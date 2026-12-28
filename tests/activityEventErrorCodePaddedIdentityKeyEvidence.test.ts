@@ -8,7 +8,7 @@ import {
 } from "../services/domain/activityEventErrorCodeIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261202000000_activity_event_error_code_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211330000_activity_event_error_code_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/activity_event_error_code_padded_identity_key_evidence.test.sql",
