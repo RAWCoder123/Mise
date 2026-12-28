@@ -10,7 +10,7 @@ import { normalizeOperationalFindingDecisionInput } from "../services/domain/ope
 import type { OperationalFinding } from "../services/domain/operationalFindings";
 
 const migrationPath =
-  "supabase/migrations/20261130160000_finding_decision_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211250000_finding_decision_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/finding_decision_padded_identity_key_evidence.test.sql",
