@@ -180,6 +180,11 @@ select is(
   'only the trimmed last_error_code exists after padded twin is rejected'
 );
 
+-- Soft-seq note: tip already has supplier_email_delivery_failure_evidence
+-- (#1652 / #184x stack). A failed/unknown INSERT with whitespace-only
+-- last_error_code is rejected first by that tip (alphabetical BEFORE trigger
+-- order). Probe whitespace-only on status=sending so this suite still proves
+-- the padded-identity guard without depending on failure-evidence ordering.
 select is(
   pg_temp.error_of($sql$
     insert into private.supplier_email_deliveries (
@@ -192,7 +197,7 @@ select is(
       'e2111111-1111-4111-8111-11111111111e',
       'e2000000-0000-4000-8000-000000000506',
       'e2000000-0000-4000-8000-000000000706',
-      'failed',
+      'sending',
       '<padded-last-error-6@mise.test>',
       '   '
     )
