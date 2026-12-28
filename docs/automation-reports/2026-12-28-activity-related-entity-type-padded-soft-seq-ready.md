@@ -73,14 +73,17 @@ receive #670/#1108–#1109, and approval pairing #1365/#1366. Do not also merge
 
 ## Verification
 
-- `npm run typecheck` — pending in this cut
-- dedicated `activityEventRelatedEntityTypePaddedIdentityKeyEvidence` — pending
-- related padded-identity suites — pending
-- `npm test` — pending
-- `npm run security:static` / `security:backend` — pending
-- `npm run design:static` — pending
+- `npm run typecheck` — passed
+- dedicated `activityEventRelatedEntityTypePaddedIdentityKeyEvidence` — 4/4 passed
+- related padded-identity / failure-evidence / unpadded / blank-source suites —
+  209/209 passed (including dedicated)
+- `npm test` — 1661 total / 1661 pass / 0 fail / 0 cancelled
+  (tip #1894 @ `c7b0437b` recorded 1657/1650/0/7; +4 dedicated; inherited
+  `recalculationCycles` cancelledByParent did not cancel in this run)
+- `npm run security:static` / `security:backend` — passed
+- `npm run design:static` — passed
 - Assertion call sites from source (TS `assert.*` dedicated suite): **32**
-- pgTAP plan=11 committed from assertion call sites (Docker may be unavailable)
+- pgTAP plan=11 committed from assertion call sites (Docker unavailable here)
 
 ## Suggested merge order
 
