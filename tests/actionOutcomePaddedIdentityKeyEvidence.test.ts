@@ -6,7 +6,7 @@ import { validateActionOutcomeIdempotencyKeyEvidence } from "../services/domain/
 import { measureOutcome } from "../services/domain/miseActions";
 
 const migrationPath =
-  "supabase/migrations/20261130190000_action_outcome_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211230000_action_outcome_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/action_outcome_padded_identity_key_evidence.test.sql",
