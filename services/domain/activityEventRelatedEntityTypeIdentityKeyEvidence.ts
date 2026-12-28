@@ -15,10 +15,13 @@
  * This tip only fails closed when a non-null related_entity_type retains
  * leading/trailing whitespace. Null remains a valid unset related-entity type.
  * Length / ASCII-class / cntrl locale pins stay with their own tips
- * (including open #572 and #1200). Idempotency-key padding stays with #1386.
- * Trigger-reference padding stays with #1412. Related-entity-id padding stays
- * with #1414. Sequence-id padding stays with #1415. Append RPCs are not
- * rewritten.
+ * (including open #572 and #1200). Idempotency-key padding stays with tip
+ * #1506 / #1880. Trigger-type / error-code padding stay with tip #1510 /
+ * #1883 and #1514 / #1887. Related-entity-id / sequence-id /
+ * trigger-reference padding stay with still-open alone-OK tips #1479 /
+ * #1478 / #1481. Soft-seq onto tip #1894; soft additive with tip
+ * activity_event and operational-issue related-entity padded tips (no
+ * leave-alone retarget). Append RPCs are not rewritten.
  */
 
 /**

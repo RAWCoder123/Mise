@@ -16,22 +16,31 @@
 -- when a non-null related_entity_type retains leading/trailing whitespace.
 -- Null remains a valid unset related-entity type. Length / ASCII / cntrl
 -- locale pins stay with their own tips (including open #572 and #1200).
--- Idempotency-key padding stays with #1386. Trigger-reference padding stays
--- with #1412. Related-entity-id padding stays with #1414. Sequence-id padding
--- stays with #1415. Append RPCs are not rewritten. activity_events remains
--- append-only; this tip is BEFORE INSERT only.
+-- Idempotency-key padding stays with tip #1506 / #1880.
+-- Trigger-type padding stays with tip #1510 / #1883.
+-- Error-code padding stays with tip #1514 / #1887.
+-- Related-entity-id / sequence-id / trigger-reference padding stay with their
+-- own still-open alone-OK tips (#1479 / #1478 / #1481). Append RPCs are not
+-- rewritten. activity_events remains append-only; this tip is BEFORE INSERT
+-- only.
 --
 -- NOT VALID CHECKs skip validating any pre-existing rows so history is never
 -- rewritten; new inserts are still enforced by the BEFORE trigger. Domain
 -- validators mirror the same rejection shape.
 --
 -- Preserves authentication, tenant isolation, RLS, grants/revokes, and
--- append-only mutation boundaries. Nothing is relaxed. Orthogonal to prior
--- padded identity tips #1382–#1415 (including activity_events.idempotency_key
--- #1386, activity_events.trigger_reference #1412,
--- activity_events.related_entity_id #1414, and activity_events.sequence_id
--- #1415) and soft additive with activity_events.related_entity_type cntrl
--- locale pin #572 and ASCII-C pin #1200.
+-- append-only mutation boundaries. Nothing is relaxed. Soft-seq onto tip
+-- #1894 (Gmail OAuth failure_code padded). Soft additive with tip
+-- activity_events.idempotency_key padded (#1880 / 20261211260000),
+-- trigger_type padded (#1883 / 20261211290000), and error_code padded
+-- (#1887 / 20261211330000) — different columns / trigger names; tip probes
+-- already stamp trimmed related_entity_type (or omit it) so no leave-alone
+-- retarget is required. Soft additive with tip operational_issues
+-- related-entity padded (#1892 / #1474 / 20261211380000) on a different
+-- table. Soft additive with activity_events.related_entity_type cntrl locale
+-- pin #572 and ASCII-C pin #1200. Migration renamed 20261201233000 →
+-- 20261211410000 past tip Gmail OAuth failure_code padded 20261211400000.
+-- Soft-seq ready-cut of alone-OK #1477 / draft #1416.
 
 create or replace function private.enforce_activity_event_related_entity_type_padded_identity_key_evidence()
 returns trigger

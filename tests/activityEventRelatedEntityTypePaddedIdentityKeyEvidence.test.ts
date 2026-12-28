@@ -8,7 +8,7 @@ import {
 } from "../services/domain/activityEventRelatedEntityTypeIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261201233000_activity_event_related_entity_type_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211410000_activity_event_related_entity_type_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/activity_event_related_entity_type_padded_identity_key_evidence.test.sql",
