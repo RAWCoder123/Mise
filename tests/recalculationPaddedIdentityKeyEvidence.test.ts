@@ -10,7 +10,7 @@ import {
 } from "../services/domain/recalculationIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261130230000_recalculation_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211180000_recalculation_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/recalculation_padded_identity_key_evidence.test.sql",
