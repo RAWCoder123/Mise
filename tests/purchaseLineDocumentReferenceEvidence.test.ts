@@ -5,7 +5,7 @@ import test from "node:test";
 import { validatePurchaseLineSourceDocumentReferenceEvidence } from "../services/domain/purchaseLineSourceDocumentReferenceEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261126110000_purchase_line_document_reference_evidence.sql";
+  "supabase/migrations/20261211360000_purchase_line_document_reference_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/purchase_line_document_reference_evidence.test.sql",
