@@ -28,18 +28,23 @@ function memoryStorage(): InventoryOutboxStorage {
   };
 }
 
+/** Keep fixtures inside the 90-day effective_at lookback vs wall clock and accept clock. */
+const recentMs = Date.now() - 60 * 60 * 1000;
+const recentEffectiveAt = new Date(recentMs).toISOString();
+const recentNow = new Date(recentMs + 1000).toISOString();
+
 const event: InventoryEventInput = {
   restaurantId: "restaurant-a",
   inventoryItemId: "chicken",
-  eventType: "count",
+  eventType: "receipt",
   quantity: 1200,
   canonicalUnit: "g",
-  effectiveAt: "2026-07-26T10:00:00.000Z",
-  source: "manual_count",
+  effectiveAt: recentEffectiveAt,
+  source: "operator_receipt",
   sourceReference: null,
   reasonCode: null,
-  clientEventId: "device-count-1",
-  idempotencyKey: "count:device-count-1",
+  clientEventId: "device-receipt-1",
+  idempotencyKey: "receipt:device-receipt-1",
   supersedesEventId: null,
   metadata: {}
 };
@@ -52,10 +57,10 @@ test("screen-safe queue API persists a stable offline event by restaurant", asyn
     const queued = await queueInventoryEventForSubmission({
       outboxId: "outbox-1",
       event,
-      now: "2026-07-26T10:00:01.000Z"
+      now: recentNow
     });
     assert.equal(queued.status, "pending");
-    assert.equal(queued.event.clientEventId, "device-count-1");
+    assert.equal(queued.event.clientEventId, "device-receipt-1");
 
     const restaurantA = await fetchQueuedInventoryEvents("restaurant-a");
     const restaurantB = await fetchQueuedInventoryEvents("restaurant-b");
@@ -74,11 +79,11 @@ test("operator queue API generates one stable retry identity after validation", 
     const queued = await queueInventoryOperation({
       restaurantId: "restaurant-a",
       inventoryItemId: "chicken",
-      eventType: "count",
+      eventType: "receipt",
       quantity: 1200,
       canonicalUnit: "g",
-      effectiveAt: "2026-07-26T10:00:00.000Z",
-      note: "Opening count"
+      effectiveAt: recentEffectiveAt,
+      note: "Opening receipt"
     });
 
     assert.match(queued.id, /^inventory_outbox_/);
@@ -87,7 +92,9 @@ test("operator queue API generates one stable retry identity after validation", 
       queued.event.idempotencyKey,
       `inventory:${queued.event.clientEventId}`
     );
-    assert.deepEqual(queued.event.metadata, { note: "Opening count" });
+    assert.deepEqual(queued.event.metadata, { note: "Opening receipt" });
+    assert.equal(queued.event.source, "operator_receipt");
+    assert.equal(queued.event.eventType, "receipt");
   } finally {
     restore();
   }
@@ -99,14 +106,15 @@ test("screen-safe flush sends through the active repository and persists authori
   const restoreSubmitter = setInventoryEventSubmitterForTesting(
     createInMemoryInventoryEventRecorder({
       actorUserId: "manager-1",
-      idFor: (candidate) => `server-${candidate.clientEventId}`
+      idFor: (candidate) => `server-${candidate.clientEventId}`,
+      now: () => recentNow
     }).record
   );
   try {
     await queueInventoryEventForSubmission({
       outboxId: "outbox-flush-1",
       event,
-      now: "2026-07-26T10:00:01.000Z"
+      now: recentNow
     });
     const summary = await flushQueuedInventoryEvents("restaurant-a");
     const [settled] = await fetchQueuedInventoryEvents("restaurant-a");
@@ -136,7 +144,7 @@ test("screen-safe flush defers transport failures instead of rejecting evidence"
     await queueInventoryEventForSubmission({
       outboxId: "outbox-deferred-1",
       event: { ...event, clientEventId: "device-count-deferred" },
-      now: "2026-07-26T10:00:01.000Z"
+      now: recentNow
     });
     const summary = await flushQueuedInventoryEvents("restaurant-a");
     const [settled] = await fetchQueuedInventoryEvents("restaurant-a");
@@ -154,7 +162,7 @@ test("demo repository deduplicates an exact retry under the same authority", asy
   const { record } = createInMemoryInventoryEventRecorder({
     actorUserId: "demo-user",
     idFor: (candidate) => `demo-${candidate.clientEventId}`,
-    now: () => "2026-07-26T10:00:01.000Z"
+    now: () => recentNow
   });
   const first = await record(event);
   const second = await record(event);
