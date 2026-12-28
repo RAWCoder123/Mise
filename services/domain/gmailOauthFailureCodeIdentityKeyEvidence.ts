@@ -17,8 +17,10 @@
  * leading/trailing whitespace. Null remains a valid unset failure label on
  * open and completed flows. Length / ASCII-class / cntrl locale pins stay
  * with their own tips (including open #450 / #650). Require-on-failed stays
- * with #1325. Require failed_at on failure-coded inserts stays with #1344.
- * Begin / fail / complete RPCs are not rewritten.
+ * with tip #1655 / #1804. Require failed_at on failure-coded inserts stays
+ * with tip #1658 / #1797. Soft-seq onto tip #1893; soft contested tip
+ * leave-alone whitespace-only probes are retargeted so this tip owns the
+ * exact unpadded rejection. Begin / fail / complete RPCs are not rewritten.
  */
 
 /**

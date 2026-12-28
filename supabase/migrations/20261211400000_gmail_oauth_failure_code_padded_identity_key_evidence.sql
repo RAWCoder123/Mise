@@ -16,20 +16,33 @@
 -- update path when a non-null failure_code retains leading/trailing
 -- whitespace. Null remains a valid unset failure label on open and completed
 -- flows. Length / ASCII / cntrl locale pins stay with their own tips
--- (including open #450 / #650). Require-on-failed stays with #1325.
--- Require failed_at on failure-coded inserts stays with #1344. Begin / fail /
--- complete RPCs are not rewritten.
+-- (including open #450 / #650). Require-on-failed stays with tip #1655 / #1804.
+-- Require failed_at on failure-coded inserts stays with tip #1658 / #1797.
+-- Soft-seq onto tip #1893; soft contested tip leave-alone whitespace-only
+-- probes are retargeted so this tip owns the exact unpadded rejection.
+-- Begin / fail / complete RPCs are not rewritten.
 --
 -- NOT VALID CHECKs skip validating any pre-existing rows so history is never
 -- rewritten; new inserts and updates are still enforced by the BEFORE trigger.
 -- Domain validators mirror the same rejection shape.
 --
 -- Preserves authentication, tenant isolation, RLS, grants/revokes, and the
--- existing gmail_oauth_flows writers. Nothing is relaxed. Orthogonal to prior
--- padded identity tips #1382–#1419 (including gmail_credentials.provider_subject
--- #1407) and soft additive with provider failure_code locale pin #450,
--- gmail_oauth_flows.failure_code cntrl locale pin #650, require-on-failed
--- #1325, and require failed_at on failure-coded #1344.
+-- existing gmail_oauth_flows writers. Nothing is relaxed. Soft-seq onto tip
+-- #1893 (Square OAuth failure_code padded). Soft additive with tip Gmail OAuth
+-- failure evidence (#1655 / #1804 / 20261210490000), failed_at evidence
+-- (#1658 / #1797 / 20261210420000), and claimed_at evidence
+-- (#1656 / #1795 / 20261210400000). Soft contested: tip failure-evidence and
+-- failed_at leave-alone probes that mint whitespace-only failure_code are
+-- retargeted so this tip owns the exact unpadded rejection under alphabetical
+-- BEFORE trigger order (failure_code_padded before failure_evidence; failed_at
+-- leave-alone no longer expects unconstrained whitespace-only inserts).
+-- Orthogonal to prior padded identity tips and soft additive with provider
+-- failure_code locale pin #450, gmail_oauth_flows.failure_code cntrl locale
+-- pin #650. Soft additive with sibling Square OAuth failure_code padded
+-- #1893 / #1475 (different table). Begin / fail / complete RPCs are not
+-- rewritten. Migration renamed 20261202030000 → 20261211400000 past tip
+-- Square OAuth failure_code padded 20261211390000. Soft-seq ready-cut of
+-- alone-OK #1476 / draft #1420.
 
 create or replace function private.enforce_gmail_oauth_failure_code_padded_identity_key_evidence()
 returns trigger

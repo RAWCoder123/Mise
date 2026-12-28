@@ -165,4 +165,11 @@ test("pgTAP plan equals assertion call sites and covers failure_code insert plus
     pgTap,
     /expires_at, completed_at, claimed_at[\s\S]*can mint completed_at without failure time/
   );
+  // Soft-seq with Gmail OAuth failure_code padded: whitespace-only leave-alone
+  // is owned by the padded tip (no longer unconstrained here).
+  assert.match(pgTap, /Gmail OAuth failure code must be unpadded/);
+  assert.match(
+    pgTap,
+    /whitespace-only failure_code is owned by padded tip/
+  );
 });

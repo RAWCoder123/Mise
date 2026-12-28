@@ -8,7 +8,7 @@ import {
 } from "../services/domain/gmailOauthFailureCodeIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261202030000_gmail_oauth_failure_code_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211400000_gmail_oauth_failure_code_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/gmail_oauth_failure_code_padded_identity_key_evidence.test.sql",

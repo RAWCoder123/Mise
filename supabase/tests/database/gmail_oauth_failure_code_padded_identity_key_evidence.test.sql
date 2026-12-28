@@ -170,6 +170,11 @@ select is(
   'only the trimmed failure_code exists after padded twin is rejected'
 );
 
+-- Soft-seq note: tip already has gmail_oauth_flows_failure_evidence (#1804)
+-- and failed_at evidence (#1797). Whitespace-only with failed_at is rejected
+-- by this padded tip first (alphabetical BEFORE trigger order places
+-- failure_code_padded before failure_evidence). Tip leave-alone probes were
+-- retargeted onto the same exact unpadded message.
 select is(
   pg_temp.error_of($sql$
     insert into private.gmail_oauth_flows (
