@@ -66,7 +66,15 @@ merge #1515/#1410 when this lands.
 
 ## Verification
 
-- Verification results filled in after local gate runs.
+- `npm run typecheck` — passed
+- dedicated `miseActionTriggerReferencePaddedIdentityKeyEvidence` — 4/4 passed
+- related padded-identity / failure-evidence suites — 177/177 passed
+  (including dedicated)
+- `npm test` — 1632 total / 1632 pass / 0 fail / 0 cancelled
+- `npm run security:static` / `security:backend` — passed
+- `npm run design:static` — passed
+- Assertion call sites from source (TS `assert.*` dedicated suite): **32**
+- pgTAP plan=11 committed from assertion call sites (Docker unavailable here)
 
 ## Suggested merge order
 
