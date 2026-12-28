@@ -8,7 +8,7 @@ import {
 } from "../services/domain/modifierRecipeAdjustmentIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261201040000_modifier_recipe_adjustment_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211200000_modifier_recipe_adjustment_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/modifier_recipe_adjustment_padded_identity_key_evidence.test.sql",
