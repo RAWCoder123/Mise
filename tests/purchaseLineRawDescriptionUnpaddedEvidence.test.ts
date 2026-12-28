@@ -6,7 +6,7 @@ import { normalizePurchaseLineInput } from "../services/domain/purchaseLines";
 import { validatePurchaseLineRawItemDescriptionEvidence } from "../services/domain/purchaseLineRawDescriptionEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261126130000_purchase_line_raw_description_unpadded_evidence.sql";
+  "supabase/migrations/20261211370000_purchase_line_raw_description_unpadded_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/purchase_line_raw_description_unpadded_evidence.test.sql",
