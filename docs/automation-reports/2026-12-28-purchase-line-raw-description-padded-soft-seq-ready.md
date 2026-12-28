@@ -71,12 +71,15 @@ not also merge #1521/#1285 when this lands.
 
 ## Verification
 
-- `npm run typecheck` — pending in this cut
-- dedicated `purchaseLineRawDescriptionUnpaddedEvidence` — pending
-- related padded-identity / failure-evidence / unpadded / blank-source suites — pending
-- `npm test` — pending
-- `npm run security:static` / `security:backend` — pending
-- `npm run design:static` — pending
+- `npm run typecheck` — passed
+- dedicated `purchaseLineRawDescriptionUnpaddedEvidence` — 4/4 passed
+- related padded-identity / failure-evidence / unpadded / blank-source suites — 207/207 passed
+  (including dedicated)
+- `npm test` — 1643 total / 1636 pass / 0 fail / 7 cancelled
+  (same 7 pre-existing `recalculationCycles` `cancelledByParent` cases as tip
+  #1890 @ `f5e15872`, which runs 1639/1632/0/7; this tip adds exactly +4 pass)
+- `npm run security:static` / `security:backend` — passed
+- `npm run design:static` — passed
 - Assertion call sites from source (TS `assert.*` dedicated suite): **32**
 - pgTAP plan=10 committed from assertion call sites (Docker unavailable here)
 
