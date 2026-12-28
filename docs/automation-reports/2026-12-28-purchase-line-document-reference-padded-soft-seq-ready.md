@@ -66,12 +66,13 @@ pairing #1365/#1366. Do not also merge #1518/#1283 when this lands.
 
 ## Verification
 
-- `npm run typecheck` — pending in this cut
-- dedicated `purchaseLineDocumentReferenceEvidence` — pending
-- related padded-identity / failure-evidence / unpadded / blank-source suites — pending
-- `npm test` — pending
-- `npm run security:static` / `security:backend` — pending
-- `npm run design:static` — pending
+- `npm run typecheck` — passed
+- dedicated `purchaseLineDocumentReferenceEvidence` — 3/3 passed
+- related padded-identity / failure-evidence / unpadded / blank-source suites — 190/190 passed
+  (including dedicated)
+- `npm test` — 1639 total / 1639 pass / 0 fail / 0 cancelled
+- `npm run security:static` / `security:backend` — passed
+- `npm run design:static` — passed
 - Assertion call sites from source (TS `assert.*` dedicated suite): **27**
 - pgTAP plan=10 committed from assertion call sites (Docker unavailable here)
 
