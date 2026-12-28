@@ -8,7 +8,7 @@ import {
 } from "../services/domain/supplierEmailDeliveryLastErrorCodeIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261202020000_supplier_email_delivery_last_error_code_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211310000_supplier_email_delivery_last_error_code_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/supplier_email_delivery_last_error_code_padded_identity_key_evidence.test.sql",
