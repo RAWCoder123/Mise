@@ -68,7 +68,15 @@ receive #670/#1108–#1109, and approval pairing #1365/#1366. Do not also merge
 
 ## Verification
 
-- Verification results filled in after local gate runs.
+- `npm run typecheck` — passed
+- dedicated `posIntegrationExternalLocationIdPaddedIdentityKeyEvidence` — 4/4 passed
+- related padded-identity / failure-evidence / unpadded / blank-source suites — 187/187 passed
+  (including dedicated)
+- `npm test` — 1636 total / 1636 pass / 0 fail / 0 cancelled
+- `npm run security:static` / `security:backend` — passed
+- `npm run design:static` — passed
+- Assertion call sites from source (TS `assert.*` dedicated suite): **32**
+- pgTAP plan=11 committed from assertion call sites (Docker unavailable here)
 
 ## Suggested merge order
 
