@@ -9,7 +9,7 @@ import {
 } from "../services/domain/activityEvents";
 
 const migrationPath =
-  "supabase/migrations/20261130170000_activity_event_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211260000_activity_event_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/activity_event_padded_identity_key_evidence.test.sql",
