@@ -12,7 +12,7 @@ import { toDateKeyInTimeZone } from "../utils/format";
 
 const require = createRequire(import.meta.url);
 
-const restaurantId = "restaurant-app-provider-mappings";
+const restaurantId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const bakerySupplierId = "33333333-3333-4333-8333-333333333333";
 const operatingDate = "2026-08-18";
 const inventoryItem: InventoryItem = {
@@ -68,7 +68,8 @@ const planningData: PlanningData = {
   menuItemIngredients: [recipe],
   providerMappings: verifiedProviderMappings,
   operatingDate,
-  timeZone: "America/Los_Angeles"
+  timeZone: "America/Los_Angeles",
+  supplierSchedules: []
 };
 
 function makeRepository(providerMappings: readonly VerifiedProviderSaleMapping[]): MiseRepository {
@@ -268,7 +269,17 @@ test("hosted repository planning data preserves provider identity through the re
             menu_item_ingredients: [recipe],
             restaurants: this.filters.get("id") === restaurantId ? restaurant : { timezone: "America/Los_Angeles" },
             pos_catalog_item_mappings: providerRows,
-            inventory_events: []
+            inventory_events: [],
+            suppliers: [{
+              id: bakerySupplierId,
+              restaurant_id: restaurantId,
+              display_name: "Bakery Co.",
+              normalized_name: "bakery co.",
+              delivery_days: [],
+              order_cutoff_minutes: null,
+              created_at: "2026-08-18T00:00:00.000Z",
+              updated_at: "2026-08-18T00:00:00.000Z"
+            }]
           };
 
           const data = tableData[this.tableName];
