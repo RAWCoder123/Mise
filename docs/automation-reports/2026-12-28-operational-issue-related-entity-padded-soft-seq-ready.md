@@ -65,7 +65,17 @@ failure-evidence). Soft additive with open related_entity_id cntrl locale pin
 
 ## Verification
 
-- Pending local verification in this cron cut (filled after runs).
+- `npm run typecheck` — passed
+- dedicated `operationalIssueRelatedEntityPaddedIdentityKeyEvidence` — 6/6 passed
+- related padded-identity / failure-evidence / unpadded / blank-source /
+  operationalIssue / purchaseLine suites — 322/322 passed (including dedicated)
+- `npm test` — 1649 total / 1642 pass / 0 fail / 7 cancelled
+  (same 7 pre-existing `recalculationCycles` `cancelledByParent` cases as tip
+  #1891 @ `312f1c63`, which runs 1643/1636/0/7; this tip adds exactly +6 pass)
+- `npm run security:static` / `security:backend` — passed
+- `npm run design:static` — passed
+- Assertion call sites from source (TS `assert.*` dedicated suite): **48**
+- pgTAP plan=15 committed from assertion call sites (Docker unavailable here)
 
 ## Suggested merge order
 
