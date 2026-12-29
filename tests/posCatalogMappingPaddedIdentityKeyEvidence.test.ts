@@ -10,7 +10,7 @@ import {
 } from "../services/domain/posCatalogMappingIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261201030000_pos_catalog_mapping_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211590000_pos_catalog_mapping_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/pos_catalog_mapping_padded_identity_key_evidence.test.sql",
