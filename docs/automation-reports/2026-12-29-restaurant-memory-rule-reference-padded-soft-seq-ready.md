@@ -72,13 +72,15 @@ and approval pairing #1365/#1366. Do not also merge #1480/#1413 when this lands.
 
 ## Verification
 
-- `npm run typecheck` — pending
-- dedicated `restaurantMemoryRuleReferencePaddedIdentityKeyEvidence` — pending
+- `npm run typecheck` — passed
+- dedicated `restaurantMemoryRuleReferencePaddedIdentityKeyEvidence` — 4/4 passed
 - related padded-identity / failure-evidence / unpadded / blank-source suites —
-  pending
-- `npm test` — pending
-- `npm run security:static` / `security:backend` — pending
-- `npm run design:static` — pending
+  221/221 passed (including dedicated)
+- `npm test` — 1673 total / 1666 pass / 0 fail / 7 cancelled
+  (tip #1897 @ `03344416` recorded 1669/1662/0/7; +4 dedicated; 7 cancelled
+  match inherited recalculationCycles pattern; a re-run observed 1673/1673/0/0)
+- `npm run security:static` / `security:backend` — passed
+- `npm run design:static` — passed
 - Assertion call sites from source (TS `assert.*` dedicated suite): **32**
 - pgTAP plan=11 committed from assertion call sites (Docker unavailable here)
 
