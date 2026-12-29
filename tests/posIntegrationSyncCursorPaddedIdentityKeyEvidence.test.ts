@@ -8,7 +8,7 @@ import {
 } from "../services/domain/posIntegrationSyncCursorIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261201160000_pos_integration_sync_cursor_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211470000_pos_integration_sync_cursor_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/pos_integration_sync_cursor_padded_identity_key_evidence.test.sql",
