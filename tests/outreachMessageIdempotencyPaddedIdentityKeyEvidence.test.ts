@@ -8,7 +8,7 @@ import {
 } from "../services/domain/outreachMessageIdempotencyIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261201120000_outreach_message_idempotency_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211510000_outreach_message_idempotency_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/outreach_message_idempotency_padded_identity_key_evidence.test.sql",
