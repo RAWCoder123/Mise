@@ -8,7 +8,7 @@ import {
 } from "../services/domain/restaurantMemoryRuleReferenceIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261201210000_restaurant_memory_rule_reference_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211440000_restaurant_memory_rule_reference_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/restaurant_memory_rule_reference_padded_identity_key_evidence.test.sql",
