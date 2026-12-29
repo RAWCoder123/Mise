@@ -8,7 +8,7 @@ import {
 } from "../services/domain/squareMerchantIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261201100000_square_merchant_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211530000_square_merchant_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/square_merchant_padded_identity_key_evidence.test.sql",
