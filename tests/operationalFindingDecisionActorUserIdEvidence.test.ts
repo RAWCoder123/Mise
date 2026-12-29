@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateOperationalFindingDecisionActorUserIdEvidence } from "../services/domain/operationalFindingDecisionActorUserIdEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261126220000_operational_finding_decision_actor_userid_evidence.sql";
+  "supabase/migrations/20261211610000_operational_finding_decision_actor_userid_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/operational_finding_decision_actor_userid_evidence.test.sql",
