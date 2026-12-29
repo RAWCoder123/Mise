@@ -8,7 +8,7 @@ import {
 } from "../services/domain/miseActionRollbackReferenceIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261201190000_mise_action_rollback_reference_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211460000_mise_action_rollback_reference_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/mise_action_rollback_reference_padded_identity_key_evidence.test.sql",
