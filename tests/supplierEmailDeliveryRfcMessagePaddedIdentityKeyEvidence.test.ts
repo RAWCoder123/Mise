@@ -8,7 +8,7 @@ import {
 } from "../services/domain/supplierEmailDeliveryRfcMessageIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261201090000_supplier_email_delivery_rfc_message_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211540000_supplier_email_delivery_rfc_message_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/supplier_email_delivery_rfc_message_padded_identity_key_evidence.test.sql",
