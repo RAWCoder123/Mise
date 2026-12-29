@@ -8,7 +8,7 @@ import {
 } from "../services/domain/supplierOrderProviderMessageIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261201070000_supplier_order_provider_message_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211560000_supplier_order_provider_message_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/supplier_order_provider_message_padded_identity_key_evidence.test.sql",
