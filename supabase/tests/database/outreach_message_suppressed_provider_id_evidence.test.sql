@@ -140,6 +140,11 @@ select is(
   'direct outreach_messages insert cannot mint suppressed status without provider_message_id'
 );
 
+-- Soft-seq leave-alone for outreach_messages.provider_message_id padded tip:
+-- whitespace-only ('   ') would be rejected by the padded shape guard because
+-- alphabetical BEFORE trigger order fires provider_message_padded before
+-- suppressed_provider_id. Empty string still fails blank-after-trim under this
+-- tip's exact required error.
 select is(
   pg_temp.error_of($sql$
     insert into public.outreach_messages (
@@ -156,7 +161,7 @@ select is(
       '<p>Body html for suppressed provider-id evidence blank suppressed case.</p>',
       'Personalized for Lead Two Suppressed Provider Id Kitchen',
       'deterministic_fallback',
-      '   ',
+      '',
       now(),
       now(),
       'provider_suppression',
