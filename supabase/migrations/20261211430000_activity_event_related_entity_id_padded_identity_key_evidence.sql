@@ -24,11 +24,14 @@
 -- validators mirror the same rejection shape.
 --
 -- Preserves authentication, tenant isolation, RLS, grants/revokes, and
--- append-only mutation boundaries. Nothing is relaxed. Orthogonal to prior
--- padded identity tips #1382–#1413 (including activity_events.idempotency_key
--- #1386 and activity_events.trigger_reference #1412) and soft additive with
--- activity_events.related_entity_id cntrl locale pin #573 and ASCII-C pin
--- #1198.
+-- append-only mutation boundaries. Nothing is relaxed. Soft-seq onto tip
+-- activity sequence_id padded evidence (20261211420000 / #1896). Soft
+-- additive with tip activity_events idempotency_key (#1880), trigger_type
+-- (#1883), error_code (#1887), related_entity_type (#1895), and sequence_id
+-- (#1896). Orthogonal to prior padded identity tips #1382–#1415 (including
+-- activity_events trigger_reference #1412 and sequence_id #1415) and soft
+-- additive with activity_events.related_entity_id cntrl locale pin #573 and
+-- ASCII-C pin #1198.
 
 create or replace function private.enforce_activity_event_related_entity_id_padded_identity_key_evidence()
 returns trigger
