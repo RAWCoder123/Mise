@@ -8,7 +8,7 @@ import {
 } from "../services/domain/gmailProviderSubjectIdentityKeyEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261201150000_gmail_provider_subject_padded_identity_key_evidence.sql";
+  "supabase/migrations/20261211480000_gmail_provider_subject_padded_identity_key_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/gmail_provider_subject_padded_identity_key_evidence.test.sql",
