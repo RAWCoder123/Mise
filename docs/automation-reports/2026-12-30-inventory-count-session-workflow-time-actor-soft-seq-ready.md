@@ -33,12 +33,12 @@ leaving null-time inserts and anonymization UPDATEs allowed.
 
 - Assertion call sites from source (pgTAP `is|isnt|ok|matches|has_function`): **10**; `plan(10)` matches
 - Dedicated `inventoryCountSessionWorkflowTimeActorEvidence` suite **4/4**
-- Related `inventoryCountSession*` (see verification commit)
-- `npm test` (see verification commit)
-- `npm run typecheck`
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
+- Related `inventoryCountSession*` evidence suites **24/24** (workflow-time-actor 4 + workflow-time 4 + workflow-actor 4 + approved-submitter 4 + approved-submit-time 4 + started-by 4)
+- `npm test` **1786** total / **1786** pass / **0** fail / **0** cancelled (tip #1923 recorded 1782/1782/0/0; +4 dedicated)
+- `npm run typecheck`: passed
+- `npm run security:static`: passed
+- `npm run security:backend`: passed
+- `npm run design:static`: passed
 - Docker unavailable for `npm run supabase:test`; plan=10 committed from assertion call sites
 
 ## Merge
