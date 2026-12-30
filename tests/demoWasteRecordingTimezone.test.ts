@@ -55,6 +55,13 @@ test("demo waste recording fails closed on omitted, Unicode-padded, or invalid r
       // Null survives repairDemoState's seed spread and still hits `?? "UTC"`.
       // Deleting the key is rewritten back to the seeded IANA identity on read.
       restaurant.timezone = timezone as string;
+      // Soft-seq: invent seeds opening physical counts near "now" for pilot
+      // readiness. Those later counts keep October wastes from applying to
+      // projection (and therefore from emitting waste activity). Strip only
+      // the seeded demo counts so this timezone proof stays on the tip path.
+      state.inventoryEvents = state.inventoryEvents.filter(
+        (event) => !(event.eventType === "count" && event.source === "demo_count")
+      );
     });
   }
 

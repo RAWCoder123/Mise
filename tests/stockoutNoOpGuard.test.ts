@@ -92,13 +92,20 @@ test("demo rejects a second stockout when on-hand is already zero", async () => 
   );
   assert.ok(item, "demo seed must include a verified on-hand item");
 
+  // Soft-seq: invent seeds opening physical counts near "now" for pilot
+  // readiness. Stockouts must land after those counts or projection keeps the
+  // seeded on-hand quantity.
+  const stockoutAt = Date.now();
+  const firstEffectiveAt = new Date(stockoutAt).toISOString();
+  const secondEffectiveAt = new Date(stockoutAt + 5 * 60_000).toISOString();
+
   const first = await repository.recordInventoryEvent({
     restaurantId: DEMO_RESTAURANT_ID,
     inventoryItemId: item.id,
     eventType: "stockout",
     quantity: 0,
     canonicalUnit: item.canonical_unit!,
-    effectiveAt: "2026-11-10T18:00:00.000Z",
+    effectiveAt: firstEffectiveAt,
     source: "operator_stockout",
     sourceReference: null,
     reasonCode: "under_ordered",
@@ -126,7 +133,7 @@ test("demo rejects a second stockout when on-hand is already zero", async () => 
     eventType: "stockout",
     quantity: 0,
     canonicalUnit: item.canonical_unit!,
-    effectiveAt: "2026-11-10T18:05:00.000Z",
+    effectiveAt: secondEffectiveAt,
     source: "operator_stockout",
     sourceReference: null,
     reasonCode: "under_ordered",
@@ -163,13 +170,14 @@ test("demo still accepts a stockout that zeros positive on-hand", async () => {
   );
   assert.ok(item);
 
+  // Soft-seq: keep stockout after invent's seeded opening counts near "now".
   const acceptance = await repository.recordInventoryEvent({
     restaurantId: DEMO_RESTAURANT_ID,
     inventoryItemId: item.id,
     eventType: "stockout",
     quantity: 0,
     canonicalUnit: item.canonical_unit!,
-    effectiveAt: "2026-11-10T19:00:00.000Z",
+    effectiveAt: new Date().toISOString(),
     source: "operator_stockout",
     sourceReference: null,
     reasonCode: "under_ordered",

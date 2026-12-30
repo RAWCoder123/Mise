@@ -1624,13 +1624,33 @@ shelf_life_days: 7,
     }
   };
 
-  state.inventoryItems = state.inventoryItems.map((item) =>
-    withVerifiedDemoCanonicalUnits({
-      ...item,
-      ...itemUpdates[item.id],
-      last_updated: createdAt
-    })
-  );
+  state.inventoryItems = state.inventoryItems.map((item) => {
+    const updates = itemUpdates[item.id];
+    const nextUnit = updates?.unit;
+    const unitChanged =
+      typeof nextUnit === "string" && nextUnit.trim() !== "" && nextUnit !== item.unit;
+    // Soft-seq: preset renames that change the purchase unit must drop the
+    // previous auto-verified mapping so withVerifiedDemoCanonicalUnits can
+    // re-seed from the new unit. Tip/operator verify results still stick on
+    // repair because that path does not clear verification first.
+    const base = unitChanged
+      ? {
+          ...item,
+          ...updates,
+          canonical_unit: null,
+          canonical_quantity_per_unit: null,
+          canonical_unit_verification_status: "draft" as const,
+          canonical_unit_verified_at: null,
+          canonical_unit_verified_by: null,
+          last_updated: createdAt
+        }
+      : {
+          ...item,
+          ...updates,
+          last_updated: createdAt
+        };
+    return withVerifiedDemoCanonicalUnits(base);
+  });
 
   state.menuItemIngredients = [
     ingredient("00000000-0000-4000-8000-000000000201", "General Tso Chicken", itemIds.chicken, 0.42, "lbs"),
@@ -2344,10 +2364,14 @@ function withVerifiedDemoCanonicalUnits(item: InventoryItem): InventoryItem {
     return item;
   }
 
+  // Soft-seq: preserve an existing verified mapping (including tip/operator
+  // verifyInventoryItemCanonicalUnit results) across demo repair. Only fill
+  // draft rows so pilot readiness canRecommend without inventing conversions.
   if (
     item.canonical_unit_verification_status === "verified" &&
-    item.canonical_unit === resolved.canonical_unit &&
-    Number(item.canonical_quantity_per_unit) === resolved.canonical_quantity_per_unit
+    item.canonical_unit != null &&
+    Number.isFinite(Number(item.canonical_quantity_per_unit)) &&
+    Number(item.canonical_quantity_per_unit) > 0
   ) {
     return item;
   }

@@ -63,7 +63,7 @@ test("seeded demo restaurant satisfies canRecommend for the operating loop", () 
   );
 });
 
-test("demo repair v14 adds missing physical counts without dropping waste history", () => {
+test("demo repair adds missing physical counts without dropping waste history", () => {
   const seeded = createInitialDemoState("Toast", { preset: "default" });
   const wasteOnly = seeded.inventoryEvents.filter((event) => event.eventType === "waste");
   assert.ok(wasteOnly.length >= 5);
@@ -74,7 +74,7 @@ test("demo repair v14 adds missing physical counts without dropping waste histor
     inventoryEvents: wasteOnly
   });
 
-  assert.equal(repaired.state.schema_version, 14);
+  assert.equal(repaired.state.schema_version, 15);
   assert.equal(repaired.migrated, true);
   assert.equal(
     repaired.state.inventoryEvents.filter((event) => event.eventType === "waste").length,
