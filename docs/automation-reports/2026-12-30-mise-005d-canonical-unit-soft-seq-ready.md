@@ -39,4 +39,20 @@ to draft (or the reverse), rewriting count-time canonical authority.
 
 ## Verification
 
-Recorded after soft-seq remap and focused gates on this branch.
+- Assertion call sites from source (`is`): **10**; `plan(10)` matches
+- Dedicated `canonicalStandardUnitsLocale` suite **6/6**
+- `npm test` **1827** / **1827** pass / 0 fail / 0 cancelled (tip #1931 was 1821; +6 dedicated)
+- `npm run typecheck`
+- `npm run security:static`
+- `npm run security:backend`
+- `npm run design:static`
+- Docker unavailable for `npm run supabase:test`; plan=10 committed from assertion call sites
+
+## Suggested merge order
+
+… → **#1931** → this PR (close #1468 when it merges; do not also merge that; this already includes #1931…#1690).
+
+Next alone-OK invent after scout: remaining open alone-OK evidence tips in
+#1456–#1522 / pilot-readiness #1457–#1466; avoid contested receive #670/#1108–#1109
+and leave alone approval pairing #1365/#1366; do not re-cut tip stack through this
+PR / #1931 / #1930 / #1929 or tip-already-present evidence.
