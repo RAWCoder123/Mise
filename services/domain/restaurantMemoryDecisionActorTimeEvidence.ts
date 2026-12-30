@@ -17,8 +17,10 @@
  * or require times when corrected_by is still null. Account-deletion
  * anonymization clears corrected_by via ON DELETE SET NULL / UPDATE and leaves
  * corrected_at intact. Dual of the status⇒actor / status⇒time tips (#1299 /
- * #1308). Soft contested merge: those decision fixtures already stamp matching
- * times. Orthogonal to tip stacks #1263–#1368.
+ * #1308) and companion dual of the time⇒actor tip (#1373 / soft-seq #1917). Soft
+ * contested merge: those decision fixtures already stamp matching times. With
+ * both pairing tips on the stack, dual leave-alone soft-nulls become
+ * tip-coexistence fail expectations. Orthogonal to tip stacks #1263–#1368.
  */
 
 function hasActor(value: string | null | undefined): boolean {

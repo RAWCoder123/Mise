@@ -23,8 +23,10 @@
 -- beyond this INSERT-only tip boundary. Soft CHECKs, FKs, grants/revokes,
 -- tenant isolation, and RLS stay in place. Does not rewrite
 -- update_restaurant_memory. History is never rewritten. Nothing is relaxed.
--- Alone-OK vs tip stacks #1263–#1368, including status tips #1299/#1308. Soft
--- contested merge: #1299/#1308 decision fixtures already stamp matching times.
+-- Alone-OK vs tip stacks #1263–#1368, including status tips #1299/#1308 and
+-- companion time⇒actor tip #1917. Soft contested merge: #1299/#1308 decision
+-- fixtures already stamp matching times. With both pairing tips on the stack,
+-- dual leave-alone soft-nulls become tip-coexistence fail expectations.
 
 create or replace function private.enforce_restaurant_memory_decision_actor_time_evidence()
 returns trigger

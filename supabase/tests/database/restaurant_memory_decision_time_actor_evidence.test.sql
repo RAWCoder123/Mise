@@ -141,8 +141,8 @@ select is(
       'memory-time-actor-actor-without-time'
     )
   $sql$),
-  null,
-  'direct restaurant_memories insert can stamp corrected_by without corrected_at'
+  'Restaurant memory correction time is required',
+  'tip coexistence: companion actor⇒time tip rejects corrected_by without corrected_at'
 );
 
 select is(

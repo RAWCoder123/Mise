@@ -143,6 +143,11 @@ test("pgTAP plan equals assertion call sites and covers time-without-actor plus 
   assert.match(pgTap, /cannot mint corrected_at without corrected_by on corrected/);
   assert.match(pgTap, /cannot mint corrected_at without corrected_by on dismissed/);
   assert.match(pgTap, /without correction times remains allowed/);
+  assert.match(
+    pgTap,
+    /tip coexistence: companion actor⇒time tip rejects corrected_by without corrected_at/
+  );
+  assert.match(pgTap, /Restaurant memory correction time is required/);
   assert.match(pgTap, /clear corrected_by while preserving corrected_at/);
   assert.match(pgTap, /update_restaurant_memory/);
 });

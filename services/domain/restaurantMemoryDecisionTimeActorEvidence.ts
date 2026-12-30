@@ -17,9 +17,10 @@
  * anonymization UPDATEs that clear corrected_by while preserving corrected_at),
  * rewrite update_restaurant_memory, or require actors when corrected_at is still
  * null. Dual of the status⇒actor / status⇒time tips (#1299 / #1308) and
- * companion dual of the actor⇒time tip (#1369). Soft contested merge: those
- * decision fixtures already stamp matching pairs. Orthogonal to tip stacks
- * #1263–#1372.
+ * companion dual of the actor⇒time tip (#1369 / soft-seq ready-cut). Soft
+ * contested merge: those decision fixtures already stamp matching pairs. With
+ * both pairing tips on the stack, dual leave-alone soft-nulls become
+ * tip-coexistence fail expectations. Orthogonal to tip stacks #1263–#1372.
  */
 
 function hasActor(value: string | null | undefined): boolean {

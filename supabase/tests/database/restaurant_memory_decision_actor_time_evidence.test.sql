@@ -123,8 +123,8 @@ select is(
       'memory-actor-time-time-without-actor'
     )
   $sql$),
-  null,
-  'direct restaurant_memories insert can stamp corrected_at without corrected_by'
+  'Restaurant memory decision actor is required',
+  'tip coexistence: companion time⇒actor tip rejects corrected_at without corrected_by'
 );
 
 set local role authenticated;

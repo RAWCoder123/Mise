@@ -25,8 +25,10 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite update_restaurant_memory. History is never rewritten.
 -- Nothing is relaxed. Alone-OK vs tip stacks #1263–#1372, including status tips
--- #1299/#1308 and companion actor⇒time tip #1369. Soft contested merge: those
--- decision fixtures already stamp matching pairs. Exception reuses #1299
+-- #1299/#1308 and companion actor⇒time tip #1369 / soft-seq ready-cut. Soft
+-- contested merge: those decision fixtures already stamp matching pairs. With
+-- both pairing tips on the stack, dual leave-alone soft-nulls become
+-- tip-coexistence fail expectations. Exception reuses #1299
 -- (`Restaurant memory decision actor is required`).
 
 create or replace function private.enforce_restaurant_memory_decision_time_actor_evidence()

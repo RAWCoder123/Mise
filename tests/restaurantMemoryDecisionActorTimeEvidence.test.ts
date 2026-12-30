@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateRestaurantMemoryDecisionActorTimeEvidence } from "../services/domain/restaurantMemoryDecisionActorTimeEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261130010000_restaurant_memory_decision_actor_time_evidence.sql";
+  "supabase/migrations/20261211740000_restaurant_memory_decision_actor_time_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/restaurant_memory_decision_actor_time_evidence.test.sql",
@@ -137,4 +137,9 @@ test("pgTAP plan equals assertion call sites and covers actor-without-time plus 
   assert.match(pgTap, /delete from auth\.users/);
   assert.match(pgTap, /pg_temp\.error_of/);
   assert.match(pgTap, /cannot mint corrected_by without corrected_at on active/);
+  assert.match(
+    pgTap,
+    /tip coexistence: companion time⇒actor tip rejects corrected_at without corrected_by/
+  );
+  assert.match(pgTap, /Restaurant memory decision actor is required/);
 });
