@@ -13,7 +13,7 @@ Even with purchase approve/create gated, POS sync / count / recipe mutations can
 
 Cherry-pick of draft #715 onto current main:
 
-- Migration `20261008130000_commit_operational_signals_readiness_gate.sql` empties recommendations when `evaluate_pilot_can_recommend` is not true, while still replacing insights and advancing signal status
+- Migration `20261211810000_commit_operational_signals_readiness_gate.sql` empties recommendations when `evaluate_pilot_can_recommend` is not true, while still replacing insights and advancing signal status
 - Alone-OK helper includes `evaluate_pilot_can_recommend` (same contract as #1457’s `20261008120000_…`) so this tip can land independently
 - Does not wrap approve/create purchase RPCs — that remains #1457 / #1460
 - Static pins in `tests/commitOperationalSignalsReadinessGate.test.ts`; pgTAP plan 8 derived from assertion call sites

@@ -3,10 +3,11 @@
 -- are cleared by the empty recommendation set. Mirrors the application-layer
 -- generation gate (empty recommendations, keep insights).
 --
--- Alone-OK on main: includes evaluate_pilot_can_recommend (same contract as
--- 20261008120000_pilot_recommend_readiness_rpc_gate) so POS sync / count /
--- recipe mutations cannot persist Edge recommendations through
--- service_commit_operational_signals without verified readiness.
+-- Soft-seq onto tip that already ships evaluate_pilot_can_recommend via
+-- 20261211800000_pilot_recommend_readiness_rpc_gate. This migration keeps
+-- create-or-replace of the identical helper (soft additive) and gates
+-- private.commit_operational_signals so POS sync / count / recipe mutations
+-- cannot persist Edge recommendations without verified readiness.
 -- Does not wrap approve/create purchase RPCs — that remains the
 -- pilot_recommend_readiness_rpc_gate tip.
 

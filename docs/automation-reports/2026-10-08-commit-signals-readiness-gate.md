@@ -14,7 +14,7 @@ recipe mutations can still persist Edge-generated recommendations through
 `service_commit_operational_signals` without a server-side readiness check.
 
 ## Paths
-- `supabase/migrations/20261008130000_commit_operational_signals_readiness_gate.sql`
+- `supabase/migrations/20261211810000_commit_operational_signals_readiness_gate.sql`
 - `supabase/tests/database/commit_operational_signals_readiness_gate.test.sql`
 - `tests/commitOperationalSignalsReadinessGate.test.ts`
 

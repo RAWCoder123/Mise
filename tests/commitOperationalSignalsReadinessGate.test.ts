@@ -4,7 +4,7 @@ import test from "node:test";
 
 const migration = readFileSync(
   new URL(
-    "../supabase/migrations/20261008130000_commit_operational_signals_readiness_gate.sql",
+    "../supabase/migrations/20261211810000_commit_operational_signals_readiness_gate.sql",
     import.meta.url
   ),
   "utf8"
