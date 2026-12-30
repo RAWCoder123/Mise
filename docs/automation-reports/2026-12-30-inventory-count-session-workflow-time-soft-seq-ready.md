@@ -19,23 +19,24 @@ leaving null-actor inserts and anonymization UPDATEs allowed.
   - `Inventory count session cancel time is required`
 - Migration `20261129250000` → `20261211690000` past tip ingredient substitution
   verified time-actor `20261211680000`
-- Cherry-pick of `e81fd2ee` clean; soft contested: none
+- Cherry-pick of `e81fd2ee` clean as feature `37b4c214`; soft contested: none
 - Soft additive with count-session status tips already on tip
   (`20261210840000` workflow-actor / `20261210850000` started_by /
   `20261210610000` approved-submitter / `20261210620000` approved-submit-time)
 - Companion time⇒actor tip **#1533** / **#1372** not on tip (when it lands,
   leave-alone soft-nulls that allow time without actor need updating)
+- Soft-seq rename commit `78f1d8f9`
 
 ## Verification
 
 - Assertion call sites from source (pgTAP `is|isnt|ok|matches|has_function`): **10**; `plan(10)` matches
 - Dedicated `inventoryCountSessionWorkflowTimeEvidence` suite **4/4**
-- Related `inventoryCountSession*` expected tip baseline +4 dedicated
-- `npm test` expected tip #1922 (1778) +4 dedicated = **1782**
-- `npm run typecheck`
-- `npm run security:static`
-- `npm run security:backend`
-- `npm run design:static`
+- Related `inventoryCountSession*` **20/20** (workflow-time 4 + workflow-actor 4 + approved-submit-time 4 + approved-submitter 4 + started-by 4)
+- `npm test` **1782** total / **1782** pass / **0** fail / **0** cancelled (tip #1922 recorded 1778/1778/0/0; +4 dedicated)
+- `npm run typecheck`: passed
+- `npm run security:static`: passed
+- `npm run security:backend`: passed
+- `npm run design:static`: passed
 - Docker unavailable for `npm run supabase:test`; plan=10 committed from assertion call sites
 
 ## Merge
