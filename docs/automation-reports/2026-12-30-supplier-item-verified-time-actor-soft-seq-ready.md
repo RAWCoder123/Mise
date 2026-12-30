@@ -37,8 +37,12 @@ matches the coexistence descriptions.
 
 - Assertion call sites from source (pgTAP `is|isnt|ok|matches|has_function`): **10**; `plan(10)` matches
 - Dedicated `supplierItemVerifiedTimeActorEvidence` suite **4/4**
-- Related `supplierItemVerified*` (actor-time + time-actor + status) pending verification below
-- `npm test` / typecheck / security / design gates pending verification below
+- Related `supplierItemVerified*` **16/16** (includes companion actor⇒time + status tips)
+- `npm test` **1770** / **1770** pass / 0 fail / 0 cancelled (tip #1919 was 1766; +4 dedicated)
+- `npm run typecheck`
+- `npm run security:static`
+- `npm run security:backend`
+- `npm run design:static`
 - Docker unavailable for `npm run supabase:test`; plan=10 committed from assertion call sites
 
 ## Merge
