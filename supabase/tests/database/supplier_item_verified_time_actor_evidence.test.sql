@@ -140,8 +140,8 @@ select is(
       'f1111111-1111-4111-8111-11111111111f'
     )
   $sql$),
-  null,
-  'direct supplier_items insert can stamp verified_by without verified_at'
+  'Supplier item verification time is required',
+  'tip coexistence: companion actor⇒time tip rejects verified_by without verified_at'
 );
 
 select is(

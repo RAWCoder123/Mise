@@ -137,8 +137,8 @@ select is(
       '2026-11-30T09:00:00Z'::timestamptz
     )
   $sql$),
-  null,
-  'direct supplier_items insert can stamp verified_at without verified_by'
+  'Supplier item verifier is required',
+  'tip coexistence: companion time⇒actor tip rejects verified_at without verified_by'
 );
 
 select is(
