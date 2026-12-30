@@ -47,10 +47,23 @@ used cupful forms even though they share the fixed US cup → ml factor
 ## Verification
 
 - Assertion call sites from source (`assert.(equal|deepEqual|match|doesNotMatch|ok|…)`): **56**
-- Dedicated `cupfulAliasStandardUnitsMigration` suite: pending run
-- `npm test` / typecheck / security / design: pending run
+- Dedicated `cupfulAliasStandardUnitsMigration` suite **4/4**
+- Related `canonicalStandardUnitsLocale` suite **6/6** (tip MISE-005D unchanged)
+- `npm test` **1831** / **1831** pass / 0 fail / 0 cancelled (tip #1932 was 1827; +4 dedicated)
+- `npm run typecheck`
+- `npm run security:static`
+- `npm run security:backend`
+- `npm run design:static`
+- Docker unavailable for `npm run supabase:test` this hour; migration + Node
+  static proofs committed; no new pgTAP file in this cut
 
 ## Suggested merge order
 
 … → **#1932** → this PR (close #1472/#1454 when it merges; do not also merge
 those; this already includes #1932…#1690).
+
+Next alone-OK invent after scout: remaining open alone-OK evidence tips in
+#1456–#1522 / pilot-readiness #1457–#1466; avoid contested receive
+#670/#1108–#1109 and leave alone approval pairing #1365/#1366; do not re-cut tip
+stack through this PR / #1932 / #1931 / #1930 / #1929 or tip-already-present
+evidence; do not re-cut already-ready **#1349**.
