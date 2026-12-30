@@ -29,4 +29,14 @@ No migration. Soft additive with tip pilot-readiness RPC / approve gate / verifi
 
 ## Verification
 
-Recorded in the soft-seq resolve commit message and PR body after gates run.
+- Invent assert.* call sites from source: **32** across 5 tests in `tests/pilotRecommendGenerationGate.test.ts`
+- Focused invent + tip soft-contested suites: pass (gate/RPC/approve/demo/domain/waste/contracts)
+- `npm test` **1847** / **1847** pass / 0 fail / 0 cancelled (tip #1937 recorded 1842; +5 dedicated)
+- `npm run typecheck` — passed
+- `npm run security:static` — passed
+- `npm run security:backend` — passed
+- `npm run design:static` — passed
+
+## Suggested merge order
+
+… → **#1937** → this PR (close #1462/#713/#179 when it merges; do not also merge those; this already includes #1937…#1690).
