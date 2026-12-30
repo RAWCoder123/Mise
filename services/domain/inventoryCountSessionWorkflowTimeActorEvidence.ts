@@ -19,9 +19,12 @@
  * boundary and would block account-deletion anonymization UPDATEs that clear
  * actors while preserving times), rewrite any count-session writer, or
  * require actors when the matching timestamp is still null. Dual of the
- * status⇒actor tip (#1296) and companion dual of the actor⇒time tip (#1368).
- * Soft contested merge: #1296/#1320/#1321/#1368 terminal fixtures already
- * stamp matching pairs. Orthogonal to tip stacks #1263–#1371.
+ * status⇒actor tip (#1296/#1839) and companion dual of the actor⇒time tip
+ * (#1368/#1532 soft-seq #1923). Soft contested merge: none — tip attributed
+ * fixtures already stamp matching pairs. Soft-seq onto tip stacks #1263–#1368 /
+ * soft-seq #1923, including approved-submit tips #1320/#1321 and starter
+ * attribution #1295/#1840. Soft additive: attributed approved accept stamps
+ * submitted_by / submitted_at for tip #1816/#1817 coexistence.
  */
 
 function hasActor(value: string | null | undefined): boolean {

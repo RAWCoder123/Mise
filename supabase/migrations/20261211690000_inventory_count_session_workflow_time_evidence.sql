@@ -31,9 +31,10 @@
 -- approved-submit tips #1320/#1321 (soft-seq #1816 and approved-submit-time).
 -- Soft contested merge: none — tip attributed fixtures already stamp matching
 -- pairs; approved-submit-time reject probes fire first alphabetically with
--- their distinct approved-only message. Companion time⇒actor tip #1533/#1372
--- is not on tip; when it lands, leave-alone soft-nulls that allow time without
--- actor become tip-coexistence fail expectations.
+-- their distinct approved-only message. Soft additive with companion
+-- time⇒actor tip soft-seq of alone-OK #1533/#1372 — neither tip left an
+-- explicit leave-alone soft-null for the opposite direction; coexistence is
+-- the dual BEFORE INSERT pair only.
 
 create or replace function private.enforce_inventory_count_session_workflow_time_evidence()
 returns trigger

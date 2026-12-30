@@ -108,7 +108,7 @@ select is(
   pg_temp.error_of($sql$
     insert into public.inventory_count_sessions (
       id, restaurant_id, status, started_by, started_at,
-      approved_by, approved_at, note
+      submitted_by, submitted_at, approved_by, approved_at, note
     ) values (
       'a0000000-0000-4000-8000-0000000000ac',
       'a0000000-0000-4000-8000-00000000000a',
@@ -116,12 +116,14 @@ select is(
       'a1111111-1111-4111-8111-11111111111a',
       '2026-11-30T03:00:00Z'::timestamptz,
       'a1111111-1111-4111-8111-11111111111a',
+      '2026-11-30T03:10:00Z'::timestamptz,
+      'a1111111-1111-4111-8111-11111111111a',
       '2026-11-30T03:20:00Z'::timestamptz,
       'stamped approved pair probe'
     )
   $sql$),
   null,
-  'direct inventory_count_sessions insert with approved_by and approved_at remains allowed'
+  'direct inventory_count_sessions insert with matching submit/approve actor/time pairs remains allowed'
 );
 
 select is(

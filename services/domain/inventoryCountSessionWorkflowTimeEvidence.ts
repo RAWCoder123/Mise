@@ -19,9 +19,10 @@
  * #1922, including workflow-actor tip #1296/#1839 (terminal status ⇒ actor),
  * starter attribution #1295/#1840, and approved-submit tips #1320/#1321.
  * Soft contested merge: none — tip attributed fixtures already stamp matching
- * pairs. Companion time⇒actor tip #1533/#1372 is not on tip; when it lands,
- * leave-alone soft-nulls that allow time without actor become tip-coexistence
- * fail expectations.
+ * pairs. Soft additive with companion time⇒actor tip soft-seq of alone-OK
+ * #1533/#1372 on the same tip stack — neither tip left an explicit leave-alone
+ * soft-null for the opposite direction; coexistence is the dual BEFORE INSERT
+ * pair only.
  */
 
 function hasActor(value: string | null | undefined): boolean {

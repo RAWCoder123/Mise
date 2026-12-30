@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateInventoryCountSessionWorkflowTimeActorEvidence } from "../services/domain/inventoryCountSessionWorkflowTimeActorEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261130040000_inventory_count_session_workflow_time_actor_evidence.sql";
+  "supabase/migrations/20261211700000_inventory_count_session_workflow_time_actor_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/inventory_count_session_workflow_time_actor_evidence.test.sql",
@@ -160,6 +160,11 @@ test("pgTAP plan equals assertion call sites and covers time-without-actor plus 
   assert.match(pgTap, /cannot mint approved_at without approved_by on in_progress/);
   assert.match(pgTap, /cannot mint cancelled_at without cancelled_by on in_progress/);
   assert.match(pgTap, /cannot mint submitted_at without submitted_by on submitted/);
+  assert.match(pgTap, /matching submit\/approve actor\/time pairs remains allowed/);
   assert.match(pgTap, /without workflow times remains allowed/);
   assert.match(pgTap, /clear approved_by while preserving approved_at/);
+  assert.match(
+    migrationPath,
+    /20261211700000_inventory_count_session_workflow_time_actor_evidence/
+  );
 });

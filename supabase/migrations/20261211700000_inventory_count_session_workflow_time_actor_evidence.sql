@@ -26,9 +26,13 @@
 -- Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS stay in place.
 -- Does not rewrite any count-session writer. History is never rewritten.
 -- Nothing is relaxed.
--- Alone-OK vs tip stacks #1263–#1371, including status tip #1296, approved
--- submit tips #1320/#1321, and the companion actor⇒time tip #1368. Soft
--- contested merge: those terminal fixtures already stamp matching pairs.
+-- Soft-seq onto tip stacks #1263–#1368 / soft-seq #1923, including status tip
+-- #1296/#1839, approved-submit tips #1320/#1321 (soft-seq #1816/#1817), starter
+-- attribution #1295/#1840, and companion actor⇒time tip #1368/#1532
+-- (soft-seq #1923 @ 20261211690000). Soft contested merge: none — tip
+-- attributed fixtures already stamp matching pairs. Soft additive: this tip's
+-- attributed approved accept stamps submitted_by / submitted_at so tip
+-- #1816/#1817 do not shadow the accept path.
 
 create or replace function private.enforce_inventory_count_session_workflow_time_actor_evidence()
 returns trigger
