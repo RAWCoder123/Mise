@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const migration = readFileSync(
-  new URL("../supabase/migrations/20261008120000_pilot_recommend_readiness_rpc_gate.sql", import.meta.url),
+  new URL("../supabase/migrations/20261211800000_pilot_recommend_readiness_rpc_gate.sql", import.meta.url),
   "utf8"
 );
 const repository = readFileSync(
