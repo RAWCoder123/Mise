@@ -63,7 +63,7 @@ select is(
       'f0000000-0000-4000-8000-000000000021',
       'stockout', 0, 'g', now(), 'manual',
       'client-stockout-forged-1', 'idem-stockout-forged-1',
-      null, null, null, '{}'::jsonb
+      null, 'under_ordered', null, '{}'::jsonb
     )
   $sql$),
   'Inventory stockout source must be operator_stockout',
@@ -77,7 +77,7 @@ select is(
       'f0000000-0000-4000-8000-000000000021',
       'stockout', 0, 'g', now(), 'Operator_Stockout',
       'client-stockout-forged-2', 'idem-stockout-forged-2',
-      null, null, null, '{}'::jsonb
+      null, 'under_ordered', null, '{}'::jsonb
     )
   $sql$),
   -- Soft-seq recon: tip mismatched-operator trigger sorts before this stockout
@@ -93,7 +93,7 @@ select is(
       'f0000000-0000-4000-8000-000000000021',
       'stockout', 0, 'g', now(), 'demo_stockout',
       'client-stockout-forged-3', 'idem-stockout-forged-3',
-      null, null, null, '{}'::jsonb
+      null, 'under_ordered', null, '{}'::jsonb
     )
   $sql$),
   'Inventory stockout source must be operator_stockout',
@@ -107,7 +107,7 @@ select is(
       'f0000000-0000-4000-8000-000000000021',
       'stockout', 0, 'g', now(), 'operator_stockout',
       'client-stockout-ok-1', 'idem-stockout-ok-1',
-      null, null, null, '{}'::jsonb
+      null, 'under_ordered', null, '{}'::jsonb
     )
   $sql$),
   null,
@@ -141,13 +141,15 @@ select is(
   pg_temp.error_of($sql$
     insert into public.inventory_events (
       restaurant_id, inventory_item_id, event_type, quantity, canonical_unit,
-      effective_at, actor_user_id, source, client_event_id, idempotency_key
+      effective_at, actor_user_id, source, client_event_id, idempotency_key,
+      reason_code
     ) values (
       'f0000000-0000-4000-8000-000000000002',
       'f0000000-0000-4000-8000-000000000021',
       'stockout', 0, 'g', now(),
       'f1111111-1111-4111-8111-111111111112',
-      'manual', 'fixture-manual-stockout-blocked-1', 'fixture-manual-stockout-blocked-1'
+      'manual', 'fixture-manual-stockout-blocked-1', 'fixture-manual-stockout-blocked-1',
+      'under_ordered'
     )
   $sql$),
   'Inventory stockout source must be operator_stockout',

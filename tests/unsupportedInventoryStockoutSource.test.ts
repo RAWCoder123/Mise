@@ -29,7 +29,7 @@ function input(overrides: Partial<InventoryEventInput> = {}): InventoryEventInpu
     effectiveAt: "2026-07-26T10:00:00.000Z",
     source: OPERATOR_STOCKOUT_SOURCE,
     sourceReference: null,
-    reasonCode: null,
+    reasonCode: "under_ordered",
     clientEventId: "device-event-1",
     idempotencyKey: "operator_stockout:device-event-1",
     supersedesEventId: null,

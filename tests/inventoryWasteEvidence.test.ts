@@ -129,7 +129,9 @@ test("receipt count stockout and usage still omit waste reason requirements", ()
       input({
         eventType,
         quantity: eventType === "stockout" ? 0 : 100,
-        reasonCode: null,
+        // Soft-seq: stockout reason allowlist requires an exact taxonomy code;
+        // waste-reason evidence still leaves non-waste siblings unconstrained.
+        reasonCode: eventType === "stockout" ? "under_ordered" : null,
         clientEventId: `device-${eventType}`,
         idempotencyKey: `${eventType}:1`,
         source: eventType === "count" ? "approve_count_session" : `operator_${eventType}`

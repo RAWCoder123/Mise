@@ -416,6 +416,17 @@ function rejectionReason(message: string) {
   if (message.includes("waste reason code is not allowed")) {
     return "invalid_waste_reason";
   }
+  // Match before the generic "evidence" substring so stockout reason failures
+  // settle as terminal outbox reasons instead of incomplete_evidence.
+  // Soft-seq: after tip waste-reason matchers (distinct "waste events" /
+  // "waste reason" phrases) and tip stockout-source matcher; those messages do
+  // not contain these stockout-reason phrases.
+  if (message.includes("stockout events require a reason code")) {
+    return "stockout_requires_reason";
+  }
+  if (message.includes("stockout reason code is not allowed")) {
+    return "invalid_stockout_reason";
+  }
   // Ahead of the generic quantity matcher so magnitude and scale bounds stay
   // distinct from sign / null quantity failures.
   if (message.includes("quantity exceeds supported limits")) return "quantity_too_large";

@@ -89,7 +89,8 @@ select ok(
     'f0000000-0000-4000-8000-000000000001',
     'f0000000-0000-4000-8000-000000000011',
     'stockout', 0, 'g', '2026-11-10T18:00:00Z', 'operator_stockout',
-    'noop-stockout-ok-1', 'noop-stockout-ok-1'
+    'noop-stockout-ok-1', 'noop-stockout-ok-1',
+      null, 'under_ordered', null, '{}'::jsonb
   )).id is not null,
   'stockout is accepted when native on-hand is positive'
 );
@@ -106,7 +107,8 @@ select is(
       'f0000000-0000-4000-8000-000000000001',
       'f0000000-0000-4000-8000-000000000011',
       'stockout', 0, 'g', '2026-11-10T18:05:00Z', 'operator_stockout',
-      'noop-stockout-dup-1', 'noop-stockout-dup-1'
+      'noop-stockout-dup-1', 'noop-stockout-dup-1',
+      null, 'under_ordered', null, '{}'::jsonb
     )
   $sql$),
   'On-hand is already zero; stockout would not change inventory',
@@ -119,7 +121,8 @@ select is(
       'f0000000-0000-4000-8000-000000000001',
       'f0000000-0000-4000-8000-000000000012',
       'stockout', 0, 'g', '2026-11-10T18:10:00Z', 'operator_stockout',
-      'noop-stockout-empty-1', 'noop-stockout-empty-1'
+      'noop-stockout-empty-1', 'noop-stockout-empty-1',
+      null, 'under_ordered', null, '{}'::jsonb
     )
   $sql$),
   'On-hand is already zero; stockout would not change inventory',
@@ -142,7 +145,8 @@ select is(
       'f0000000-0000-4000-8000-000000000001',
       'f0000000-0000-4000-8000-000000000011',
       'stockout', 0, 'g', '2026-11-10T18:00:00Z', 'operator_stockout',
-      'noop-stockout-ok-1', 'noop-stockout-ok-1'
+      'noop-stockout-ok-1', 'noop-stockout-ok-1',
+      null, 'under_ordered', null, '{}'::jsonb
     )
   ).client_event_id,
   'noop-stockout-ok-1',

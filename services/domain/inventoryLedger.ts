@@ -22,6 +22,7 @@ import {
   INVENTORY_EVENT_SOURCE_MAX_CHARACTERS,
   LEDGER_QUANTITY_MAX_SCALE
 } from "./securityLimits";
+import { validateStockoutEvidence } from "./stockoutReasonCodes";
 import { validateWasteEvidence } from "./wasteReasonCodes";
 
 export type InventoryEventType =
@@ -500,6 +501,16 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
     reasonCode: input.reasonCode
   });
   if (wasteEvidenceReason) return wasteEvidenceReason;
+  // Stockout rewrites on-hand to zero; require an allowlisted reason so coverage
+  // learning stays comparable. Soft-seq: after tip waste allowlist and before tip
+  // reason-slug / other-reason note so missing/forged stockout reasons settle as
+  // stockout_requires_reason / invalid_stockout_reason, while stockout `other`
+  // without a note still settles as stockout_other_requires_note on tip #1861.
+  const stockoutEvidenceReason = validateStockoutEvidence({
+    eventType: input.eventType,
+    reasonCode: input.reasonCode
+  });
+  if (stockoutEvidenceReason) return stockoutEvidenceReason;
   // Soft-seq: when present, reason_code must be a comparable lowercase snake slug
   // (matches DB tip). Evaluated after tip oversized length + waste allowlist so
   // those tip settles stay distinct for length>80 and non-allowlisted waste
@@ -543,9 +554,9 @@ function validateEventInput(input: InventoryEventInput, recordedAt: string) {
   if (correctionEvidenceReason) return correctionEvidenceReason;
   // Catch-all waste/stockout reason `other` is not comparable without a free-text
   // note. Soft-seq: after tip waste allowlist + reason-slug + correction-note so
-  // tip waste_requires_reason / invalid_waste_reason / invalid_reason_code_shape /
-  // correction_requires_note still win; named waste/stockout reasons stay
-  // note-optional. Full stockout reason allowlist remains with its own tip.
+  // tip waste_requires_reason / invalid_waste_reason / stockout_requires_reason /
+  // invalid_stockout_reason / invalid_reason_code_shape / correction_requires_note
+  // still win; named waste/stockout reasons stay note-optional.
   const otherReasonNoteEvidence = validateOtherReasonNoteEvidence({
     eventType: input.eventType,
     reasonCode: input.reasonCode,

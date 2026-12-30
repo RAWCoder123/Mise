@@ -227,6 +227,7 @@ test("purchase zero converts to canonical zero and stockout skips purchase metad
         canonical_unit_verification_status: "verified"
       },
       effectiveAt: "2026-11-10T18:00:00.000Z",
+      reasonCode: "under_ordered",
       note: "Empty case"
     });
     assert.equal(stockout.event.quantity, 0);

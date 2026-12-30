@@ -56,6 +56,11 @@ import {
   type InventoryOperatorAction
 } from "../../services/domain/inventoryOperatorAction";
 import {
+  STOCKOUT_REASON_CODES,
+  stockoutReasonMessageKey,
+  type StockoutReasonCode
+} from "../../services/domain/stockoutReasonCodes";
+import {
   WASTE_REASON_CODES,
   type WasteReasonCode,
   wasteReasonMessageKey
@@ -96,6 +101,7 @@ export default function InventoryDetailScreen() {
   const [expiresOnText, setExpiresOnText] = useState("");
   const [noteText, setNoteText] = useState("");
   const [wasteReason, setWasteReason] = useState<WasteReasonCode | null>(null);
+  const [stockoutReason, setStockoutReason] = useState<StockoutReasonCode | null>(null);
   const [parLevel, setParLevel] = useState("");
   const [reorderThreshold, setReorderThreshold] = useState("");
 const [leadTimeDays, setLeadTimeDays] = useState("");
@@ -352,6 +358,18 @@ setLeadTimeDays("");
     [t]
   );
 
+  const stockoutReasonOptions = useMemo<readonly SegmentOption<StockoutReasonCode>[]>(
+    () =>
+      STOCKOUT_REASON_CODES.map((code) => ({
+        value: code,
+        label: t(stockoutReasonMessageKey(code)),
+        accessibilityLabel: t("inventory.ops.stockoutReason.optionAccessibility", {
+          reason: t(stockoutReasonMessageKey(code))
+        })
+      })),
+    [t]
+  );
+
   async function submitTransfer() {
     if (!restaurant || !item || !transferEditable) {
       setMessage(t("inventory.detail.viewOnlyInventory"));
@@ -488,6 +506,20 @@ setLeadTimeDays("");
       setMessageIsError(true);
       return;
     }
+    if (operation === "stockout" && !stockoutReason) {
+      setMessage(t("inventory.ops.stockoutReason.required"));
+      setMessageIsError(true);
+      return;
+    }
+    if (
+      operation === "stockout" &&
+      stockoutReason === "other" &&
+      !noteText.trim()
+    ) {
+      setMessage(t("inventory.ops.stockoutReason.otherNoteRequired"));
+      setMessageIsError(true);
+      return;
+    }
 
     const restaurantId = restaurant.id;
     setQuantityError(undefined);
@@ -502,7 +534,12 @@ setLeadTimeDays("");
         purchaseQuantity: quantity,
         item,
         effectiveAt: new Date().toISOString(),
-        reasonCode: operation === "waste" ? wasteReason ?? undefined : undefined,
+        reasonCode:
+          operation === "waste"
+            ? wasteReason ?? undefined
+            : operation === "stockout"
+              ? stockoutReason ?? undefined
+              : undefined,
         note: noteText.trim() || undefined,
         expiresOn: operation === "receipt" ? expiresOnText.trim() || undefined : undefined,
         storageLocationId:
@@ -525,6 +562,7 @@ setLeadTimeDays("");
       setExpiresOnText("");
       setNoteText("");
       setWasteReason(null);
+      setStockoutReason(null);
       setMessage(describeFlushResult(flushSummary, nextQueue, t));
       setMessageIsError(flushSummary.conflicted > 0 || flushSummary.rejected > 0);
     } catch (submitError) {
@@ -1243,6 +1281,7 @@ lead_time_days: Math.floor(parseNumber(leadTimeDays) ?? 0),
                           setExpiresOnText("");
                           if (value === "stockout") setQuantityText("0");
                           if (value !== "waste") setWasteReason(null);
+                          if (value !== "stockout") setStockoutReason(null);
                         }}
                       />
                     ) : null}
@@ -1319,6 +1358,28 @@ lead_time_days: Math.floor(parseNumber(leadTimeDays) ?? 0),
                         />
                         {!wasteReason ? (
                           <Text style={styles.copy}>{t("inventory.ops.wasteReason.hint")}</Text>
+                        ) : null}
+                      </>
+                    ) : null}
+                    {operation === "stockout" && mutationAllowed ? (
+                      <>
+                        <Text style={styles.opsBody}>{t("inventory.ops.stockoutReason.label")}</Text>
+                        <FilterRow
+                          accessibilityLabel={t("inventory.ops.stockoutReason.accessibility")}
+                          options={stockoutReasonOptions}
+                          value={(stockoutReason ?? ("_unset" as StockoutReasonCode))}
+                          onValueChange={(value) => {
+                            setStockoutReason(value);
+                            setMessage(null);
+                            setMessageIsError(false);
+                          }}
+                        />
+                        {!stockoutReason ? (
+                          <Text style={styles.copy}>{t("inventory.ops.stockoutReason.hint")}</Text>
+                        ) : stockoutReason === "other" ? (
+                          <Text style={styles.copy}>
+                            {t("inventory.ops.stockoutReason.otherNoteHint")}
+                          </Text>
                         ) : null}
                       </>
                     ) : null}

@@ -95,7 +95,8 @@ test("domain still accepts operator_waste and non-waste events", () => {
       eventType: "stockout",
       source: "operator_stockout",
       quantity: 0,
-      reasonCode: null,
+      // Soft-seq: stockout reason allowlist requires an exact taxonomy code.
+      reasonCode: "under_ordered",
       clientEventId: "stockout-event-1",
       idempotencyKey: "operator_stockout:stockout-event-1"
     })

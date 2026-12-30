@@ -200,6 +200,8 @@ test("rejects zero-quantity movements while allowing zero counts, stockouts, and
       quantity: 0,
       // Soft-seq recon: operator_* source must match stockout event type.
       source: "operator_stockout",
+      // Soft-seq: stockout reason allowlist requires an exact taxonomy code.
+      reasonCode: "under_ordered",
       clientEventId: "zero-stockout",
       idempotencyKey: "zero-stockout"
     }),

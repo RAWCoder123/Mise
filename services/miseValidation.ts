@@ -57,6 +57,7 @@ import type {
   InventoryEventInput,
   InventoryEventType
 } from "./domain/inventoryLedger";
+import { requireStockoutReasonCode } from "./domain/stockoutReasonCodes";
 import { requireWasteReasonCode } from "./domain/wasteReasonCodes";
 import { requireOptionalReceiptExpiresOn } from "./domain/receiptExpiration";
 import { normalizeOperationalQuantity } from "./domain/operationalMapping";
@@ -155,7 +156,9 @@ export function requireInventoryOperation(
   const reasonCode =
     eventType === "waste"
       ? requireWasteReasonCode(input.reasonCode)
-      : optionalBoundedText(input.reasonCode, "reason", 80);
+      : eventType === "stockout"
+        ? requireStockoutReasonCode(input.reasonCode)
+        : optionalBoundedText(input.reasonCode, "reason", 80);
   const note = optionalBoundedText(input.note, "note", 500);
   const storageLocationId = optionalBoundedText(
     input.storageLocationId,

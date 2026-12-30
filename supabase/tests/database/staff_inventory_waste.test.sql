@@ -124,7 +124,8 @@ select is(
       'f0000000-0000-4000-8000-000000000001',
       'f0000000-0000-4000-8000-000000000011',
       'stockout', 0, 'g', now(), 'operator_stockout',
-      'staff-stockout-denied-1', 'staff-stockout-denied-1'
+      'staff-stockout-denied-1', 'staff-stockout-denied-1',
+      null, 'under_ordered', null, '{}'::jsonb
     )
   $sql$),
   false,

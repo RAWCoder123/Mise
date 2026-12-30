@@ -137,7 +137,8 @@ select ok(
     'a0000000-0000-4000-8000-000000000001',
     'a0000000-0000-4000-8000-000000000011',
     'stockout', 0, 'g', now() - interval '1 hour', 'operator_stockout',
-    'zero-qty-stockout-0', 'zero-qty-stockout-0'
+    'zero-qty-stockout-0', 'zero-qty-stockout-0',
+      null, 'under_ordered', null, '{}'::jsonb
   )).id is not null,
   'an explicit stockout zero remains accepted'
 );
