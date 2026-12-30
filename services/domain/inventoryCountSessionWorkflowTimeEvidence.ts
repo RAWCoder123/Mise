@@ -15,11 +15,13 @@
  * (that would expand beyond this INSERT-only tip boundary), rewrite
  * begin/submit/approve/cancel writers, or require times when the matching actor
  * is still null. Account-deletion anonymization clears actors via UPDATE and
- * leaves timestamps intact. Orthogonal to tip stacks #1263–#1367, including
- * workflow-actor tip #1296 (terminal status ⇒ actor), starter attribution
- * #1295, and approved-submit tips #1320/#1321. Soft contested merge: #1296
- * attributed fixtures already stamp matching times; #1320/#1321 approved
- * fixtures already stamp submitted_at.
+ * leaves timestamps intact. Soft-seq onto tip stacks #1263–#1367 / soft-seq
+ * #1922, including workflow-actor tip #1296/#1839 (terminal status ⇒ actor),
+ * starter attribution #1295/#1840, and approved-submit tips #1320/#1321.
+ * Soft contested merge: none — tip attributed fixtures already stamp matching
+ * pairs. Companion time⇒actor tip #1533/#1372 is not on tip; when it lands,
+ * leave-alone soft-nulls that allow time without actor become tip-coexistence
+ * fail expectations.
  */
 
 function hasActor(value: string | null | undefined): boolean {

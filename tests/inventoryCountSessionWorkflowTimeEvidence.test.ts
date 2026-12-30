@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateInventoryCountSessionWorkflowTimeEvidence } from "../services/domain/inventoryCountSessionWorkflowTimeEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261129250000_inventory_count_session_workflow_time_evidence.sql";
+  "supabase/migrations/20261211690000_inventory_count_session_workflow_time_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/inventory_count_session_workflow_time_evidence.test.sql",
@@ -171,5 +171,8 @@ test("pgTAP plan equals assertion call sites and covers actor-without-time plus 
   assert.match(pgTap, /attributed cancelled pair probe/);
   assert.match(pgTap, /service_begin_inventory_count_session/);
   assert.match(pgTap, /anonymization UPDATE may clear approved_by/);
-  assert.match(migrationPath, /20261129250000_inventory_count_session_workflow_time_evidence/);
+  assert.match(
+    migrationPath,
+    /20261211690000_inventory_count_session_workflow_time_evidence/
+  );
 });

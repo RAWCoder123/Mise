@@ -26,10 +26,14 @@
 -- revokes, tenant isolation, and RLS stay in place. Does not rewrite begin /
 -- submit / approve / cancel writers. History is never rewritten. Nothing is
 -- relaxed.
--- Alone-OK vs tip stacks #1263–#1367, including workflow-actor tip #1296,
--- starter attribution #1295, and approved-submit tips #1320/#1321. Soft
--- contested merge: #1296 attributed fixtures already stamp matching times;
--- #1320/#1321 approved fixtures already stamp submitted_at.
+-- Soft-seq onto tip stacks #1263–#1367 / soft-seq #1922, including
+-- workflow-actor tip #1296/#1839, starter attribution #1295/#1840, and
+-- approved-submit tips #1320/#1321 (soft-seq #1816 and approved-submit-time).
+-- Soft contested merge: none — tip attributed fixtures already stamp matching
+-- pairs; approved-submit-time reject probes fire first alphabetically with
+-- their distinct approved-only message. Companion time⇒actor tip #1533/#1372
+-- is not on tip; when it lands, leave-alone soft-nulls that allow time without
+-- actor become tip-coexistence fail expectations.
 
 create or replace function private.enforce_inventory_count_session_workflow_time_evidence()
 returns trigger
