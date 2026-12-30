@@ -171,8 +171,8 @@ select is(
       'f1111111-1111-4111-8111-11111111111b'
     )
   $sql$),
-  null,
-  'direct ingredient_substitutions insert can stamp verified_by without verified_at'
+  'Ingredient substitution verification time is required',
+  'tip coexistence: companion actor⇒time tip rejects verified_by without verified_at'
 );
 
 select is(

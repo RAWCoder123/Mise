@@ -17,10 +17,10 @@
  * anonymization UPDATEs that clear verified_by while preserving verified_at),
  * rewrite any verify writer, or require actors when verified_at is still null.
  * Dual of the status⇒actor / status⇒time tips (#1309 / #1312) and companion
- * dual of the actor⇒time tip (#1380). Soft contested merge: those verified
- * fixtures already stamp matching pairs; when #1380 also lands, its "time
- * without actor remains allowed" pgTAP assertion needs updating. Orthogonal
- * to tip stacks #1263–#1380.
+ * dual of the actor⇒time tip (#1380 / soft-seq #1921). Soft contested merge:
+ * those verified fixtures already stamp matching pairs. With both pairing tips
+ * on the stack, dual leave-alone soft-nulls become tip-coexistence fail
+ * expectations. Orthogonal to tip stacks #1263–#1380.
  */
 
 function hasActor(value: string | null | undefined): boolean {

@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateIngredientSubstitutionVerifiedTimeActorEvidence } from "../services/domain/ingredientSubstitutionVerifiedTimeActorEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261130120000_ingredient_substitution_verified_time_actor_evidence.sql";
+  "supabase/migrations/20261211680000_ingredient_substitution_verified_time_actor_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/ingredient_substitution_verified_time_actor_evidence.test.sql",
@@ -160,6 +160,11 @@ test("pgTAP plan equals assertion call sites and covers time-without-actor plus 
     /cannot mint verified_at without verified_by on rejected/
   );
   assert.match(pgTap, /without verification time remains allowed/);
+  assert.match(
+    pgTap,
+    /tip coexistence: companion actor⇒time tip rejects verified_by without verified_at/
+  );
+  assert.match(pgTap, /Ingredient substitution verification time is required/);
   assert.match(pgTap, /clear verified_by while preserving verified_at/);
   assert.match(pgTap, /verification UPDATE with matching actor and time/);
 });

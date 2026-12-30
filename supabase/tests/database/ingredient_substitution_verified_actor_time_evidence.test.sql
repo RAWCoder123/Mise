@@ -168,8 +168,8 @@ select is(
       '2026-11-30T11:00:00Z'::timestamptz
     )
   $sql$),
-  null,
-  'direct ingredient_substitutions insert can stamp verified_at without verified_by'
+  'Ingredient substitution verifier is required',
+  'tip coexistence: companion time⇒actor tip rejects verified_at without verified_by'
 );
 
 select is(
