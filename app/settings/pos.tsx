@@ -12,6 +12,7 @@ import { OperationalRow } from "../../components/ui/OperationalRow";
 import { Screen } from "../../components/ui/Screen";
 import { SectionHeader } from "../../components/ui/SectionHeader";
 import { StatusNotice } from "../../components/ui/StatusNotice";
+import { PosDepletionDiagnosticsCard } from "../../components/operations/PosDepletionDiagnosticsCard";
 import { colors, icon, iconStroke, spacing, typography } from "../../constants/theme";
 import { useLocale } from "../../contexts/LocaleContext";
 import { useMiseSession } from "../../contexts/MiseSessionContext";
@@ -24,11 +25,13 @@ import {
   isSquareIntegrationError,
   syncSquarePosSales
 } from "../../services/miseService";
+import { readNonItemizedSquareRefundAttention } from "../../services/domain/squareNonItemizedRefunds";
 import {
   presentRestaurantScopedHubActionsEditable,
   resolveRestaurantScopedHubLoadState
 } from "../../services/presentation/hubLoadState";
 import type { PilotReadiness, PilotReadinessAreaId } from "../../services/domain/pilotReadiness";
+import { posPlanningNeedsOperatorAttention } from "../../services/domain/posPlanningSync";
 import { canDeleteRestaurantData, canManageRestaurantData } from "../../services/tenantAccess";
 import type { PosIntegration, PosProvider } from "../../types/mise";
 import { addDaysToDateKey, toDateKeyInTimeZone } from "../../utils/format";
@@ -37,12 +40,13 @@ const providers: PosProvider[] = ["Toast", "Square", "Clover", "Lightspeed", "Ma
 type PosMessage =
   | { key: "pos.message.demoLoaded"; values: { provider: string } }
   | { key: "pos.error.demoLoad" }
-  | { key: "pos.message.syncCompleted"; values: { count: string } };
+  | { key: "pos.message.syncCompleted"; values: { count: string } }
+  | { key: "pos.message.syncPlanningStale"; values: { count: string } };
 
 export default function POSConnectionScreen() {
   const navigation = useNavigation();
   const { square } = useLocalSearchParams<{ square?: string }>();
-  const { formatDate, t } = useLocale();
+  const { formatDate, formatCurrency, t } = useLocale();
   const { isDemoMode, memberships, posProvider, restaurant, connectDemoPOS } = useMiseSession();
   const [loadingProvider, setLoadingProvider] = useState<PosProvider | null>(null);
   const [message, setMessage] = useState<PosMessage | null>(null);
@@ -168,6 +172,12 @@ export default function POSConnectionScreen() {
   });
   const visibleIntegration = hubReady ? integration : null;
   const visibleSquareConnected = visibleIntegration?.status === "connected";
+  const refundAttention = visibleSquareConnected
+    ? readNonItemizedSquareRefundAttention(visibleIntegration?.settings ?? null)
+    : null;
+  const visiblePlanningAttention = visibleIntegration
+    ? posPlanningNeedsOperatorAttention(visibleIntegration)
+    : false;
 
   useFocusEffect(
     useCallback(() => {
@@ -310,15 +320,53 @@ export default function POSConnectionScreen() {
         to
       );
       if (activeRestaurantIdRef.current !== restaurantId) return;
-      setMessage({
-        key: "pos.message.syncCompleted",
-        values: { count: String(result.recordsProcessed) }
-      });
-      setNotice({
-        tone: "success",
-        title: t("pos.square.syncTitle"),
-        message: t("pos.square.syncBody", { count: String(result.recordsProcessed) })
-      });
+      if (result.planningSyncStatus === "stale") {
+        setMessage({
+          key: "pos.message.syncPlanningStale",
+          values: { count: String(result.recordsProcessed) }
+        });
+        setNotice({
+          tone: "warning",
+          title: t("pos.square.planningStaleTitle"),
+          message: t("pos.square.planningStaleBody", { count: String(result.recordsProcessed) })
+        });
+      } else if (result.nonItemizedRefundOrderCount > 0) {
+        const sampleOrderId = result.nonItemizedRefundSampleOrderIds[0] ?? "—";
+        const amount = formatCurrency(result.nonItemizedRefundAmountTotal);
+        const plural = result.nonItemizedRefundOrderCount === 1 ? "" : "s";
+        setMessage({
+          key: "pos.message.syncCompleted",
+          values: { count: String(result.recordsProcessed) }
+        });
+        setNotice({
+          tone: "warning",
+          title: t("pos.square.refundAttentionTitle"),
+          message: [
+            t("pos.square.syncBody", { count: String(result.recordsProcessed) }),
+            t("pos.square.refundAttentionBody", {
+              count: String(result.nonItemizedRefundOrderCount),
+              plural
+            }),
+            result.nonItemizedRefundOrderCount === 1
+              ? t("pos.square.refundAttentionMeta", { amount, orderId: sampleOrderId })
+              : t("pos.square.refundAttentionMetaMany", {
+                  amount,
+                  count: String(result.nonItemizedRefundOrderCount),
+                  orderId: sampleOrderId
+                })
+          ].join(" ")
+        });
+      } else {
+        setMessage({
+          key: "pos.message.syncCompleted",
+          values: { count: String(result.recordsProcessed) }
+        });
+        setNotice({
+          tone: "success",
+          title: t("pos.square.syncTitle"),
+          message: t("pos.square.syncBody", { count: String(result.recordsProcessed) })
+        });
+      }
       await loadIntegration(false);
       await loadPilotReadiness();
       await loadMappingReviewCount();
@@ -416,7 +464,30 @@ export default function POSConnectionScreen() {
             actionLabel={hubLoadError ? t("common.retry") : undefined}
             onAction={hubLoadError ? () => void loadIntegration(true) : undefined}
           />
+        ) : refundAttention ? (
+          <StatusNotice
+            tone="warning"
+            title={t("pos.square.refundAttentionTitle")}
+            message={[
+              t("pos.square.refundAttentionBody", {
+                count: String(refundAttention.orderCount),
+                plural: refundAttention.orderCount === 1 ? "" : "s"
+              }),
+              refundAttention.orderCount === 1
+                ? t("pos.square.refundAttentionMeta", {
+                    amount: formatCurrency(refundAttention.refundAmountTotal),
+                    orderId: refundAttention.sampleOrderIds[0] ?? "—"
+                  })
+                : t("pos.square.refundAttentionMetaMany", {
+                    amount: formatCurrency(refundAttention.refundAmountTotal),
+                    count: String(refundAttention.orderCount),
+                    orderId: refundAttention.sampleOrderIds[0] ?? "—"
+                  })
+            ].join(" ")}
+          />
         ) : null}
+
+        {hubReady ? <PosDepletionDiagnosticsCard /> : null}
 
         {readinessLoadError ? (
           <StatusNotice
@@ -490,15 +561,20 @@ export default function POSConnectionScreen() {
             {loadingIntegration || !hubReady ? (
               <Text style={styles.meta}>{t("common.loading")}</Text>
             ) : (
-              <Text style={styles.meta}>
-                {visibleSquareConnected
-                  ? t("pos.square.lastSync", {
-                      value: visibleIntegration?.last_sync_at
-                        ? formatDate(visibleIntegration.last_sync_at)
-                        : t("common.none")
-                    })
-                  : t("pos.square.notConnectedMeta")}
-              </Text>
+              <>
+                <Text style={styles.meta}>
+                  {visibleSquareConnected
+                    ? t("pos.square.lastSync", {
+                        value: visibleIntegration?.last_sync_at
+                          ? formatDate(visibleIntegration.last_sync_at)
+                          : t("common.none")
+                      })
+                    : t("pos.square.notConnectedMeta")}
+                </Text>
+                {visiblePlanningAttention ? (
+                  <Text style={styles.meta}>{t("pos.square.planningStaleMeta")}</Text>
+                ) : null}
+              </>
             )}
             <View style={styles.actions}>
               {actionsEditable ? (
