@@ -12,7 +12,7 @@ import type { InventoryItem } from "../types/mise";
 
 const migration = readFileSync(
   new URL(
-    "../supabase/migrations/20261203140000_cupful_alias_standard_units.sql",
+    "../supabase/migrations/20261211790000_cupful_alias_standard_units.sql",
     import.meta.url
   ),
   "utf8"
