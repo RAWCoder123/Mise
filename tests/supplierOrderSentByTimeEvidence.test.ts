@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateSupplierOrderSentByTimeEvidence } from "../services/domain/supplierOrderSentByTimeEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261130020000_supplier_order_sent_by_time_evidence.sql";
+  "supabase/migrations/20261211730000_supplier_order_sent_by_time_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/supplier_order_sent_by_time_evidence.test.sql",
@@ -145,5 +145,9 @@ test("pgTAP plan equals assertion call sites and covers actor-without-time plus 
   assert.match(pgTap, /cannot mint sent_by_user_id without sent_at on draft/);
   assert.match(pgTap, /cannot mint sent_by_user_id without sent_at on sent/);
   assert.match(pgTap, /open draft without sent_by_user_id/);
-  assert.match(pgTap, /stamp sent_at without sent_by_user_id/);
+  assert.match(
+    pgTap,
+    /tip coexistence: companion time⇒actor tip rejects sent_at without sent_by_user_id/
+  );
+  assert.match(pgTap, /Supplier order sender is required/);
 });

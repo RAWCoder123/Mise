@@ -135,8 +135,8 @@ select is(
       '2026-11-30T00:00:00Z'::timestamptz
     )
   $sql$),
-  null,
-  'direct supplier_orders insert can stamp sent_at without sent_by_user_id'
+  'Supplier order sender is required',
+  'tip coexistence: companion time⇒actor tip rejects sent_at without sent_by_user_id'
 );
 
 select is(

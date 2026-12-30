@@ -16,16 +16,16 @@
 -- can still mint time-without-actor rows directly on INSERT.
 --
 -- This migration fails closed at the database boundary for every INSERT when a
--- send timestamp is set and the matching actor is null. Null-time inserts
--- (with or without actor) and mark-sent UPDATEs remain allowed — there is
--- intentionally no time-implies-actor CHECK, because a CHECK would expand
--- beyond this INSERT-only tip boundary. Soft CHECKs, FKs, grants/revokes,
--- tenant isolation, and RLS stay in place. Does not rewrite any supplier-order
--- writer. History is never rewritten. Nothing is relaxed.
--- Alone-OK vs tip stacks #1263–#1370, including status tips #1318/#1319 and
--- the companion actor⇒time tip #1370. Soft contested merge: those terminal
--- fixtures already stamp matching times; #1370's pgTAP assertion that
--- time-without-actor remains allowed will need updating when both tips land.
+-- send timestamp is set and the matching actor is null. Null-time inserts and
+-- mark-sent UPDATEs remain allowed — there is intentionally no
+-- time-implies-actor CHECK, because a CHECK would expand beyond this
+-- INSERT-only tip boundary. Soft CHECKs, FKs, grants/revokes, tenant
+-- isolation, and RLS stay in place. Does not rewrite any supplier-order
+-- writer. History is never rewritten. Nothing is relaxed. Soft-seq onto tip
+-- stacks including status tips #1318/#1319 and companion actor⇒time tip
+-- #1370. Soft contested merge: those terminal fixtures already stamp matching
+-- times. With both pairing tips on the stack, dual leave-alone soft-nulls
+-- become tip-coexistence fail expectations.
 
 create or replace function private.enforce_supplier_order_sent_at_actor_evidence()
 returns trigger

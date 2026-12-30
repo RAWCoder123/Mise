@@ -16,11 +16,11 @@
  * time-implies-actor CHECK (that would expand beyond this INSERT-only tip
  * boundary), rewrite any supplier-order writer, or require actors when
  * `sent_at` is still null. Dual of the status⇒actor / status⇒time tips
- * (#1318 / #1319) and companion dual of the actor⇒time tip (#1370). Soft
- * contested merge: #1318/#1319 terminal fixtures already stamp matching
- * times; #1370's pgTAP assertion that time-without-actor remains allowed
- * will need updating when both tips land. Orthogonal to tip stacks
- * #1263–#1370.
+ * (#1318 / #1319) and companion dual of the actor⇒time tip (#1370 /
+ * soft-seq ready-cut). Soft contested merge: those terminal fixtures
+ * already stamp matching times. With both pairing tips on the stack, dual
+ * leave-alone soft-nulls become tip-coexistence fail expectations.
+ * Orthogonal to tip stacks #1263–#1370.
  */
 
 function hasActor(value: string | null | undefined): boolean {
