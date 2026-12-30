@@ -12,7 +12,7 @@ import { normalizeOperationalQuantity } from "../services/domain/operationalMapp
 
 const migration = readFileSync(
   new URL(
-    "../supabase/migrations/20261203211000_mise_005d_canonical_unit_locale_pin.sql",
+    "../supabase/migrations/20261211780000_mise_005d_canonical_unit_locale_pin.sql",
     import.meta.url
   ),
   "utf8"
