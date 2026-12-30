@@ -165,8 +165,8 @@ select is(
       'e1111111-1111-4111-8111-11111111111e'
     )
   $sql$),
-  null,
-  'direct recipe_versions insert can stamp verified_by without verified_at'
+  'Recipe version verification time is required',
+  'tip coexistence: companion actor⇒time tip rejects verified_by without verified_at'
 );
 
 select is(

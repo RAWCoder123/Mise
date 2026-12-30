@@ -165,8 +165,8 @@ select is(
       '2026-11-30T08:00:00Z'::timestamptz
     )
   $sql$),
-  null,
-  'direct recipe_versions insert can stamp verified_at without verified_by'
+  'Recipe version verifier is required',
+  'tip coexistence: companion time⇒actor tip rejects verified_at without verified_by'
 );
 
 select is(

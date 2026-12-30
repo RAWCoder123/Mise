@@ -25,10 +25,11 @@
 -- beyond this INSERT-only tip boundary and would block account-deletion
 -- anonymization. Soft CHECKs, FKs, grants/revokes, tenant isolation, and RLS
 -- stay in place. Does not rewrite any verify writer. History is never rewritten.
--- Nothing is relaxed. Alone-OK vs tip stacks #1263–#1376, including status tips
--- #1310/#1311 and companion actor⇒time tip #1376. Soft contested merge: those
--- verified fixtures already stamp matching pairs; when #1376 also lands, its
--- "time without actor remains allowed" pgTAP assertion needs updating.
+-- Nothing is relaxed. Soft-seq onto tip stacks including status tips
+-- #1310/#1311 and companion actor⇒time tip #1376 / soft-seq #1925. Soft
+-- contested merge: those verified fixtures already stamp matching pairs. With
+-- both pairing tips on the stack, dual leave-alone soft-nulls become
+-- tip-coexistence fail expectations.
 -- Exception reuses #1310 (`Recipe version verifier is required`).
 
 create or replace function private.enforce_recipe_version_verified_time_actor_evidence()
