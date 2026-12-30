@@ -100,6 +100,9 @@ function readyPilotReadiness(overrides: Partial<Parameters<typeof buildPilotRead
     external_location_id: "location-1",
     last_sync_at: "2026-08-25T11:00:00.000Z",
     sync_cursor: null,
+    planning_sync_status: "fresh",
+    planning_synced_at: "2026-08-25T11:00:00.000Z",
+    planning_sync_error_code: null,
     settings: {},
     created_at: now,
     updated_at: now

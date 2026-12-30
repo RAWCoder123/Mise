@@ -40,3 +40,7 @@ Square sales could commit while `refresh_signals` failed silently. Planning stay
 ## Supersedes
 
 - Conflicting draft #132 (`cursor/mise-product-inspection-153f`) for this gap on current main.
+
+## Soft-seq
+
+Superseded for merge by `docs/automation-reports/2026-12-30-pos-planning-sync-state-soft-seq-ready.md` (migration remapped to `20261211820000`).

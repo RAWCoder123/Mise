@@ -238,7 +238,7 @@ Deno.serve(async (req) => {
         },
       );
       if (applyError) throw applyError;
-      const planningGeneration = authoritySyncToken;
+      const planningGeneration = authoritySyncToken!;
       authoritySyncToken = null;
 
       const importId =
