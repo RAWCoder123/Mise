@@ -28,7 +28,7 @@ allowed.
 - Assertion call sites from source (pgTAP `is|isnt|ok|matches|has_function`): **10**; `plan(10)` matches
 - Dedicated `recipeVersionVerifiedActorTimeEvidence` suite **4/4**
 - Related `recipeVersionVerified*` **12/12**
-- `npm test` *(filled after run)*
+- `npm test` **1790** / **1790** pass / 0 fail / 0 cancelled (tip #1924 was 1786; +4 dedicated)
 - `npm run typecheck`
 - `npm run security:static`
 - `npm run security:backend`
