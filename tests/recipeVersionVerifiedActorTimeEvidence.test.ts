@@ -5,7 +5,7 @@ import test from "node:test";
 import { validateRecipeVersionVerifiedActorTimeEvidence } from "../services/domain/recipeVersionVerifiedActorTimeEvidence";
 
 const migrationPath =
-  "supabase/migrations/20261130080000_recipe_version_verified_actor_time_evidence.sql";
+  "supabase/migrations/20261211710000_recipe_version_verified_actor_time_evidence.sql";
 const migration = readFileSync(migrationPath, "utf8");
 const pgTap = readFileSync(
   "supabase/tests/database/recipe_version_verified_actor_time_evidence.test.sql",

@@ -22,9 +22,14 @@
 -- intentionally no actor-implies-time CHECK, because a CHECK would expand
 -- beyond this INSERT-only tip boundary. Soft CHECKs, FKs, grants/revokes,
 -- tenant isolation, and RLS stay in place. Does not rewrite any verify writer.
--- History is never rewritten. Nothing is relaxed. Alone-OK vs tip stacks
--- #1263–#1375, including status tips #1310/#1311. Soft contested merge: those
--- verified fixtures already stamp matching times. Exception reuses #1311
+-- History is never rewritten. Nothing is relaxed. Soft-seq onto tip stacks
+-- #1263–#1375 / soft-seq #1924, including status tips #1310/#1311 (soft-seq
+-- `20261210810000` verified_by / `20261210800000` verified_at). Soft contested
+-- merge: none — tip verified fixtures already stamp matching times; status
+-- verified_at reject probes share this tip's exact exception message. Companion
+-- time⇒actor tip #1535/#1377 is not on tip; when both land, leave-alone
+-- soft-nulls that allow time without actor become tip-coexistence fail
+-- expectations. Exception reuses #1311
 -- (`Recipe version verification time is required`).
 
 create or replace function private.enforce_recipe_version_verified_actor_time_evidence()
