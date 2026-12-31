@@ -1,4 +1,4 @@
-import type { InventoryItemPatch } from "../../types/mise";
+import type { InventoryItemCreateInput, InventoryItemPatch } from "../../types/mise";
 import {
   buildInventoryControlSummary,
   buildInventoryOutlooks,
@@ -7,16 +7,25 @@ import {
   shouldSuppressRecommendationForItem
 } from "../domain/miseDomain";
 import {
+  assertInventoryItemCreateCapacity,
+  findDuplicateInventoryItemName,
+  planInventoryItemCreate
+} from "../domain/inventoryItemCreate";
+import {
   applyCountApprovalsToInventory,
   planCountSessionApprovals,
   summarizeCountSessionProgress
 } from "../domain/inventoryCountSessions";
+import { planInventoryTransfer, planStorageLocationCreate } from "../domain/inventoryTransfer";
 import { buildInsightsFromData, buildRecommendationInserts } from "../domain/operationalSignals";
 import {
   requireInventoryCountLineUpdates,
   requireInventoryCountSessionNote,
+  requireInventoryItemCreateInput,
   requireInventoryItemPatch,
+  requireInventoryTransferQuantity,
   requireRecipeBaselineQuantity,
+  requireStorageLocationName,
   requireSupplierAuthorityId
 } from "../miseValidation";
 import { inventoryUnitsAreCompatible } from "../domain/inventoryUnits";
@@ -29,6 +38,7 @@ import {
   fetchInventoryLedgerEvidence,
   inventoryCountEvidenceFor
 } from "./inventoryEvidence";
+import { requirePilotCanRecommend } from "./pilotReadiness";
 import { getMiseRepository } from "./repository";
 
 const repository = getMiseRepository();
@@ -74,6 +84,62 @@ export async function fetchInventoryItems(restaurantId: string) {
   return repository.fetchInventoryItems(restaurantId);
 }
 
+export async function fetchStorageLocations(restaurantId: string) {
+  return repository.fetchStorageLocations(restaurantId);
+}
+
+export async function createStorageLocation(restaurantId: string, name: string) {
+  const planned = planStorageLocationCreate({ name: requireStorageLocationName(name) });
+  return repository.createStorageLocation(restaurantId, planned.name);
+}
+
+export async function fetchInventoryLocationBalances(restaurantId: string, itemId: string) {
+  return repository.fetchInventoryLocationBalances(restaurantId, itemId);
+}
+
+export async function transferInventory(
+  restaurantId: string,
+  itemId: string,
+  fromStorageLocationId: string,
+  toStorageLocationId: string,
+  quantity: number,
+  note: string | null
+) {
+  const transferQuantity = requireInventoryTransferQuantity(quantity);
+  const [item, locations, balances] = await Promise.all([
+    repository.fetchInventoryItems(restaurantId).then((items) => items.find((entry) => entry.id === itemId)),
+    repository.fetchStorageLocations(restaurantId),
+    repository.fetchInventoryLocationBalances(restaurantId, itemId)
+  ]);
+  if (!item) {
+    throw new Error("Inventory item not found.");
+  }
+  if (locations.length === 0) {
+    throw new Error("Create a storage location before transferring stock.");
+  }
+  const main = locations.find((location) => location.name.toLowerCase() === "main") ?? locations[0]!;
+  planInventoryTransfer({
+    onHandQuantity: item.current_quantity,
+    balances: balances.map((balance) => ({
+      storageLocationId: balance.storage_location_id,
+      quantity: balance.quantity
+    })),
+    fromStorageLocationId,
+    toStorageLocationId,
+    quantity: transferQuantity,
+    note,
+    mainStorageLocationId: main.id
+  });
+  return repository.transferInventory(
+    restaurantId,
+    itemId,
+    fromStorageLocationId,
+    toStorageLocationId,
+    transferQuantity,
+    typeof note === "string" && note.trim() ? note.trim() : null
+  );
+}
+
 export async function reassignInventoryItemSupplier(
   restaurantId: string,
   itemId: string,
@@ -86,6 +152,81 @@ export async function reassignInventoryItemSupplier(
     normalizedRestaurantId,
     normalizedItemId,
     normalizedSupplierId
+  );
+}
+
+export async function createInventoryItem(restaurantId: string, input: InventoryItemCreateInput) {
+  const normalizedRestaurantId = requireSupplierAuthorityId(restaurantId, "restaurant");
+  const normalized = requireInventoryItemCreateInput(input);
+  const planned = planInventoryItemCreate(normalized);
+  const [data, recommendationHistory] = await Promise.all([
+    fetchAnchoredPlanningData(normalizedRestaurantId),
+    repository.fetchRecommendationHistory(normalizedRestaurantId)
+  ]);
+  assertInventoryItemCreateCapacity(data.inventoryItems.length);
+  const duplicate = findDuplicateInventoryItemName(
+    data.inventoryItems.map((item) => item.item_name),
+    planned.item_name
+  );
+  if (duplicate) {
+    throw new Error(`An inventory item named "${duplicate}" already exists.`);
+  }
+
+  const supplier = (await repository.fetchSuppliers(normalizedRestaurantId)).find(
+    (entry) => entry.id === planned.supplier_id
+  );
+  if (!supplier) {
+    throw new Error("Supplier is not part of this restaurant catalog.");
+  }
+
+  const createdForPlanning = {
+    id: `pending_inventory_${planned.item_name}`,
+    restaurant_id: normalizedRestaurantId,
+    item_name: planned.item_name,
+    category: planned.category,
+    unit: planned.unit,
+    current_quantity: planned.current_quantity,
+    par_level: planned.par_level,
+    reorder_threshold: planned.reorder_threshold,
+    estimated_unit_cost: planned.estimated_unit_cost,
+    supplier_id: supplier.id,
+    supplier_name: supplier.display_name,
+    last_updated: new Date().toISOString()
+  };
+  const planningInventory = [...data.inventoryItems, createdForPlanning];
+  const recommendations = buildRecommendationInserts(
+    normalizedRestaurantId,
+    planningInventory,
+    data.sales,
+    data.menuItemIngredients,
+    recommendationHistory,
+    data.operatingDate,
+    signalCountEvidence(data),
+    data.providerMappings
+  );
+  const insights = buildInsightsFromData(
+    normalizedRestaurantId,
+    planningInventory,
+    data.sales,
+    data.menuItemIngredients,
+    data.operatingDate,
+    signalCountEvidence(data),
+    data.providerMappings
+  );
+  return repository.createInventoryItemAndSignals(
+    normalizedRestaurantId,
+    {
+      item_name: planned.item_name,
+      category: planned.category,
+      unit: planned.unit,
+      current_quantity: planned.current_quantity,
+      par_level: planned.par_level,
+      reorder_threshold: planned.reorder_threshold,
+      estimated_unit_cost: planned.estimated_unit_cost,
+      supplier_id: planned.supplier_id
+    },
+    recommendations,
+    insights
   );
 }
 
@@ -205,7 +346,8 @@ export async function updateRecipeBaselineIngredient(
     recommendationHistory,
     data.operatingDate,
     signalCountEvidence(data),
-    data.providerMappings
+    data.providerMappings,
+    data.supplierSchedules
   );
   const insights = buildInsightsFromData(
     restaurantId,
@@ -214,7 +356,8 @@ export async function updateRecipeBaselineIngredient(
     planningMappings,
     data.operatingDate,
     signalCountEvidence(data),
-    data.providerMappings
+    data.providerMappings,
+    data.supplierSchedules
   );
   return repository.saveRecipeMappingAndSignals({
     restaurantId,
@@ -283,7 +426,9 @@ export async function addRecipeBaselineIngredient(
     planningMappings,
     recommendationHistory,
     data.operatingDate,
-    signalCountEvidence(data)
+    signalCountEvidence(data),
+    data.providerMappings,
+    data.supplierSchedules
   );
   const insights = buildInsightsFromData(
     restaurantId,
@@ -291,7 +436,9 @@ export async function addRecipeBaselineIngredient(
     data.sales,
     planningMappings,
     data.operatingDate,
-    signalCountEvidence(data)
+    signalCountEvidence(data),
+    data.providerMappings,
+    data.supplierSchedules
   );
   return repository.saveRecipeMappingAndSignals({
     restaurantId,
@@ -306,13 +453,54 @@ export async function addRecipeBaselineIngredient(
   });
 }
 
+export async function deleteRecipeBaselineIngredient(restaurantId: string, mappingId: string) {
+  const [data, recommendationHistory] = await Promise.all([
+    fetchAnchoredPlanningData(restaurantId),
+    repository.fetchRecommendationHistory(restaurantId)
+  ]);
+  const existing = data.menuItemIngredients.find((mapping) => mapping.id === mappingId);
+  if (!existing) throw new Error("Recipe baseline mapping not found");
+  const planningMappings = data.menuItemIngredients.filter((mapping) => mapping.id !== mappingId);
+  const recommendations = buildRecommendationInserts(
+    restaurantId,
+    data.inventoryItems,
+    data.sales,
+    planningMappings,
+    recommendationHistory,
+    data.operatingDate,
+    signalCountEvidence(data),
+    data.providerMappings
+  );
+  const insights = buildInsightsFromData(
+    restaurantId,
+    data.inventoryItems,
+    data.sales,
+    planningMappings,
+    data.operatingDate,
+    signalCountEvidence(data),
+    data.providerMappings
+  );
+  await repository.deleteRecipeMappingAndSignals({
+    restaurantId,
+    mappingId: existing.id,
+    recommendations,
+    insights
+  });
+}
+
 export async function addInventoryItemToOrder(restaurantId: string, itemId: string) {
-  const existing = await repository.findPendingRecommendation(restaurantId, itemId);
+  const normalizedRestaurantId = restaurantId.trim();
+  if (!normalizedRestaurantId) throw new Error("Missing restaurant workspace.");
+
+  // Fail closed: manual add-to-order is still a purchase recommendation write.
+  await requirePilotCanRecommend(normalizedRestaurantId);
+
+  const existing = await repository.findPendingRecommendation(normalizedRestaurantId, itemId);
   if (existing) return existing;
 
   const [anchored, history] = await Promise.all([
-    fetchAnchoredInventoryOutlooks(restaurantId),
-    repository.fetchRecommendationHistory(restaurantId)
+    fetchAnchoredInventoryOutlooks(normalizedRestaurantId),
+    repository.fetchRecommendationHistory(normalizedRestaurantId)
   ]);
   const outlook = anchored.outlooks.find((entry) => entry.item.id === itemId);
   if (!outlook) throw new Error("Inventory item not found");
@@ -322,11 +510,11 @@ export async function addInventoryItemToOrder(restaurantId: string, itemId: stri
       "Record a new physical count for this item first. Its on-hand number came from an invalid future-dated count."
     );
   }
-  if (shouldSuppressRecommendationForItem(restaurantId, item, history, anchored.countEvidence)) {
+  if (shouldSuppressRecommendationForItem(normalizedRestaurantId, item, history, anchored.countEvidence)) {
     throw new Error("Update the inventory count first. This item was already handled.");
   }
   return repository.createPurchaseRecommendation({
-    restaurant_id: restaurantId,
+    restaurant_id: normalizedRestaurantId,
     inventory_item_id: item.id,
     item_name: item.item_name,
     supplier_id: item.supplier_id,
@@ -362,7 +550,8 @@ export async function updateInventoryItem(restaurantId: string, itemId: string, 
     recommendationHistory,
     data.operatingDate,
     signalCountEvidence(data),
-    data.providerMappings
+    data.providerMappings,
+    data.supplierSchedules
   );
   const insights = buildInsightsFromData(
     restaurantId,
@@ -371,7 +560,8 @@ export async function updateInventoryItem(restaurantId: string, itemId: string, 
     data.menuItemIngredients,
     data.operatingDate,
     signalCountEvidence(data),
-    data.providerMappings
+    data.providerMappings,
+    data.supplierSchedules
   );
   return repository.updateInventoryItemAndSignals(
     restaurantId,
@@ -451,7 +641,8 @@ export async function approveInventoryCountSession(restaurantId: string, session
     recommendationHistory,
     data.operatingDate,
     pendingCountEvidence,
-    data.providerMappings
+    data.providerMappings,
+    data.supplierSchedules
   );
   const insights = buildInsightsFromData(
     restaurantId,
@@ -460,7 +651,8 @@ export async function approveInventoryCountSession(restaurantId: string, session
     data.menuItemIngredients,
     data.operatingDate,
     pendingCountEvidence,
-    data.providerMappings
+    data.providerMappings,
+    data.supplierSchedules
   );
   return repository.approveInventoryCountSession(
     restaurantId,
