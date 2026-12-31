@@ -15,16 +15,21 @@ import { colors, conceptTypography, icon, iconStroke, radii, typography } from "
 import { useLocale } from "../contexts/LocaleContext";
 import { useMiseSession } from "../contexts/MiseSessionContext";
 import { DEMO_DATASET } from "../services/demoData";
+import { buildAskMisePurchaseEvidence } from "../services/domain/askMisePurchaseEvidence";
+import type { AskMisePurchaseEvidence } from "../services/domain/askMisePurchaseEvidence";
+import type { PilotReadiness } from "../services/domain/pilotReadiness";
+import type { OperationalTodayTask } from "../services/domain/todayTasks";
 import {
   answerAskMise,
   fetchInsights,
+  fetchPilotReadiness,
+  fetchPurchaseLineNetByItem,
   fetchTodaySummary,
   type TodayCommandCenterSummary
 } from "../services/miseService";
 import { presentOperationalTodayTask } from "../services/presentation/operationsPresentation";
 import { captureMiseError } from "../services/telemetry";
 import type { Insight } from "../types/mise";
-import type { OperationalTodayTask } from "../services/domain/todayTasks";
 
 type ChatMessage = {
   id: string;
@@ -63,6 +68,8 @@ export default function AskMiseScreen() {
   const { canUseDemoMode, continueWithDemo, restaurant, user } = useMiseSession();
   const [summary, setSummary] = useState<TodayCommandCenterSummary | null>(null);
   const [insights, setInsights] = useState<Insight[]>([]);
+  const [purchaseEvidence, setPurchaseEvidence] = useState<AskMisePurchaseEvidence | null>(null);
+  const [pilotReadiness, setPilotReadiness] = useState<PilotReadiness | null>(null);
   const [loadedRestaurantId, setLoadedRestaurantId] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -86,6 +93,8 @@ export default function AskMiseScreen() {
     askGenerationRef.current += 1;
     setSummary(null);
     setInsights([]);
+    setPurchaseEvidence(null);
+    setPilotReadiness(null);
     setLoadedRestaurantId(null);
     setError(null);
     setMessages([]);
@@ -106,18 +115,35 @@ export default function AskMiseScreen() {
     setLoading(true);
     setError(null);
     try {
-      const [nextSummary, nextInsights] = await Promise.all([
+      const [nextSummary, nextInsights, purchaseNets, nextReadiness] = await Promise.all([
         fetchTodaySummary(restaurantId),
-        fetchInsights(restaurantId)
+        fetchInsights(restaurantId),
+        fetchPurchaseLineNetByItem(restaurantId),
+        fetchPilotReadiness(restaurantId).then(
+          (readiness) => ({ ok: true as const, readiness }),
+          (readinessError) => {
+            captureMiseError(readinessError, {
+              flow: "ask_mise",
+              operation: "pilot_readiness",
+              restaurant_id: restaurantId
+            });
+            return { ok: false as const, readiness: null };
+          }
+        )
       ]);
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       setSummary(nextSummary);
       setInsights(nextInsights);
+      setPurchaseEvidence(buildAskMisePurchaseEvidence(purchaseNets));
+      // Fail closed: missing readiness never invents operating-loop claims.
+      setPilotReadiness(nextReadiness.ok ? nextReadiness.readiness : null);
       setLoadedRestaurantId(restaurantId);
     } catch (loadError) {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       captureMiseError(loadError, { flow: "ask_mise", operation: "load", restaurant_id: restaurantId });
       setError(t("ask.error"));
+      setPurchaseEvidence(null);
+      setPilotReadiness(null);
     } finally {
       if (requestId === requestIdRef.current && activeRestaurantIdRef.current === restaurantId) setLoading(false);
     }
@@ -131,6 +157,8 @@ export default function AskMiseScreen() {
 
   const visibleSummary = loadedRestaurantId === restaurant?.id ? summary : null;
   const visibleInsights = loadedRestaurantId === restaurant?.id ? insights : [];
+  const visiblePurchaseEvidence = loadedRestaurantId === restaurant?.id ? purchaseEvidence : null;
+  const visibleReadiness = loadedRestaurantId === restaurant?.id ? pilotReadiness : null;
 
   const revealLatestMessage = useCallback((animated = true) => {
     requestAnimationFrame(() => {
@@ -146,8 +174,12 @@ export default function AskMiseScreen() {
     const reply = answerAskMise({
       question,
       restaurant,
-      summary: visibleSummary,
+      summary: {
+        ...visibleSummary,
+        purchaseEvidence: visiblePurchaseEvidence
+      },
       insights: visibleInsights,
+      pilotReadiness: visibleReadiness,
       helpers: {
         formatCompactCurrency,
         formatNumber,
@@ -186,6 +218,8 @@ export default function AskMiseScreen() {
     t,
     user?.name,
     visibleInsights,
+    visiblePurchaseEvidence,
+    visibleReadiness,
     visibleSummary
   ]);
 
@@ -205,8 +239,12 @@ export default function AskMiseScreen() {
         const reply = answerAskMise({
           question: trimmed,
           restaurant,
-          summary: visibleSummary,
+          summary: {
+            ...visibleSummary,
+            purchaseEvidence: visiblePurchaseEvidence
+          },
           insights: visibleInsights,
+          pilotReadiness: visibleReadiness,
           helpers: {
             formatCompactCurrency,
             formatNumber,
@@ -266,6 +304,8 @@ export default function AskMiseScreen() {
       revealLatestMessage,
       t,
       visibleInsights,
+      visiblePurchaseEvidence,
+      visibleReadiness,
       visibleSummary
     ]
   );
@@ -298,10 +338,14 @@ export default function AskMiseScreen() {
     );
   }
 
-  // The first three are shown; they are the terse ones, per the reference.
+  // The first three are shown; readiness joins stock/priorities for the pilot loop.
   const suggestions = [
+    t("ask.suggestion.readiness"),
+    t("ask.suggestion.mapping"),
+    t("ask.suggestion.recipients"),
     t("ask.suggestion.stock"),
     t("ask.suggestion.priorities"),
+    t("ask.suggestion.invoices"),
     t("ask.suggestion.orders"),
     t("ask.suggestion.prep"),
     t("ask.suggestion.waste"),
