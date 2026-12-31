@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  COUNT_SESSION_ALREADY_OPEN_MESSAGE,
   applyCountApprovalsToInventory,
   assertSessionMutable,
   buildCountSessionLinesFromInventory,
   canApproveInventoryCountSession,
   canCancelInventoryCountSession,
   canDraftInventoryCountSession,
+  isCountSessionAlreadyOpenError,
   mergeCountLineUpdates,
   mergeInventoryCountDraftMaps,
   planCountSessionApprovals,
@@ -231,4 +233,17 @@ test("count draft maps seed from session lines and soft-refresh merge preserves 
     peppers: "cooler"
   });
   assert.equal(Object.prototype.hasOwnProperty.call(merged.counts, "stale"), false);
+});
+
+test("isCountSessionAlreadyOpenError matches hosted and demo open-session races", () => {
+  assert.equal(
+    isCountSessionAlreadyOpenError(new Error(COUNT_SESSION_ALREADY_OPEN_MESSAGE)),
+    true
+  );
+  assert.equal(
+    isCountSessionAlreadyOpenError({ message: "A count session is already open for this restaurant" }),
+    true
+  );
+  assert.equal(isCountSessionAlreadyOpenError(new Error("Verify canonical units")), false);
+  assert.equal(isCountSessionAlreadyOpenError(null), false);
 });

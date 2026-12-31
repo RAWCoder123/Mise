@@ -23,7 +23,7 @@ import {
 } from "../../services/presentation/hubLoadState";
 import {
   approveInventoryCountSession,
-  beginInventoryCountSession,
+  beginOrResumeInventoryCountSession,
   cancelInventoryCountSession,
   fetchOpenInventoryCountSession,
   saveInventoryCountLines,
@@ -191,23 +191,33 @@ export default function InventoryCountSessionScreen() {
     setError(null);
     setNotice(null);
     try {
-      const next = await beginInventoryCountSession(restaurantId);
+      const { detail: next, resumed } = await beginOrResumeInventoryCountSession(restaurantId);
       if (activeRestaurantIdRef.current !== restaurantId) return;
       setDetail(next);
-      openSessionIdRef.current = next.session.id;
-      applySeededDrafts(
-        seedInventoryCountDraftMaps(
-          next.lines.map((line) => ({ ...line, counted_quantity: null, note: null }))
-        )
-      );
+      if (resumed) {
+        // Keep saved line drafts from the already-open session.
+        syncDraftsFromDetail(next);
+      } else {
+        openSessionIdRef.current = next.session.id;
+        applySeededDrafts(
+          seedInventoryCountDraftMaps(
+            next.lines.map((line) => ({ ...line, counted_quantity: null, note: null }))
+          )
+        );
+      }
       if (claimMutationReadiness(restaurantId)) {
         setLoadedRestaurantId(restaurantId);
         setHubLoadErrorRestaurantId(null);
       }
-      setNotice(t("inventory.count.started"));
+      setNotice(t(resumed ? "inventory.count.resumed" : "inventory.count.started"));
     } catch (caught) {
       if (activeRestaurantIdRef.current !== restaurantId) return;
-      setError(caught instanceof Error ? caught.message : t("inventory.count.startError"));
+      const message = caught instanceof Error ? caught.message : "";
+      if (/canonical unit/i.test(message)) {
+        setError(t("inventory.count.startError"));
+      } else {
+        setError(t("inventory.count.startErrorGeneric"));
+      }
     } finally {
       if (activeRestaurantIdRef.current === restaurantId) setSaving(false);
     }
