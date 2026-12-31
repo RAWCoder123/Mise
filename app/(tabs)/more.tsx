@@ -15,6 +15,7 @@ import {
   Receipt,
   Scale,
   ScanLine,
+  Utensils,
   Settings,
   Sunrise,
   Truck,
@@ -99,6 +100,12 @@ export default function MoreScreen() {
             title={t("more.row.inventoryAdjust.title")}
             icon={<Scale size={icon.emphasis} color={colors.text} strokeWidth={iconStroke} />}
             onPress={() => router.push("/more/inventory-adjust" as never)}
+          />
+          <OperationalRow
+            density="menu"
+            title={t("more.row.inventoryUsage.title")}
+            icon={<Utensils size={icon.emphasis} color={colors.text} strokeWidth={iconStroke} />}
+            onPress={() => router.push("/more/inventory-usage" as never)}
           />
           <OperationalRow
             density="menu"

@@ -15,6 +15,7 @@ const routes = [
   "/insights",
   "/more/waste",
   "/more/inventory-adjust",
+  "/more/inventory-usage",
   "/more/purchase-lines",
   "/more/purchase-line-entry",
   "/more/purchase-line-correction",

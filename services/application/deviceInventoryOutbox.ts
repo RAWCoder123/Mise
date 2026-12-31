@@ -14,8 +14,10 @@ import { createId } from "../domain/miseDomain";
 import {
   requireInventoryAdjustment,
   requireInventoryOperation,
+  requireInventoryUsage,
   type InventoryAdjustmentClientInput,
-  type InventoryOperationClientInput
+  type InventoryOperationClientInput,
+  type InventoryUsageClientInput
 } from "../miseValidation";
 import { deviceInventoryOutboxRepository } from "../repositories/deviceInventoryOutboxRepository";
 import type { InventoryOutboxRepository } from "../repositories/inventoryOutboxRepository";
@@ -62,6 +64,23 @@ export function queueInventoryOperation(input: InventoryOperationClientInput) {
 export function queueInventoryAdjustment(input: InventoryAdjustmentClientInput) {
   const clientEventId = createId("inventory_event");
   const event = requireInventoryAdjustment(input);
+  return queueInventoryEventForSubmission({
+    outboxId: createId("inventory_outbox"),
+    event: {
+      ...event,
+      clientEventId,
+      idempotencyKey: `inventory:${clientEventId}`
+    }
+  });
+}
+
+/**
+ * Queues a manager inventory usage event. Uses the dedicated positive-quantity
+ * validator so ordinary count/receipt/waste paths stay unchanged.
+ */
+export function queueInventoryUsage(input: InventoryUsageClientInput) {
+  const clientEventId = createId("inventory_event");
+  const event = requireInventoryUsage(input);
   return queueInventoryEventForSubmission({
     outboxId: createId("inventory_outbox"),
     event: {
