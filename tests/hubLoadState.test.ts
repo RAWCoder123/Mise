@@ -22,7 +22,10 @@ const HUB_CONSUMER_FILES = [
   "app/inventory/[id].tsx",
   "app/orders/[id].tsx",
   "app/more/restaurant-memory.tsx",
+  "app/more/pos-depletion.tsx",
   "app/more/log-delivery.tsx",
+  "app/more/purchase-line-entry.tsx",
+  "app/more/purchase-line-correction.tsx",
   "app/more/create-task.tsx"
 ];
 
@@ -93,6 +96,17 @@ test("restaurant-scoped hub consumers use the shared fail-closed helper", () => 
   assert.match(
     helper,
     /if \(input\.loadError\) return "error";\s*if \(input\.loadedRestaurantId === input\.restaurantId\) return "ready";/
+  );
+});
+
+test("inventory stock browser does not claim empty matches after soft-refresh errors", () => {
+  const inventory = readFileSync("app/(tabs)/inventory.tsx", "utf8");
+  assert.match(inventory, /const hubUnavailable = hubLoadState === "error"/);
+  assert.match(inventory, /inventory\.emptyMatches\.unavailable\.title/);
+  assert.match(inventory, /inventory\.emptyMatches\.unavailable\.body/);
+  assert.match(
+    inventory,
+    /hubUnavailable \? \([\s\S]*emptyMatches\.unavailable[\s\S]*\) : hubReady \? \([\s\S]*emptyMatches\.title/
   );
 });
 
