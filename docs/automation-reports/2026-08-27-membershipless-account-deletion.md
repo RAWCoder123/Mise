@@ -8,7 +8,8 @@ unchanged for members.
 
 ### Implemented
 
-- Additive migration `20260827090000_membershipless_account_deletion.sql`
+- Additive migration `20261211840000_membershipless_account_deletion.sql`
+  (soft-seq remapped from draft `20260827090000` past tip `20261211830000`)
   - `service_plan_account_deletion` accepts null restaurant only when active
     membership count is zero; plans empty restaurant candidates
   - User-scoped firewall RPCs:
@@ -39,10 +40,10 @@ unchanged for members.
 
 - Deploy additive migration to staging
 - Physical device confirmation of Setup pending delete UX
-- Open stacks #130–#202 remain separate; this tip does not overlap them
+- Hosted/Docker pgTAP account_deletion proof after staging deploy
 
-## Next
+## Soft-seq
 
-1. Prefer landing/rebasing open readiness/learning stacks without duplicating
-2. Optional: surface membershipless delete from a dedicated account-only route
-   if Setup copy remains confusing for invite-pending users
+Ready cut lives in
+`docs/automation-reports/2026-12-31-membershipless-account-deletion-soft-seq-ready.md`
+(supersedes draft **#203** onto tip **#1955**).

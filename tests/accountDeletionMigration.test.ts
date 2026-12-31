@@ -11,7 +11,7 @@ const candidateCleanupMigration = readFileSync(
   "utf8"
 );
 const membershiplessMigration = readFileSync(
-  "supabase/migrations/20260827090000_membershipless_account_deletion.sql",
+  "supabase/migrations/20261211840000_membershipless_account_deletion.sql",
   "utf8"
 );
 const deleteAccountEdge = readFileSync("supabase/functions/delete-account/index.ts", "utf8");
