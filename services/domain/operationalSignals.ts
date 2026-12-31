@@ -39,6 +39,13 @@ import {
   type SupplierDeliverySchedule
 } from "./supplierDeliverySchedule.ts";
 import { posSaleQuantityDelta } from "./posSaleQuantity.ts";
+import {
+  applyEstablishedPatternAdvisoryQuantity,
+  describePurchaseDecisionAdvisoryQuantity,
+  normalizePurchaseDecisionPattern,
+  selectAdvisoryPurchaseDecisionPattern,
+  type PurchaseDecisionPattern
+} from "./purchaseDecisionMemory.ts";
 
 export interface OperationalInventoryItem {
   id: string;
@@ -50,12 +57,14 @@ export interface OperationalInventoryItem {
   current_quantity: number;
   par_level: number;
   reorder_threshold: number;
-lead_time_days?: number;
+  lead_time_days?: number;
   minimum_order_quantity?: number;
   /** Expected usable shelf life in whole days. 0 / omitted means not configured. */
   shelf_life_days?: number;
   /** Minimum on-hand buffer. 0 / omitted means unused. */
   safety_stock?: number;
+  canonical_unit?: string | null;
+  canonical_unit_verification_status?: string | null;
   /**
    * Row mutation time. Not physical-count evidence: it moves for policy, cost, and
    * supplier edits. Planning freshness comes from `inventoryLedgerEvents` instead.
@@ -130,6 +139,12 @@ export interface OperationalPlanningSnapshot {
   providerMappings?: readonly VerifiedProviderSaleMapping[];
   recommendationHistory: OperationalRecommendationHistory[];
   /**
+   * Optional MISE-004A/004B purchase-decision patterns. Hosted snapshots may
+   * supply snake_case RPC rows or already-normalized domain patterns. Missing
+   * or malformed rows never invent quantities.
+   */
+  purchaseDecisionPatterns?: readonly PurchaseDecisionPattern[] | readonly Record<string, unknown>[];
+  /**
    * Ledger rows from the append-only inventory ledger. Count rows supply the
    * authoritative baseline; non-count rows are needed to prove the materialized
    * on-hand quantity followed the count boundary. Absent evidence keeps planning
@@ -178,6 +193,7 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
   );
   const handled = latestHandledByItem(snapshot.recommendationHistory);
   const learned = learnedQuantities(snapshot.recommendationHistory);
+  const purchaseDecisionPatterns = normalizeSnapshotPatterns(snapshot.purchaseDecisionPatterns);
   const schedulesBySupplier = supplierScheduleMap(snapshot.supplierSchedules);
   const localMinutes = localMinutesInTimeZone(new Date(now), timeZone);
   const recommendations: OperationalRecommendation[] = [];
@@ -246,16 +262,29 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
       (isCritical || isLow || leadTimeRisk || deliveryWindowRisk) &&
       (!recentHandled || recountedAfterHandling)
     ) {
-      const learnedQuantity = boundedLearnedQuantity(
-        learned.get(`${item.id}\u001f${canonicalInventoryUnit(item.unit)}`),
-        suggested,
-        item.par_level
-      );
+      const patternAdvisory = applyEstablishedPatternAdvisoryQuantity({
+        calculatedQuantity: suggested,
+        parLevel: item.par_level,
+        pattern: selectAdvisoryPurchaseDecisionPattern(purchaseDecisionPatterns, {
+          inventoryItemId: item.id,
+          supplierId: item.supplier_id,
+          canonicalUnit:
+            item.canonical_unit_verification_status === "verified" ? item.canonical_unit : null,
+          recommendationSource: "mise_rules"
+        })
+      });
+      const learnedQuantity = patternAdvisory.applied
+        ? undefined
+        : boundedLearnedQuantity(
+            learned.get(`${item.id}\u001f${canonicalInventoryUnit(item.unit)}`),
+            suggested,
+            item.par_level
+          );
       const quantity = applyMinimumOrderQuantity(
-        learnedQuantity ?? suggested,
+        patternAdvisory.applied ? patternAdvisory.quantity : learnedQuantity ?? suggested,
         minimumOrderQuantity
       );
-      const reason = safetyStockRisk
+      const baseReason = safetyStockRisk
         ? `${item.item_name} is at or below its ${round(safetyStock)} ${item.unit} safety stock. Mise recommends restoring it to par.`
         : deliveryWindowRisk
           ? `${item.item_name} has about ${round(coverage ?? 0)} service days of coverage, which may not last until the next ${item.supplier_name} delivery in ${daysUntilDelivery} day${daysUntilDelivery === 1 ? "" : "s"}.`
@@ -264,6 +293,12 @@ export function calculateOperationalSignals(snapshot: OperationalPlanningSnapsho
             : coverage === null
               ? `${item.item_name} is at or below its reorder level. Mise recommends restoring it to par.`
               : `${item.item_name} has about ${round(coverage)} service days of projected coverage based on mapped demand.`;
+      const patternReason = describePurchaseDecisionAdvisoryQuantity(item.unit, patternAdvisory);
+      const reason = patternReason
+        ? `${baseReason} ${patternReason}`
+        : learnedQuantity !== undefined && learnedQuantity !== suggested
+          ? `${baseReason} Mise is using a stable median from recent approved orders: ${learnedQuantity} ${item.unit}.`
+          : baseReason;
       recommendations.push({
         restaurant_id: snapshot.restaurantId,
         inventory_item_id: item.id,
@@ -448,6 +483,7 @@ export function buildRecommendationInserts(
     inventoryLedgerEvents?: readonly LedgerProjectionEvent[];
     ledgerComplete?: boolean;
     timeZone?: string | null;
+    purchaseDecisionPatterns?: OperationalPlanningSnapshot["purchaseDecisionPatterns"];
   } = {},
   providerMappings: readonly VerifiedProviderSaleMapping[] = [],
   supplierSchedules: readonly OperationalSupplierSchedule[] = []
@@ -462,6 +498,7 @@ export function buildRecommendationInserts(
     inventoryLedgerEvents: countEvidence.inventoryLedgerEvents,
     ledgerComplete: countEvidence.ledgerComplete,
     timeZone: countEvidence.timeZone,
+    purchaseDecisionPatterns: countEvidence.purchaseDecisionPatterns,
     providerMappings,
     supplierSchedules
   }).recommendations;
@@ -553,6 +590,31 @@ function latestHandledByItem(history: OperationalRecommendationHistory[]) {
       if (!result.has(entry.inventory_item_id)) result.set(entry.inventory_item_id, entry);
     });
   return result;
+}
+
+function normalizeSnapshotPatterns(
+  patterns: OperationalPlanningSnapshot["purchaseDecisionPatterns"]
+): PurchaseDecisionPattern[] {
+  if (!patterns?.length) return [];
+  const normalized: PurchaseDecisionPattern[] = [];
+  for (const entry of patterns) {
+    try {
+      if (
+        entry &&
+        typeof entry === "object" &&
+        "inventoryItemId" in entry &&
+        "evidenceStrength" in entry &&
+        "medianQuantityRatio" in entry
+      ) {
+        normalized.push(entry as PurchaseDecisionPattern);
+        continue;
+      }
+      normalized.push(normalizePurchaseDecisionPattern(entry as Record<string, unknown>));
+    } catch {
+      // Malformed advisory rows are skipped; they must never invent quantities.
+    }
+  }
+  return normalized;
 }
 
 function learnedQuantities(history: OperationalRecommendationHistory[]) {
