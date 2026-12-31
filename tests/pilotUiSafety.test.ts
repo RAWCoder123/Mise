@@ -271,3 +271,46 @@ test("Orders soft reload invalidates pilot readiness before replacement data arr
   assert.match(orders, /pilotRecommendUiGate\(pilotReadiness, readinessLoadError\)/);
   assert.match(orders, /if \(!readinessGate\.canOneTapRecommend\)/);
 });
+
+test("Settings hub soft-refresh errors do not claim Gmail is disconnected or suppliers are zero", () => {
+  const settings = readFileSync("app/(tabs)/settings.tsx", "utf8");
+  const catalog = readFileSync("i18n/catalog.ts", "utf8");
+
+  assert.match(settings, /const hubUnavailable = hubLoadState === "error"/);
+  assert.match(settings, /gmailConnectionBadge\(visibleEmailConnection, t, hubUnavailable\)/);
+  assert.match(settings, /if \(hubUnavailable\) return t\("settings\.gmail\.status\.unavailable"\)/);
+  assert.match(settings, /settings\.operations\.suppliers\.unavailable/);
+  assert.match(settings, /actionLabel=\{message\.key === "settings\.notice\.loadError" \? t\("common\.retry"\) : undefined\}/);
+  assert.match(settings, /settings\.notice\.loadErrorRetryAccessibility/);
+  assert.match(catalog, /"settings\.gmail\.status\.unavailable": "Unavailable"/);
+  assert.match(catalog, /"settings\.operations\.suppliers\.unavailable": "Unavailable"/);
+  assert.match(catalog, /"settings\.notice\.loadErrorBody":/);
+  assert.equal((catalog.match(/"settings\.gmail\.status\.unavailable":/g) || []).length, 3);
+  assert.equal((catalog.match(/"settings\.operations\.suppliers\.unavailable":/g) || []).length, 3);
+  assert.equal((catalog.match(/"settings\.notice\.loadErrorBody":/g) || []).length, 3);
+});
+
+test("Settings hub retry keeps status unavailable until fresh authority loads", () => {
+  const settings = readFileSync("app/(tabs)/settings.tsx", "utf8");
+
+  assert.match(
+    settings,
+    /const \[hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId\]/
+  );
+  assert.match(
+    settings,
+    /const hubLoadError = hubLoadErrorRestaurantId === restaurant\?\.id;/,
+    "Retry must not carry a previous restaurant's error into the first switch render"
+  );
+  assert.match(
+    settings,
+    /await Promise\.all\(\[[\s\S]*fetchEmailConnectionState\(restaurantId\)[\s\S]*\]\);\s*if \(requestId !== requestIdRef\.current \|\| activeRestaurantIdRef\.current !== restaurantId\) return;[\s\S]*setHubLoadErrorRestaurantId\(null\);[\s\S]*\} catch \(loadError\)/,
+    "only an accepted success clears the error"
+  );
+  assert.equal(
+    settings.match(/const load = useCallback\([\s\S]*?\}, \[isDemoMode, restaurant\?\.id\]\);/)?.[0]
+      ?.match(/setHubLoadErrorRestaurantId\(null\)/g)?.length,
+    1,
+    "an in-flight retry must not clear the error while retained authority makes the hub ready"
+  );
+});
