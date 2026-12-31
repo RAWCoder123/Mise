@@ -24,6 +24,7 @@ const actions = [
   "refresh_signals",
   "update_inventory",
   "upsert_recipe",
+  "delete_recipe",
   "save_setup",
   "begin_count_session",
   "save_count_lines",
@@ -41,6 +42,13 @@ const staffOperationalActions = new Set<OperationalAction>([
   "begin_count_session",
   "save_count_lines",
   "submit_count_session"
+]);
+const planningFreshActions = new Set<OperationalAction>([
+  "refresh_signals",
+  "update_inventory",
+  "upsert_recipe",
+  "save_setup",
+  "approve_count_session"
 ]);
 
 Deno.serve(async (req) => {
@@ -117,6 +125,18 @@ Deno.serve(async (req) => {
       result = await runCountSessionDraftAction(securitySupabase, user.id, restaurantId, action, body);
     } else {
       result = await refreshWithRetry(securitySupabase, user.id, restaurantId, action, body, false, {});
+    }
+
+    if (planningFreshActions.has(action)) {
+      await serviceRpc(securitySupabase, "service_record_pos_planning_sync_state", {
+        p_actor_user_id: user.id,
+        p_restaurant_id: restaurantId,
+        p_integration_id: null,
+        p_status: "fresh",
+        p_error_code: null,
+        p_generation: null,
+        p_match_generation: false
+      });
     }
 
     await recordFunctionAuditLog(
@@ -218,6 +238,16 @@ async function refreshWithRetry(
           p_inventory_item_id: requireUuid(body.inventoryItemId, "inventoryItemId"),
           p_quantity_used_per_sale: requireBoundedNumber(body.quantityUsedPerSale, "quantityUsedPerSale", Number.EPSILON, 10_000),
           p_unit: requireBoundedString(body.unit, "unit", 40),
+          p_expected_revision: revision,
+          p_recommendations: recommendations,
+          p_insights: insights
+        });
+      }
+      if (action === "delete_recipe") {
+        return await serviceRpc(securitySupabase, "service_delete_recipe_and_signals", {
+          p_actor_user_id: actorUserId,
+          p_restaurant_id: restaurantId,
+          p_mapping_id: requireUuid(body.mappingId, "mappingId"),
           p_expected_revision: revision,
           p_recommendations: recommendations,
           p_insights: insights
@@ -366,6 +396,18 @@ function applyRequestedMutation(
         : [...snapshot.menuItemIngredients, mapping]
     };
   }
+  if (action === "delete_recipe") {
+    const mappingId = requireUuid(body.mappingId, "mappingId");
+    if (!snapshot.menuItemIngredients.some((entry) => (entry as { id?: string }).id === mappingId)) {
+      throw new HttpError(404, "Recipe mapping not found.");
+    }
+    return {
+      ...snapshot,
+      menuItemIngredients: snapshot.menuItemIngredients.filter(
+        (entry) => (entry as { id?: string }).id !== mappingId
+      )
+    };
+  }
   return snapshot;
 }
 
@@ -408,13 +450,26 @@ function requireBoundedInteger(value: unknown, fieldName: string, minimum: numbe
 
 function requireInventoryPatch(value: unknown) {
   const patch = requireRecord(value, "patch");
-  const allowed = new Set(["par_level", "reorder_threshold"]);
+const allowed = new Set([
+    "par_level",
+    "reorder_threshold",
+    "lead_time_days",
+    "minimum_order_quantity",
+    "shelf_life_days",
+    "safety_stock"
+  ]);
   if (Object.keys(patch).length === 0 || Object.keys(patch).some((key) => !allowed.has(key))) {
     throw new HttpError(400, "patch contains unsupported fields.");
   }
   const normalized: Record<string, string | number> = {};
-  for (const field of ["par_level", "reorder_threshold"] as const) {
+for (const field of ["par_level", "reorder_threshold", "minimum_order_quantity", "safety_stock"] as const) {
     if (patch[field] !== undefined) normalized[field] = requireBoundedNumber(patch[field], field, 0, 1_000_000);
+  }
+  if (patch.lead_time_days !== undefined) {
+    normalized.lead_time_days = requireBoundedInteger(patch.lead_time_days, "lead_time_days", 0, 365);
+  }
+  if (patch.shelf_life_days !== undefined) {
+    normalized.shelf_life_days = requireBoundedInteger(patch.shelf_life_days, "shelf_life_days", 0, 3650);
   }
   return normalized;
 }
@@ -463,6 +518,7 @@ function isRevisionConflict(error: unknown) {
 function auditAction(action: OperationalAction) {
   if (action === "update_inventory") return "inventory_updated";
   if (action === "upsert_recipe") return "recipe_baseline_updated";
+  if (action === "delete_recipe") return "recipe_baseline_deleted";
   if (action === "save_setup") return "setup_signals_completed";
   if (action === "begin_count_session") return "inventory_count_session_started";
   if (action === "save_count_lines") return "inventory_count_lines_saved";
@@ -474,7 +530,7 @@ function auditAction(action: OperationalAction) {
 
 function auditEntityTable(action: OperationalAction) {
   if (action === "update_inventory") return "inventory_items";
-  if (action === "upsert_recipe") return "menu_item_ingredients";
+  if (action === "upsert_recipe" || action === "delete_recipe") return "menu_item_ingredients";
   if (
     action === "begin_count_session" ||
     action === "save_count_lines" ||
@@ -489,7 +545,9 @@ function auditEntityTable(action: OperationalAction) {
 
 function auditEntityId(action: OperationalAction, body: Record<string, unknown>, result: unknown) {
   if (action === "update_inventory") return requireUuid(body.itemId, "itemId");
-  if (action === "upsert_recipe" && body.mappingId != null) return requireUuid(body.mappingId, "mappingId");
+  if ((action === "upsert_recipe" || action === "delete_recipe") && body.mappingId != null) {
+    return requireUuid(body.mappingId, "mappingId");
+  }
   if (
     action === "save_count_lines" ||
     action === "submit_count_session" ||

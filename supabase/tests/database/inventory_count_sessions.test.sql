@@ -16,13 +16,17 @@ select policies_are(
   ARRAY['Members can read inventory count lines']
 );
 
-select function_privs_are(
-  'public',
-  'service_begin_inventory_count_session',
-  ARRAY['uuid', 'uuid', 'text']::name[],
-  'service_role',
-  ARRAY['EXECUTE']::name[],
-  'count session begin is service_role only'
+-- Use has_function_privilege only. Older local pgTAP builds lack the multi-arg
+-- privilege-array helper that previously aborted this file after four
+-- assertions and left the suite red.
+select is(
+  has_function_privilege(
+    'service_role',
+    'public.service_begin_inventory_count_session(uuid,uuid,text)',
+    'EXECUTE'
+  ),
+  true,
+  'count session begin is executable by service_role'
 );
 select is(
   has_function_privilege(
@@ -34,13 +38,14 @@ select is(
   'authenticated cannot begin count sessions through the service boundary'
 );
 
-select function_privs_are(
-  'public',
-  'service_approve_inventory_count_session',
-  ARRAY['uuid', 'uuid', 'uuid', 'bigint', 'jsonb', 'jsonb']::name[],
-  'service_role',
-  ARRAY['EXECUTE']::name[],
-  'count session approve is service_role only'
+select is(
+  has_function_privilege(
+    'service_role',
+    'public.service_approve_inventory_count_session(uuid,uuid,uuid,bigint,jsonb,jsonb)',
+    'EXECUTE'
+  ),
+  true,
+  'count session approve is executable by service_role'
 );
 select is(
   has_function_privilege(
