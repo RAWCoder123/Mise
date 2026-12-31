@@ -51,6 +51,18 @@ collision fix.
 
 Draft **#203**. Do not also merge that draft when this ready PR merges.
 
+## Verification
+
+- `npm run typecheck`
+- focused invent pins: **9/9**
+  (`accountDeletionMigration` + `accountDeletionCandidateCleanup`)
+- membershipless assert call sites from source: **15**
+- `accountDeletionMigration` assert call sites from source: **60**
+- `npm test`: **1934/1934** (tip #1955 recorded 1933; +1)
+- `npm run security:static`
+- `npm run security:backend`
+- `npm run design:static`
+
 ## Suggested merge
 
 … → **#1955** → this PR. Close #203 when it merges; do not also merge #203.
