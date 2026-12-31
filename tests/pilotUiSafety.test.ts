@@ -326,6 +326,57 @@ test("Orders hub retry keeps Gmail unavailable until fresh authority loads", () 
   );
 });
 
+test("Inventory soft-refresh failures do not claim empty stock matches", () => {
+  const inventory = readFileSync("app/(tabs)/inventory.tsx", "utf8");
+  const catalog = readFileSync("i18n/catalog.ts", "utf8");
+
+  assert.match(inventory, /const hubUnavailable = hubLoadState === "error"/);
+  assert.match(inventory, /captureMiseError\(loadFailure/);
+  assert.match(inventory, /inventory\.emptyMatches\.unavailable\.title/);
+  assert.match(inventory, /inventory\.emptyMatches\.unavailable\.body/);
+  assert.match(
+    inventory,
+    /hubUnavailable \? \([\s\S]*emptyMatches\.unavailable[\s\S]*\) : hubReady \? \([\s\S]*emptyMatches\.title/
+  );
+  assert.match(inventory, /hubUnavailable \? \([\s\S]*RetryNotice/);
+  // Soft contested: tip staff-waste tip and count actions stay hubReady-gated.
+  assert.match(inventory, /showStaffWasteTip && hubReady/);
+  assert.match(inventory, /showStockBrowser && hubReady && \(canDraftCount \|\| openCountSessionId\)/);
+
+  assert.match(catalog, /"inventory\.emptyMatches\.unavailable\.title":/);
+  assert.match(catalog, /"inventory\.emptyMatches\.unavailable\.body":/);
+  assert.equal((catalog.match(/"inventory\.emptyMatches\.unavailable\.title":/g) || []).length, 3);
+  assert.equal((catalog.match(/"inventory\.emptyMatches\.unavailable\.body":/g) || []).length, 3);
+});
+
+test("Inventory hub retry keeps status unavailable until fresh authority loads", () => {
+  const inventory = readFileSync("app/(tabs)/inventory.tsx", "utf8");
+
+  assert.match(
+    inventory,
+    /const \[hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId\]/
+  );
+  assert.match(
+    inventory,
+    /const hubLoadError = hubLoadErrorRestaurantId === restaurant\?\.id;/,
+    "Retry must not carry a previous restaurant's error into the first switch render"
+  );
+  assert.match(
+    inventory,
+    /await Promise\.all\(\[[\s\S]*fetchInventoryOutlookItems\(restaurantId\)[\s\S]*\]\);\s*if \(requestId !== requestIdRef\.current \|\| activeRestaurantIdRef\.current !== restaurantId\) return;[\s\S]*setHubLoadErrorRestaurantId\(null\);[\s\S]*\} catch \(loadFailure\)/,
+    "only an accepted success clears the error"
+  );
+  assert.equal(
+    inventory
+      .match(
+        /const load = useCallback\(async \(\) => \{[\s\S]*?\}, \[restaurant\?\.id\]\);/
+      )?.[0]
+      ?.match(/setHubLoadErrorRestaurantId\(null\)/g)?.length,
+    1,
+    "an in-flight retry must not clear the error while retained authority makes the hub ready"
+  );
+});
+
 test("Insights soft-refresh failures do not claim empty learning or missing sales", () => {
   const insights = readFileSync("app/(tabs)/insights.tsx", "utf8");
   const catalog = readFileSync("i18n/catalog.ts", "utf8");
