@@ -432,6 +432,11 @@ function rejectionReason(message: string) {
   if (message.includes("quantity exceeds supported limits")) return "quantity_too_large";
   if (message.includes("quantity scale")) return "invalid_quantity_scale";
   if (message.includes("quantity")) return "invalid_quantity";
+  // Hosted projection: "Inventory event would move on-hand outside supported limits".
+  // Soft-seq from #383: this message has no "quantity" substring, so it can sit
+  // after tip magnitude/scale/generic quantity pins and still settle as terminal
+  // insufficient_on_hand. Receipt ceiling differentiation lands with #387.
+  if (message.includes("on-hand")) return "insufficient_on_hand";
   if (message.includes("event type")) return "unsupported_event_type";
   // Match before the generic "evidence" substring so unsupported correction
   // sources settle as terminal outbox reasons instead of incomplete_evidence.
@@ -448,6 +453,7 @@ export const INVENTORY_EVENT_REASON_MESSAGE_KEYS = {
   canonical_conversion_unverified: "inventory.ops.queue.reasonCode.canonical_conversion_unverified",
   future_dated_count: "inventory.ops.queue.reasonCode.future_dated_count",
   future_dated_event: "inventory.ops.queue.reasonCode.future_dated_event",
+  insufficient_on_hand: "inventory.ops.queue.reasonCode.insufficient_on_hand",
   invalid_canonical_unit: "inventory.ops.queue.reasonCode.invalid_canonical_unit",
   invalid_quantity: "inventory.ops.queue.reasonCode.invalid_quantity",
   unsupported_event_type: "inventory.ops.queue.reasonCode.unsupported_event_type",

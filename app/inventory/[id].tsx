@@ -24,6 +24,7 @@ import { localizeInventoryPrediction } from "../../i18n/inventoryPresentation";
 import type { MessageKey } from "../../i18n/catalog";
 import type { InventoryOutboxEntry } from "../../services/domain/inventoryOutbox";
 import { inventoryEventReasonMessageKey } from "../../services/domain/inventoryEventTransport";
+import { checkDecreasingInventoryFitsOnHand } from "../../services/domain/inventoryOnHandGuard";
 import {
   addInventoryItemToOrder,
   createStorageLocation,
@@ -629,6 +630,41 @@ export default function InventoryDetailScreen() {
       setMessage(t("inventory.ops.stockoutReason.otherNoteRequired"));
       setMessageIsError(true);
       return;
+    }
+
+    const conversion = item.canonical_quantity_per_unit;
+    if (
+      operation === "waste" &&
+      typeof conversion === "number" &&
+      Number.isFinite(conversion) &&
+      conversion > 0 &&
+      quantity !== null
+    ) {
+      // Tip ops collect purchase/native units; convert to canonical before the
+      // hosted-projection mirror so native_event_quantity matches the ledger path.
+      const onHandCheck = checkDecreasingInventoryFitsOnHand({
+        currentNativeQuantity: item.current_quantity,
+        canonicalQuantityPerUnit: conversion,
+        decreaseCanonicalQuantity: quantity * conversion
+      });
+      if (!onHandCheck.ok && onHandCheck.reason === "insufficient_on_hand") {
+        const availablePurchase =
+          (onHandCheck.availableCanonicalQuantity ?? 0) / conversion;
+        setQuantityError(
+          t("inventory.ops.quantityExceedsOnHand", {
+            available: formatNumber(availablePurchase, { maximumFractionDigits: 2 }),
+            unit: item.unit
+          })
+        );
+        setMessage(
+          t("inventory.ops.insufficientOnHand", {
+            available: formatNumber(availablePurchase, { maximumFractionDigits: 2 }),
+            unit: item.unit
+          })
+        );
+        setMessageIsError(true);
+        return;
+      }
     }
 
     const restaurantId = restaurant.id;
@@ -1811,6 +1847,9 @@ function describeFlushResult(
     }
     if (rejectedReasons.has("future_dated_count") || rejectedReasons.has("future_dated_event")) {
       return t("inventory.ops.result.futureDated");
+    }
+    if (rejectedReasons.has("insufficient_on_hand")) {
+      return t("inventory.ops.result.insufficientOnHand");
     }
     return t("inventory.ops.result.rejected");
   }

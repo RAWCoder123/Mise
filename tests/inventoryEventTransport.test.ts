@@ -99,6 +99,13 @@ test("known database validation and conflict errors settle without blind retries
   assert.deepEqual(
     inventoryEventRejectionFromRpcError({
       code: "22023",
+      message: "Inventory event would move on-hand outside supported limits"
+    }),
+    { status: "rejected", reason: "insufficient_on_hand" }
+  );
+  assert.deepEqual(
+    inventoryEventRejectionFromRpcError({
+      code: "22023",
       message: "Inventory event source is too long"
     }),
     { status: "rejected", reason: "source_too_long" }
