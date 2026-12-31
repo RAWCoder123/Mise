@@ -8,6 +8,7 @@ import { ActionIcon } from "../../components/ui/ActionIcon";
 import { Badge, type BadgeTone } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Screen } from "../../components/ui/Screen";
+import { FilterRow } from "../../components/ui/SegmentedControl";
 import { StatusNotice, type StatusNoticeTone } from "../../components/ui/StatusNotice";
 import { colors, icon, iconStroke, radii, typography } from "../../constants/theme";
 import { useLocale } from "../../contexts/LocaleContext";
@@ -17,17 +18,21 @@ import {
   fetchEmailConnectionState,
   fetchSupplierSendAction,
   fetchSupplierOrderOperationalDetail,
+  fetchStorageLocations,
   isGmailIntegrationError,
   approveSupplierSendContent,
+  applySupplierConfirmationDeliveryDate,
   prepareSupplierEmailPayload,
   receiveSupplierOrderDelivery,
   sendSupplierOrderEmail,
   updateSupplierOrder
 } from "../../services/miseService";
+import { restaurantTimeZoneForDeliveryEvidence } from "../../services/domain/deliveryEvidenceDate";
 import type {
   SupplierDeliveryStatus,
   SupplierOrderDeliveryEvidence
 } from "../../services/domain/supplierReliability";
+import type { SupplierConfirmationDeliveryApplyCandidate } from "../../services/domain/supplierConfirmationDeliveryApply";
 import type { MiseAction } from "../../services/domain/miseActions";
 import { isSupplierSendVerificationRace } from "../../services/domain/supplierSendErrors";
 import {
@@ -43,6 +48,7 @@ import { canDeleteRestaurantData, canManageRestaurantData } from "../../services
 import { SUPPLIER_NOTE_MAX_CHARACTERS } from "../../services/miseValidation";
 import type {
   RestaurantEmailConnection,
+  StorageLocation,
   SupplierEmailPayload,
   SupplierOrder
 } from "../../types/mise";
@@ -66,6 +72,13 @@ export default function OrderDraftDetailScreen() {
   const [emailPayload, setEmailPayload] = useState<SupplierEmailPayload | null>(null);
   const [supplierSendAction, setSupplierSendAction] = useState<MiseAction | null>(null);
   const [deliveryEvidence, setDeliveryEvidence] = useState<SupplierOrderDeliveryEvidence[]>([]);
+  const [storageLocations, setStorageLocations] = useState<StorageLocation[]>([]);
+  const [receiveStorageLocationId, setReceiveStorageLocationId] = useState("");
+  const [receiveStorageLocationIdsByItemId, setReceiveStorageLocationIdsByItemId] = useState<
+    Record<string, string>
+  >({});
+  const [confirmationDeliveryApply, setConfirmationDeliveryApply] =
+    useState<SupplierConfirmationDeliveryApplyCandidate | null>(null);
   const [operatorNote, setOperatorNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<OrderNotice | null>(null);
@@ -95,12 +108,14 @@ export default function OrderDraftDetailScreen() {
     setNotice(null);
     setHubLoadError(false);
     try {
-      const [nextDetail, nextEmailConnection, nextEmailPayload, nextSendAction] = await Promise.all([
-        fetchSupplierOrderOperationalDetail(restaurantId, orderId),
-        fetchEmailConnectionState(restaurantId),
-        prepareSupplierEmailPayload(restaurantId, orderId),
-        fetchSupplierSendAction(restaurantId, orderId)
-      ]);
+      const [nextDetail, nextEmailConnection, nextEmailPayload, nextSendAction, nextLocations] =
+        await Promise.all([
+          fetchSupplierOrderOperationalDetail(restaurantId, orderId),
+          fetchEmailConnectionState(restaurantId),
+          prepareSupplierEmailPayload(restaurantId, orderId),
+          fetchSupplierSendAction(restaurantId, orderId),
+          fetchStorageLocations(restaurantId).catch(() => [] as StorageLocation[])
+        ]);
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       if (nextEmailConnection && nextEmailConnection.restaurant_id !== restaurantId) {
         throw new Error(t("orders.detail.connectionMismatch"));
@@ -113,9 +128,27 @@ export default function OrderDraftDetailScreen() {
       }
       setOrder(nextDetail.order);
       setDeliveryEvidence(nextDetail.deliveryEvidence);
+      setConfirmationDeliveryApply(nextDetail.confirmationDeliveryApply);
       setEmailConnection(nextEmailConnection);
       setEmailPayload(nextEmailPayload);
       setSupplierSendAction(nextSendAction);
+      setStorageLocations(nextLocations);
+      const main =
+        nextLocations.find((location) => location.name.toLowerCase() === "main") ?? nextLocations[0];
+      setReceiveStorageLocationId((current) =>
+        current && nextLocations.some((location) => location.id === current)
+          ? current
+          : main?.id ?? ""
+      );
+      setReceiveStorageLocationIdsByItemId((current) => {
+        const next: Record<string, string> = {};
+        for (const [itemId, locationId] of Object.entries(current)) {
+          if (locationId && nextLocations.some((location) => location.id === locationId)) {
+            next[itemId] = locationId;
+          }
+        }
+        return next;
+      });
       setLoadedRestaurantId(restaurantId);
       setHubLoadError(false);
       setOperatorNote(nextDetail.order.operator_note ?? "");
@@ -123,6 +156,7 @@ export default function OrderDraftDetailScreen() {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       setOrder(null);
       setDeliveryEvidence([]);
+      setConfirmationDeliveryApply(null);
       setEmailPayload(null);
       setSupplierSendAction(null);
       setHubLoadError(true);
@@ -146,10 +180,13 @@ export default function OrderDraftDetailScreen() {
     setHubLoadError(false);
     setOrder(null);
     setDeliveryEvidence([]);
+    setConfirmationDeliveryApply(null);
     setEmailConnection(null);
     setEmailPayload(null);
     setSupplierSendAction(null);
     setOperatorNote("");
+    setReceiveStorageLocationId("");
+    setReceiveStorageLocationIdsByItemId({});
     setBusy(false);
     setNotice(null);
     setLoading(Boolean(restaurant && id));
@@ -217,6 +254,56 @@ export default function OrderDraftDetailScreen() {
           tone: "danger"
         });
       }
+    } finally {
+      actionLockRef.current = false;
+      if (activeRestaurantIdRef.current === restaurantId) setBusy(false);
+    }
+  }
+
+  async function applyConfirmationDeliveryDate() {
+    if (!restaurant || !order || !confirmationDeliveryApply || actionLockRef.current) return;
+    if (!actionsEditable) {
+      setNotice(viewOnlyNotice(t));
+      return;
+    }
+    const restaurantId = restaurant.id;
+    const confirmationId = confirmationDeliveryApply.confirmationId;
+    actionLockRef.current = true;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const result = await applySupplierConfirmationDeliveryDate(restaurantId, {
+        supplierOrderId: order.id,
+        confirmationId
+      });
+      if (activeRestaurantIdRef.current !== restaurantId) return;
+      await load(false);
+      if (activeRestaurantIdRef.current !== restaurantId) return;
+      setNotice({
+        title: t("orders.detail.confirmationApply.successTitle"),
+        message: t(
+          result.outcome === "already_applied"
+            ? "orders.detail.confirmationApply.alreadyBody"
+            : "orders.detail.confirmationApply.successBody",
+          {
+            date: formatDate(`${result.deliveryDate}T12:00:00.000Z`, {
+              dateStyle: "medium",
+              timeZone: "UTC"
+            })
+          }
+        ),
+        tone: "success"
+      });
+    } catch (error) {
+      if (activeRestaurantIdRef.current !== restaurantId) return;
+      setNotice({
+        title: t("orders.detail.confirmationApply.failedTitle"),
+        message:
+          error instanceof Error && error.message.trim()
+            ? error.message.slice(0, 220)
+            : t("orders.detail.confirmationApply.failedBody"),
+        tone: "danger"
+      });
     } finally {
       actionLockRef.current = false;
       if (activeRestaurantIdRef.current === restaurantId) setBusy(false);
@@ -363,12 +450,42 @@ export default function OrderDraftDetailScreen() {
       setNotice(viewOnlyNotice(t));
       return;
     }
+    const receiveLines = emailPayload?.lines ?? [];
+    if (storageLocations.length > 0) {
+      const defaultValid =
+        Boolean(receiveStorageLocationId) &&
+        storageLocations.some((location) => location.id === receiveStorageLocationId);
+      if (!defaultValid) {
+        setNotice({
+          title: t("orders.detail.receive.storageRequiredTitle"),
+          message: t("orders.detail.receive.storageRequired"),
+          tone: "warning"
+        });
+        return;
+      }
+      const invalidLine = receiveLines.find((line) => {
+        const locationId =
+          receiveStorageLocationIdsByItemId[line.inventoryItemId] || receiveStorageLocationId;
+        return !locationId || !storageLocations.some((location) => location.id === locationId);
+      });
+      if (invalidLine) {
+        setNotice({
+          title: t("orders.detail.receive.storageRequiredTitle"),
+          message: t("orders.detail.receive.storageRequired"),
+          tone: "warning"
+        });
+        return;
+      }
+    }
     const restaurantId = restaurant.id;
     actionLockRef.current = true;
     setBusy(true);
     setNotice(null);
     try {
-      const result = await receiveSupplierOrderDelivery(restaurantId, order.id);
+      const result = await receiveSupplierOrderDelivery(restaurantId, order.id, {
+        storageLocationId: receiveStorageLocationId || null,
+        storageLocationIdsByItemId: receiveStorageLocationIdsByItemId
+      });
       if (activeRestaurantIdRef.current !== restaurantId) return;
       await load(false);
       if (activeRestaurantIdRef.current !== restaurantId) return;
@@ -419,6 +536,7 @@ export default function OrderDraftDetailScreen() {
   const visibleSupplierSendAction = hubReady ? supplierSendAction : null;
   const visibleDeliveryEvidence =
     hubReady ? deliveryEvidence : [];
+  const visibleConfirmationDeliveryApply = hubReady ? confirmationDeliveryApply : null;
   const gmailReady = Boolean(
     visibleEmailConnection?.status === "connected" &&
     visibleEmailPayload?.ready &&
@@ -522,6 +640,32 @@ export default function OrderDraftDetailScreen() {
             </View>
           </View>
 
+          {visibleConfirmationDeliveryApply ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionTitle}>{t("orders.detail.confirmationApply.title")}</Text>
+              <Text style={styles.sectionBody}>
+                {t("orders.detail.confirmationApply.body", {
+                  status: t(
+                    `orders.detail.confirmationApply.status.${visibleConfirmationDeliveryApply.status}` as MessageKey
+                  ),
+                  date: formatDate(
+                    `${visibleConfirmationDeliveryApply.proposedDeliveryDate}T12:00:00.000Z`,
+                    {
+                      dateStyle: "medium",
+                      timeZone: "UTC"
+                    }
+                  )
+                })}
+              </Text>
+              <Button
+                title={t("orders.detail.confirmationApply.action")}
+                onPress={() => void applyConfirmationDeliveryDate()}
+                disabled={!actionsEditable}
+                accessibilityLabel={t("orders.detail.confirmationApply.actionHint")}
+              />
+            </View>
+          ) : null}
+
           {visibleDeliveryEvidence.length > 0 ? (
             <View style={styles.section}>
               <Text style={styles.sectionTitle}>{t("orders.detail.deliveryEvidence.title")}</Text>
@@ -535,10 +679,11 @@ export default function OrderDraftDetailScreen() {
                     />
                     <Text style={styles.deliveryEvidenceMeta}>
                       {t("orders.detail.deliveryEvidence.meta", {
-                        date: formatDate(evidence.receivedAt, {
-                          dateStyle: "medium",
-                          timeZone: restaurant?.timezone ?? "UTC"
-                        }),
+                        date: formatDeliveryEvidenceReceivedDate(
+                          formatDate,
+                          evidence.receivedAt,
+                          restaurant?.timezone
+                        ),
                         timing: t(
                           `orders.detail.deliveryEvidence.timing.${evidence.timing}` as MessageKey
                         )
@@ -775,16 +920,98 @@ export default function OrderDraftDetailScreen() {
           ) : null}
 
           {isSent && actionsEditable ? (
-            <Button
-              title={busy ? t("orders.detail.action.receiving") : t("orders.detail.action.markReceived")}
-              accessibilityLabel={t("orders.detail.action.markReceivedAccessibility", {
-                supplier: visibleOrder.supplier_name
-              })}
-              icon={<CheckCircle2 size={icon.row} color={colors.surface} strokeWidth={iconStroke} />}
-              onPress={() => void markReceived()}
-              disabled={busy}
-              fullWidth
-            />
+            <View style={styles.receiveBlock}>
+              {storageLocations.length > 0 ? (
+                <View style={styles.receivePutAway}>
+                  <Text style={styles.sectionLabel}>
+                    {t(
+                      (emailPayload?.lines.length ?? 0) > 1
+                        ? "orders.detail.receive.putAwayDefault"
+                        : "orders.detail.receive.putAway"
+                    )}
+                  </Text>
+                  <Text style={styles.helper}>{t("orders.detail.receive.putAwayHelp")}</Text>
+                  <FilterRow
+                    accessibilityLabel={t("orders.detail.receive.putAwayOption", {
+                      location:
+                        storageLocations.find((location) => location.id === receiveStorageLocationId)
+                          ?.name ?? ""
+                    })}
+                    options={storageLocations.map((location) => ({
+                      value: location.id,
+                      label: location.name
+                    }))}
+                    value={receiveStorageLocationId}
+                    onValueChange={(nextDefault) => {
+                      setReceiveStorageLocationId(nextDefault);
+                      setReceiveStorageLocationIdsByItemId((current) => {
+                        const next: Record<string, string> = {};
+                        for (const [itemId, locationId] of Object.entries(current)) {
+                          if (locationId && locationId !== receiveStorageLocationId) {
+                            next[itemId] = locationId;
+                          }
+                        }
+                        return next;
+                      });
+                    }}
+                  />
+                  {(emailPayload?.lines.length ?? 0) > 1
+                    ? emailPayload!.lines.map((line) => {
+                        const lineLocationId =
+                          receiveStorageLocationIdsByItemId[line.inventoryItemId] ||
+                          receiveStorageLocationId;
+                        return (
+                          <View key={line.inventoryItemId} style={styles.receiveLinePutAway}>
+                            <Text style={styles.receiveLinePutAwayLabel}>
+                              {t("orders.detail.receive.putAwayLine", { item: line.itemName })}
+                            </Text>
+                            <Text style={styles.helper}>
+                              {formatNumber(line.quantity)} {line.unit}
+                            </Text>
+                            <FilterRow
+                              accessibilityLabel={t("orders.detail.receive.putAwayLineOption", {
+                                item: line.itemName,
+                                location:
+                                  storageLocations.find((location) => location.id === lineLocationId)
+                                    ?.name ?? ""
+                              })}
+                              options={storageLocations.map((location) => ({
+                                value: location.id,
+                                label: location.name
+                              }))}
+                              value={lineLocationId}
+                              onValueChange={(nextLocationId) => {
+                                setReceiveStorageLocationIdsByItemId((current) => {
+                                  if (nextLocationId === receiveStorageLocationId) {
+                                    if (!(line.inventoryItemId in current)) return current;
+                                    const next = { ...current };
+                                    delete next[line.inventoryItemId];
+                                    return next;
+                                  }
+                                  return {
+                                    ...current,
+                                    [line.inventoryItemId]: nextLocationId
+                                  };
+                                });
+                              }}
+                            />
+                          </View>
+                        );
+                      })
+                    : null}
+                </View>
+              ) : null}
+              <Button
+                title={busy ? t("orders.detail.action.receiving") : t("orders.detail.action.markReceived")}
+                accessibilityLabel={t("orders.detail.action.markReceivedAccessibility", {
+                  supplier: visibleOrder.supplier_name
+                })}
+                icon={<CheckCircle2 size={icon.row} color={colors.surface} strokeWidth={iconStroke} />}
+                onPress={() => void markReceived()}
+                disabled={busy}
+                fullWidth
+              />
+            </View>
           ) : null}
         </View>
       ) : (
@@ -817,6 +1044,24 @@ function sameReviewedSendContent(left: SupplierEmailPayload, right: SupplierEmai
     left.contentVersion === right.contentVersion &&
     Boolean(left.contentFingerprint) &&
     left.contentFingerprint === right.contentFingerprint;
+}
+
+// Delivery evidence timestamps must read in the restaurant timezone. Missing
+// or invalid IANA names fail closed to "—" instead of inventing a UTC (or
+// host-local) calendar day via `restaurant?.timezone ?? "UTC"`.
+function formatDeliveryEvidenceReceivedDate(
+  formatDate: ReturnType<typeof useLocale>["formatDate"],
+  receivedAt: string,
+  timeZone: string | null | undefined
+): string {
+  try {
+    return formatDate(receivedAt, {
+      dateStyle: "medium",
+      timeZone: restaurantTimeZoneForDeliveryEvidence(timeZone)
+    });
+  } catch {
+    return "—";
+  }
 }
 
 function deliveryEvidenceTone(status: SupplierDeliveryStatus): BadgeTone {
@@ -1061,6 +1306,30 @@ const styles = StyleSheet.create({
   },
   section: {
     gap: 6
+  },
+  receiveBlock: {
+    gap: 12
+  },
+  receivePutAway: {
+    gap: 8
+  },
+  receiveLinePutAway: {
+    gap: 6,
+    marginTop: 4
+  },
+  receiveLinePutAwayLabel: {
+    color: colors.text,
+    ...typography.cardTitle,
+    fontSize: 14
+  },
+  sectionLabel: {
+    color: colors.text,
+    ...typography.cardTitle,
+    fontSize: 15
+  },
+  helper: {
+    color: colors.muted,
+    ...typography.caption
   },
   sectionTitle: {
     color: colors.text,
