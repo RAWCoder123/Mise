@@ -170,6 +170,58 @@ test("inventory detail preserves settings drafts on soft-refresh fail-closed", (
   );
 });
 
+test("recipes preserve ingredient quantity drafts on soft-refresh fail-closed", () => {
+  const source = readFileSync("app/settings/recipes.tsx", "utf8");
+  assert.match(source, /const \[hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId\]/);
+  assert.match(source, /const hubLoadError = hubLoadErrorRestaurantId === restaurant\?\.id/);
+  assert.match(source, /loadError:\s*hubLoadError/);
+  assert.match(source, /hasSuccessfullyLoadedRef/);
+  assert.match(source, /inFlightLoadRequestIdRef/);
+  assert.match(source, /mergeRecipeQuantityDrafts/);
+  assert.match(source, /seedRecipeQuantityDrafts/);
+  assert.match(
+    source,
+    /const soft = hasSuccessfullyLoadedRef\.current && activeRestaurantIdRef\.current === restaurantId/
+  );
+  assert.match(
+    source,
+    /\/\/ Invalidate readiness during soft refresh so mutations stay closed until proof returns\.\s*setLoadedRestaurantId\(null\);/
+  );
+  assert.match(
+    source,
+    /\/\/ Soft refresh must preserve operator-entered ingredient quantity and builder drafts\.\s*const nextDrafts = soft/
+  );
+  assert.match(
+    source,
+    /\/\/ Fail closed for display\/actions, but keep local drafts and prior baselines for retry\.\s*captureMiseError\(loadFailure/
+  );
+  assert.match(source, /if \(!soft\) \{\s*setSummary\(null\);\s*setInventoryItems\(\[\]\);\s*\}/);
+  assert.match(source, /hasSuccessfullyLoadedRef\.current = false/);
+  assert.match(source, /setDraftQuantities\(\{\}\)/);
+  assert.match(source, /setNewMenuItemName\(""\)/);
+  assert.match(source, /setNewInventoryItemName\(""\)/);
+  assert.match(source, /setNewQuantity\("1"\)/);
+  assert.match(source, /RetryNotice/);
+  assert.match(
+    source,
+    /\/\/ Soft refresh keeps local drafts; always show loading so empty\/missing\s*\/\/ fallbacks cannot flash while readiness is invalidated/
+  );
+  assert.match(
+    source,
+    /if \(loading \|\| inFlightLoadRequestIdRef\.current != null\) return/
+  );
+  assert.doesNotMatch(
+    source,
+    /setDrafts\(\s*Object\.fromEntries\(item\.ingredients\.map/,
+    "RecipeRow must not reseed local drafts from item on every summary refresh"
+  );
+  assert.doesNotMatch(
+    source,
+    /hasLoadedRef/,
+    "failed initial loads must not mark Recipes as soft-refreshable"
+  );
+});
+
 test("restaurant-scoped hub actions stay non-editable until the hub is ready", () => {
   assert.equal(
     presentRestaurantScopedHubActionsEditable({

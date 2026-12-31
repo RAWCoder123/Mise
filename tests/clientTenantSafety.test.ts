@@ -72,7 +72,14 @@ test("operational screens reject late requests and render only active-restaurant
   assert.match(screens.orders, /showGmailAction/);
   assert.match(screens.orders, /captureMiseError\(loadFailure/);
   assert.match(screens.recipes, /hubReady\s*\?\s*summary\s*:\s*null/);
+  assert.match(screens.recipes, /hubLoadErrorRestaurantId/);
+  assert.match(screens.recipes, /hasSuccessfullyLoadedRef/);
+  assert.match(screens.recipes, /mergeRecipeQuantityDrafts/);
+  assert.match(screens.recipes, /Soft refresh must preserve operator-entered ingredient quantity and builder drafts/);
+  assert.match(screens.recipes, /RetryNotice/);
+  assert.match(screens.recipes, /captureMiseError\(loadFailure/);
   assert.match(screens.team, /hubReady\s*\?\s*members\s*:\s*\[\]/);
+
   assert.match(screens.suppliers, /hubReady\s*\?\s*entries\s*:\s*\[\]/);
   assert.match(screens.gmail, /hubReady\s*\?\s*connection\s*:\s*null/);
   assert.match(screens.gmail, /hubUnavailable\s*\?\s*"unavailable"/);
@@ -222,6 +229,9 @@ test("workspace mutations stop stale continuations and session state is latest-w
   assert.match(recipes, /saveTimersRef/);
   assert.match(recipes, /, 700\)/);
   assert.match(recipes, /immediate:\s*true/);
+  assert.match(recipes, /draftQuantities/);
+  assert.match(recipes, /hasSuccessfullyLoadedRef\.current = false/);
+  assert.match(recipes, /setDraftQuantities\(\{\}\)/);
 
   assert.match(session, /userRef\.current/);
   assert.match(session, /isDemoModeRef\.current/);

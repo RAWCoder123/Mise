@@ -13,7 +13,7 @@ import { OperationsFlow } from "../../components/ui/OperationsFlow";
 import { OperationalHero } from "../../components/ui/OperationalHero";
 import { Screen } from "../../components/ui/Screen";
 import { SectionHeader } from "../../components/ui/SectionHeader";
-import { StatusNotice } from "../../components/ui/StatusNotice";
+import { RetryNotice, StatusNotice } from "../../components/ui/StatusNotice";
 import { PosDepletionDiagnosticsCard } from "../../components/operations/PosDepletionDiagnosticsCard";
 import { colors, icon, iconStroke } from "../../constants/theme";
 import { useLocale } from "../../contexts/LocaleContext";
@@ -32,7 +32,45 @@ import {
 } from "../../services/presentation/hubLoadState";
 import { canManageRestaurantData } from "../../services/tenantAccess";
 import { requireRecipeBaselineQuantity } from "../../services/miseValidation";
+import { captureMiseError } from "../../services/telemetry";
 import type { InventoryItem, RecipeBaselineItem, RecipeBaselineSummary } from "../../types/mise";
+
+function seedRecipeQuantityDrafts(
+  summary: RecipeBaselineSummary,
+  formatNumber: (value: number) => string
+): Record<string, string> {
+  return Object.fromEntries(
+    summary.items.flatMap((item) =>
+      item.ingredients.map((ingredient) => [
+        ingredient.mappingId,
+        formatNumber(ingredient.quantityUsedPerSale)
+      ])
+    )
+  );
+}
+
+/**
+ * Soft-refresh merge: preserve only operator-edited drafts (values that differ from
+ * the last seeded baseline). Untouched fields adopt the refreshed server values.
+ * Soft-refresh load failures must preserve `previous` entirely instead of calling this.
+ */
+function mergeRecipeQuantityDrafts(
+  previous: Record<string, string>,
+  baseline: Record<string, string>,
+  nextSummary: RecipeBaselineSummary,
+  formatNumber: (value: number) => string
+): Record<string, string> {
+  const seeded = seedRecipeQuantityDrafts(nextSummary, formatNumber);
+  const merged: Record<string, string> = {};
+  for (const mappingId of Object.keys(seeded)) {
+    const edited =
+      Object.prototype.hasOwnProperty.call(previous, mappingId) &&
+      Object.prototype.hasOwnProperty.call(baseline, mappingId) &&
+      previous[mappingId] !== baseline[mappingId];
+    merged[mappingId] = edited ? previous[mappingId]! : seeded[mappingId]!;
+  }
+  return merged;
+}
 
 export default function RecipeBaselinesScreen() {
   const navigation = useNavigation();
@@ -40,6 +78,7 @@ export default function RecipeBaselinesScreen() {
   const { memberships, restaurant } = useMiseSession();
   const [summary, setSummary] = useState<RecipeBaselineSummary | null>(null);
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([]);
+  const [draftQuantities, setDraftQuantities] = useState<Record<string, string>>({});
   const [newMenuItemName, setNewMenuItemName] = useState("");
   const [newInventoryItemName, setNewInventoryItemName] = useState("");
   const [newQuantity, setNewQuantity] = useState("1");
@@ -50,8 +89,12 @@ export default function RecipeBaselinesScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loadedRestaurantId, setLoadedRestaurantId] = useState<string | null>(null);
-  const [hubLoadError, setHubLoadError] = useState(false);
+  const [hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId] = useState<string | null>(null);
   const requestIdRef = useRef(0);
+  const inFlightLoadRequestIdRef = useRef<number | null>(null);
+  const hasSuccessfullyLoadedRef = useRef(false);
+  const draftBaselineRef = useRef<Record<string, string>>({});
+  const draftQuantitiesRef = useRef<Record<string, string>>({});
   const reloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveTimersRef = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // Mapping IDs with an open unlink confirmation or in-flight delete. Debounced
@@ -60,9 +103,13 @@ export default function RecipeBaselinesScreen() {
   const inflightSavePromisesRef = useRef(new Map<string, Promise<void>>());
   const activeRestaurantIdRef = useRef<string | null>(restaurant?.id ?? null);
   activeRestaurantIdRef.current = restaurant?.id ?? null;
+  draftQuantitiesRef.current = draftQuantities;
 
   useEffect(() => {
     requestIdRef.current += 1;
+    inFlightLoadRequestIdRef.current = null;
+    hasSuccessfullyLoadedRef.current = false;
+    draftBaselineRef.current = {};
     if (reloadTimerRef.current) {
       clearTimeout(reloadTimerRef.current);
       reloadTimerRef.current = null;
@@ -72,9 +119,10 @@ export default function RecipeBaselinesScreen() {
     unlinkGuardIdsRef.current.clear();
     inflightSavePromisesRef.current.clear();
     setLoadedRestaurantId(null);
-    setHubLoadError(false);
+    setHubLoadErrorRestaurantId(null);
     setSummary(null);
     setInventoryItems([]);
+    setDraftQuantities({});
     setNewMenuItemName("");
     setNewInventoryItemName("");
     setNewQuantity("1");
@@ -93,9 +141,19 @@ export default function RecipeBaselinesScreen() {
     }
     const restaurantId = restaurant.id;
     const requestId = ++requestIdRef.current;
+    inFlightLoadRequestIdRef.current = requestId;
+    const soft = hasSuccessfullyLoadedRef.current && activeRestaurantIdRef.current === restaurantId;
+    // Soft refresh keeps local drafts; always show loading so empty/missing
+    // fallbacks cannot flash while readiness is invalidated (Greptile P1).
     setLoading(true);
     setError(null);
-    setHubLoadError(false);
+    setNotice(null);
+    if (soft) {
+      // Invalidate readiness during soft refresh so mutations stay closed until proof returns.
+      setLoadedRestaurantId(null);
+    }
+    // Do not clear hubLoadErrorRestaurantId here: an in-flight retry must keep the hub
+    // unavailable until an accepted success lands (Greptile P1 soft-refresh fail-closed).
     try {
       const [nextSummary, nextInventoryItems] = await Promise.all([
         fetchRecipeBaselineSummary(restaurantId),
@@ -105,15 +163,41 @@ export default function RecipeBaselinesScreen() {
       setSummary(nextSummary);
       setInventoryItems(nextInventoryItems);
       setLoadedRestaurantId(restaurantId);
-      setHubLoadError(false);
-    } catch {
+      setHubLoadErrorRestaurantId(null);
+      hasSuccessfullyLoadedRef.current = true;
+      // Soft refresh must preserve operator-entered ingredient quantity and builder drafts.
+      const nextDrafts = soft
+        ? mergeRecipeQuantityDrafts(
+            draftQuantitiesRef.current,
+            draftBaselineRef.current,
+            nextSummary,
+            formatNumber
+          )
+        : seedRecipeQuantityDrafts(nextSummary, formatNumber);
+      setDraftQuantities(nextDrafts);
+      draftBaselineRef.current = seedRecipeQuantityDrafts(nextSummary, formatNumber);
+    } catch (loadFailure) {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
-      setHubLoadError(true);
-      setError(t("recipes.error.load"));
+      // Fail closed for display/actions, but keep local drafts and prior baselines for retry.
+      captureMiseError(loadFailure, {
+        flow: "recipes",
+        operation: "load",
+        restaurant_id: restaurantId
+      });
+      setHubLoadErrorRestaurantId(restaurantId);
+      if (!soft) {
+        setSummary(null);
+        setInventoryItems([]);
+      }
     } finally {
-      if (requestId === requestIdRef.current && activeRestaurantIdRef.current === restaurantId) setLoading(false);
+      if (requestId === requestIdRef.current && activeRestaurantIdRef.current === restaurantId) {
+        if (inFlightLoadRequestIdRef.current === requestId) {
+          inFlightLoadRequestIdRef.current = null;
+        }
+        setLoading(false);
+      }
     }
-  }, [restaurant?.id, t]);
+  }, [formatNumber, restaurant?.id]);
 
   // Coalesces refetches when the operator saves several ingredient quantities
   // in a row, so each save does not immediately re-pull all planning data.
@@ -137,6 +221,7 @@ export default function RecipeBaselinesScreen() {
   }, []);
 
   const canManage = canManageRestaurantData(memberships, restaurant?.id);
+  const hubLoadError = hubLoadErrorRestaurantId === restaurant?.id;
   const hubLoadState = resolveRestaurantScopedHubLoadState({
     restaurantId: restaurant?.id,
     loadedRestaurantId,
@@ -411,8 +496,27 @@ export default function RecipeBaselinesScreen() {
         </ActionIcon>
       }
     >
-      {error && <Text style={styles.error} accessibilityLiveRegion="assertive">{error}</Text>}
-      {notice && <Text style={styles.notice} accessibilityLiveRegion="polite">{notice}</Text>}
+      {hubLoadError ? (
+        <RetryNotice
+          title={t("recipes.error.load")}
+          message={t("recipes.error.load")}
+          retryLabel={t("common.retry")}
+          onRetry={() => {
+            if (loading || inFlightLoadRequestIdRef.current != null) return;
+            void load();
+          }}
+        />
+      ) : null}
+      {error && !hubLoadError ? (
+        <Text style={styles.error} accessibilityLiveRegion="assertive">
+          {error}
+        </Text>
+      ) : null}
+      {notice && !hubLoadError ? (
+        <Text style={styles.notice} accessibilityLiveRegion="polite">
+          {notice}
+        </Text>
+      ) : null}
       {visibleSummary && (
         <View style={styles.stack}>
           {!canManage ? (
@@ -524,6 +628,10 @@ export default function RecipeBaselinesScreen() {
                   canManage={actionsEditable}
                   savingMappingId={savingMappingId}
                   confirming={confirmingMenuItemId === item.menuItemId}
+                  draftQuantities={draftQuantities}
+                  onDraftChange={(mappingId, value) => {
+                    setDraftQuantities((current) => ({ ...current, [mappingId]: value }));
+                  }}
                   onSave={queueIngredientSave}
                   onConfirm={() => void confirmRecipe(item)}
                   onUnlink={confirmUnlinkIngredient}
@@ -703,6 +811,8 @@ function RecipeRow({
   canManage,
   savingMappingId,
   confirming,
+  draftQuantities,
+  onDraftChange,
   onSave,
   onConfirm,
   onUnlink
@@ -711,18 +821,13 @@ function RecipeRow({
   canManage: boolean;
   savingMappingId: string | null;
   confirming: boolean;
+  draftQuantities: Record<string, string>;
+  onDraftChange: (mappingId: string, value: string) => void;
   onSave: (mappingId: string, quantity: string, options?: { immediate?: boolean; cancel?: boolean }) => void;
   onConfirm: () => void;
   onUnlink: (mappingId: string, ingredientName: string, dishName: string) => void;
 }) {
   const { formatNumber, parseNumber, t } = useLocale();
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    setDrafts(
-      Object.fromEntries(item.ingredients.map((ingredient) => [ingredient.mappingId, formatNumber(ingredient.quantityUsedPerSale)]))
-    );
-  }, [formatNumber, item]);
 
   function parsedQuantity(draftValue: string) {
     try {
@@ -770,7 +875,8 @@ function RecipeRow({
           </View>
           <View style={styles.ingredientList}>
             {item.ingredients.map((ingredient) => {
-              const draftValue = drafts[ingredient.mappingId] ?? formatNumber(ingredient.quantityUsedPerSale);
+              const draftValue =
+                draftQuantities[ingredient.mappingId] ?? formatNumber(ingredient.quantityUsedPerSale);
               const isSaving = savingMappingId === ingredient.mappingId;
               const isBusy = savingMappingId !== null;
               const parsed = parsedQuantity(draftValue);
@@ -788,7 +894,7 @@ function RecipeRow({
                         <TextInput
                           value={draftValue}
                           onChangeText={(value) => {
-                            setDrafts((current) => ({ ...current, [ingredient.mappingId]: value }));
+                            onDraftChange(ingredient.mappingId, value);
                             const next = parsedQuantity(value);
                             if (next === null) {
                               onSave(ingredient.mappingId, value, { cancel: true });
