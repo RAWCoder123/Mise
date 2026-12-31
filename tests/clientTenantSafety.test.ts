@@ -91,6 +91,12 @@ test("operational screens reject late requests and render only active-restaurant
   );
   assert.match(screens.gmail, /pendingGmailReturn\?\.restaurantId === restaurant\?\.id/);
   assert.match(screens.inventoryDetail, /hubReady\s*\?\s*outlook\s*:\s*null/);
+  assert.match(screens.inventoryDetail, /hubLoadErrorRestaurantId/);
+  assert.match(screens.inventoryDetail, /loadError:\s*hubLoadError/);
+  assert.match(screens.inventoryDetail, /hasSuccessfullyLoadedRef/);
+  assert.match(screens.inventoryDetail, /mergeInventoryDetailSettingsDraft/);
+  assert.match(screens.inventoryDetail, /RetryNotice/);
+  assert.match(screens.inventoryDetail, /captureMiseError\(loadFailure/);
   assert.match(screens.inventoryCount, /hubReady\s*\?\s*detail\s*:\s*null/);
   assert.match(screens.inventoryCount, /hubLoadErrorRestaurantId/);
   assert.match(screens.inventoryCount, /loadError:\s*hubLoadError/);

@@ -134,6 +134,42 @@ test("inventory count separates hub load errors from mutation errors and preserv
   );
 });
 
+
+test("inventory detail preserves settings drafts on soft-refresh fail-closed", () => {
+  const source = readFileSync("app/inventory/[id].tsx", "utf8");
+  assert.match(source, /const \[hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId\]/);
+  assert.match(source, /const hubLoadError = hubLoadErrorRestaurantId === restaurant\?\.id/);
+  assert.match(source, /loadError:\s*hubLoadError/);
+  assert.match(source, /hasSuccessfullyLoadedRef/);
+  assert.match(source, /loadedItemIdRef/);
+  assert.match(source, /inFlightLoadRequestIdRef/);
+  assert.match(source, /mergeInventoryDetailSettingsDraft/);
+  assert.match(
+    source,
+    /const soft = hasSuccessfullyLoadedRef\.current && loadedItemIdRef\.current === itemId/
+  );
+  assert.match(
+    source,
+    /\/\/ Soft refresh must preserve operator-entered settings and ops drafts\.\s*if \(nextOutlook\)/
+  );
+  assert.match(
+    source,
+    /\/\/ Fail closed for display\/actions, but keep local drafts and prior outlook for retry\.\s*captureMiseError\(loadFailure/
+  );
+  assert.match(source, /if \(!soft\) \{\s*setOutlook\(null\);\s*setQueueEntries\(\[\]\);/);
+  assert.match(source, /hasSuccessfullyLoadedRef\.current = false/);
+  assert.match(source, /RetryNotice/);
+  assert.match(
+    source,
+    /\/\/ Soft refresh keeps local drafts; always show loading so the missing-item\s*\/\/ fallback cannot flash while readiness is invalidated/
+  );
+  assert.doesNotMatch(
+    source,
+    /useEffect\(\(\) => \{\s*void load\(\);\s*\}, \[id, load, restaurant\?\.id\]\)/,
+    "identity loads must not duplicate useFocusEffect planning reads"
+  );
+});
+
 test("restaurant-scoped hub actions stay non-editable until the hub is ready", () => {
   assert.equal(
     presentRestaurantScopedHubActionsEditable({

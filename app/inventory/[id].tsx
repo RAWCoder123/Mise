@@ -16,7 +16,7 @@ import { Card } from "../../components/ui/Card";
 import { OperationalHero } from "../../components/ui/OperationalHero";
 import { Screen } from "../../components/ui/Screen";
 import { FilterRow, type SegmentOption } from "../../components/ui/SegmentedControl";
-import { StatusNotice } from "../../components/ui/StatusNotice";
+import { RetryNotice, StatusNotice } from "../../components/ui/StatusNotice";
 import { colors, icon, iconStroke, inventoryStatusColors, radii } from "../../constants/theme";
 import { useLocale } from "../../contexts/LocaleContext";
 import { useMiseSession } from "../../contexts/MiseSessionContext";
@@ -73,11 +73,83 @@ import type {
   InventoryOutlookItem,
   StorageLocation
 } from "../../types/mise";
+import { captureMiseError } from "../../services/telemetry";
 import { statusTone } from "../../utils/inventory";
 
 function firstSearchParam(value: string | string[] | undefined): string | undefined {
   if (Array.isArray(value)) return value[0];
   return value;
+}
+
+type InventoryDetailSettingsDraft = {
+  parLevel: string;
+  reorderThreshold: string;
+  leadTimeDays: string;
+  minimumOrderQuantity: string;
+  shelfLifeDays: string;
+  safetyStock: string;
+};
+
+function emptyInventoryDetailSettingsDraft(): InventoryDetailSettingsDraft {
+  return {
+    parLevel: "",
+    reorderThreshold: "",
+    leadTimeDays: "",
+    minimumOrderQuantity: "",
+    shelfLifeDays: "",
+    safetyStock: ""
+  };
+}
+
+function formatInventoryDetailSettingsDraft(
+  item: InventoryItem,
+  formatNumber: ReturnType<typeof useLocale>["formatNumber"]
+): InventoryDetailSettingsDraft {
+  return {
+    parLevel: formatNumber(item.par_level, { maximumFractionDigits: 2, useGrouping: false }),
+    reorderThreshold: formatNumber(item.reorder_threshold, {
+      maximumFractionDigits: 2,
+      useGrouping: false
+    }),
+    leadTimeDays: formatNumber(item.lead_time_days ?? 0, {
+      maximumFractionDigits: 0,
+      useGrouping: false
+    }),
+    minimumOrderQuantity: formatNumber(item.minimum_order_quantity ?? 0, {
+      maximumFractionDigits: 2,
+      useGrouping: false
+    }),
+    shelfLifeDays: formatNumber(item.shelf_life_days ?? 0, {
+      maximumFractionDigits: 0,
+      useGrouping: false
+    }),
+    safetyStock: formatNumber(item.safety_stock ?? 0, {
+      maximumFractionDigits: 2,
+      useGrouping: false
+    })
+  };
+}
+
+function mergeInventoryDetailSettingsDraft(
+  current: InventoryDetailSettingsDraft,
+  baseline: InventoryDetailSettingsDraft,
+  next: InventoryDetailSettingsDraft
+): InventoryDetailSettingsDraft {
+  return {
+    parLevel: current.parLevel === baseline.parLevel ? next.parLevel : current.parLevel,
+    reorderThreshold:
+      current.reorderThreshold === baseline.reorderThreshold
+        ? next.reorderThreshold
+        : current.reorderThreshold,
+    leadTimeDays: current.leadTimeDays === baseline.leadTimeDays ? next.leadTimeDays : current.leadTimeDays,
+    minimumOrderQuantity:
+      current.minimumOrderQuantity === baseline.minimumOrderQuantity
+        ? next.minimumOrderQuantity
+        : current.minimumOrderQuantity,
+    shelfLifeDays:
+      current.shelfLifeDays === baseline.shelfLifeDays ? next.shelfLifeDays : current.shelfLifeDays,
+    safetyStock: current.safetyStock === baseline.safetyStock ? next.safetyStock : current.safetyStock
+  };
 }
 
 export default function InventoryDetailScreen() {
@@ -106,7 +178,7 @@ export default function InventoryDetailScreen() {
   const [stockoutReason, setStockoutReason] = useState<StockoutReasonCode | null>(null);
   const [parLevel, setParLevel] = useState("");
   const [reorderThreshold, setReorderThreshold] = useState("");
-const [leadTimeDays, setLeadTimeDays] = useState("");
+  const [leadTimeDays, setLeadTimeDays] = useState("");
   const [minimumOrderQuantity, setMinimumOrderQuantity] = useState("");
   const [shelfLifeDays, setShelfLifeDays] = useState("");
   const [safetyStock, setSafetyStock] = useState("");
@@ -118,7 +190,9 @@ const [leadTimeDays, setLeadTimeDays] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [messageIsError, setMessageIsError] = useState(false);
   const [loadedRestaurantId, setLoadedRestaurantId] = useState<string | null>(null);
-  const [hubLoadError, setHubLoadError] = useState(false);
+  // Restaurant-scoped so a retry never clears hub error before accepted success,
+  // and a switch never carries restaurant A's failure into restaurant B.
+  const [hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId] = useState<string | null>(null);
   const [storageLocations, setStorageLocations] = useState<StorageLocation[]>([]);
   const [locationBalances, setLocationBalances] = useState<InventoryLocationBalance[]>([]);
   const [fromStorageLocationId, setFromStorageLocationId] = useState("");
@@ -131,8 +205,30 @@ const [leadTimeDays, setLeadTimeDays] = useState("");
   const [addingLocation, setAddingLocation] = useState(false);
   const [operationStorageLocationId, setOperationStorageLocationId] = useState("");
   const requestIdRef = useRef(0);
+  const inFlightLoadRequestIdRef = useRef<number | null>(null);
+  const hasSuccessfullyLoadedRef = useRef(false);
+  const loadedItemIdRef = useRef<string | null>(null);
+  const settingsBaselineRef = useRef<InventoryDetailSettingsDraft>(emptyInventoryDetailSettingsDraft());
+  const settingsDraftRef = useRef<InventoryDetailSettingsDraft>(emptyInventoryDetailSettingsDraft());
   const activeRestaurantIdRef = useRef<string | null>(restaurant?.id ?? null);
   activeRestaurantIdRef.current = restaurant?.id ?? null;
+  settingsDraftRef.current = {
+    parLevel,
+    reorderThreshold,
+    leadTimeDays,
+    minimumOrderQuantity,
+    shelfLifeDays,
+    safetyStock
+  };
+
+  const applySettingsDraft = useCallback((draft: InventoryDetailSettingsDraft) => {
+    setParLevel(draft.parLevel);
+    setReorderThreshold(draft.reorderThreshold);
+    setLeadTimeDays(draft.leadTimeDays);
+    setMinimumOrderQuantity(draft.minimumOrderQuantity);
+    setShelfLifeDays(draft.shelfLifeDays);
+    setSafetyStock(draft.safetyStock);
+  }, []);
 
   const load = useCallback(async () => {
     if (!restaurant || !id) {
@@ -144,10 +240,19 @@ const [leadTimeDays, setLeadTimeDays] = useState("");
     const restaurantId = restaurant.id;
     const itemId = id;
     const requestId = ++requestIdRef.current;
+    inFlightLoadRequestIdRef.current = requestId;
+    const soft = hasSuccessfullyLoadedRef.current && loadedItemIdRef.current === itemId;
+    // Soft refresh keeps local drafts; always show loading so the missing-item
+    // fallback cannot flash while readiness is invalidated (Greptile P1).
     setLoading(true);
     setMessage(null);
     setMessageIsError(false);
-    setHubLoadError(false);
+    if (soft) {
+      // Invalidate readiness during soft refresh so mutations stay closed until proof returns.
+      setLoadedRestaurantId(null);
+    }
+    // Do not clear hubLoadErrorRestaurantId here: an in-flight retry must keep the hub
+    // unavailable until an accepted success lands (Greptile P1 soft-refresh fail-closed).
     try {
       const [nextOutlook, nextQueue, nextLocations, nextBalances] = await Promise.all([
         fetchInventoryItemOutlook(restaurantId, itemId),
@@ -182,63 +287,60 @@ const [leadTimeDays, setLeadTimeDays] = useState("");
           : main?.id ?? ""
       );
       setLoadedRestaurantId(restaurantId);
-      setHubLoadError(false);
+      setHubLoadErrorRestaurantId(null);
+      loadedItemIdRef.current = itemId;
+      hasSuccessfullyLoadedRef.current = true;
+      // Soft refresh must preserve operator-entered settings and ops drafts.
       if (nextOutlook) {
-        setParLevel(
-          formatNumber(nextOutlook.item.par_level, { maximumFractionDigits: 2, useGrouping: false })
-        );
-        setReorderThreshold(
-          formatNumber(nextOutlook.item.reorder_threshold, {
-            maximumFractionDigits: 2,
-            useGrouping: false
-          })
-        );
-setLeadTimeDays(
-          formatNumber(nextOutlook.item.lead_time_days ?? 0, {
-            maximumFractionDigits: 0,
-            useGrouping: false
-          })
-        );
-        setMinimumOrderQuantity(
-          formatNumber(nextOutlook.item.minimum_order_quantity ?? 0, {
-            maximumFractionDigits: 2,
-            useGrouping: false
-          })
-        );
-        setShelfLifeDays(
-          formatNumber(nextOutlook.item.shelf_life_days ?? 0, {
-            maximumFractionDigits: 0,
-            useGrouping: false
-          })
-        );
-        setSafetyStock(
-          formatNumber(nextOutlook.item.safety_stock ?? 0, {
-            maximumFractionDigits: 2,
-            useGrouping: false
-          })
-        );
-        setSettingErrors({});
+        const nextSettings = formatInventoryDetailSettingsDraft(nextOutlook.item, formatNumber);
+        if (soft) {
+          const merged = mergeInventoryDetailSettingsDraft(
+            settingsDraftRef.current,
+            settingsBaselineRef.current,
+            nextSettings
+          );
+          applySettingsDraft(merged);
+        } else {
+          applySettingsDraft(nextSettings);
+          setSettingErrors({});
+        }
+        settingsBaselineRef.current = nextSettings;
       }
-    } catch {
+    } catch (loadFailure) {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
-      setOutlook(null);
-      setQueueEntries([]);
-      setStorageLocations([]);
-      setLocationBalances([]);
-      setHubLoadError(true);
+      // Fail closed for display/actions, but keep local drafts and prior outlook for retry.
+      captureMiseError(loadFailure, {
+        flow: "inventory-detail",
+        operation: "load",
+        restaurant_id: restaurantId
+      });
+      setHubLoadErrorRestaurantId(restaurantId);
       setMessage(t("inventory.detail.loadError"));
       setMessageIsError(true);
+      if (!soft) {
+        setOutlook(null);
+        setQueueEntries([]);
+        setStorageLocations([]);
+        setLocationBalances([]);
+      }
     } finally {
       if (requestId === requestIdRef.current && activeRestaurantIdRef.current === restaurantId) {
+        if (inFlightLoadRequestIdRef.current === requestId) {
+          inFlightLoadRequestIdRef.current = null;
+        }
         setLoading(false);
       }
     }
-  }, [formatNumber, id, restaurant?.id, t]);
+  }, [applySettingsDraft, formatNumber, id, restaurant?.id, t]);
 
   useEffect(() => {
     requestIdRef.current += 1;
+    inFlightLoadRequestIdRef.current = null;
+    hasSuccessfullyLoadedRef.current = false;
+    loadedItemIdRef.current = null;
+    settingsBaselineRef.current = emptyInventoryDetailSettingsDraft();
     setLoadedRestaurantId(null);
-    setHubLoadError(false);
+    setHubLoadErrorRestaurantId(null);
     setOutlook(null);
     setQueueEntries([]);
     setStorageLocations([]);
@@ -251,17 +353,12 @@ setLeadTimeDays(
     setTransferErrors({});
     setSubmittingTransfer(false);
     setAddingLocation(false);
-    setOperation(initialOperation);
     setQuantityText("");
     setExpiresOnText("");
     setNoteText("");
     setWasteReason(null);
-    setParLevel("");
-    setReorderThreshold("");
-setLeadTimeDays("");
-    setMinimumOrderQuantity("");
-    setShelfLifeDays("");
-    setSafetyStock("");
+    setStockoutReason(null);
+    applySettingsDraft(emptyInventoryDetailSettingsDraft());
     setQuantityError(undefined);
     setSettingErrors({});
     setSavingSettings(false);
@@ -269,8 +366,18 @@ setLeadTimeDays("");
     setMessage(null);
     setMessageIsError(false);
     setLoading(Boolean(restaurant && id));
-    void load();
-  }, [id, initialOperation, load, restaurant?.id]);
+    // useFocusEffect owns loads so identity resets do not duplicate planning reads.
+  }, [applySettingsDraft, id, restaurant?.id]);
+
+  useEffect(() => {
+    setOperation(initialOperation);
+    setQuantityText("");
+    setExpiresOnText("");
+    setNoteText("");
+    setWasteReason(null);
+    setStockoutReason(null);
+    setQuantityError(undefined);
+  }, [initialOperation]);
 
   useFocusEffect(
     useCallback(() => {
@@ -278,6 +385,7 @@ setLeadTimeDays("");
     }, [load])
   );
 
+  const hubLoadError = hubLoadErrorRestaurantId === restaurant?.id;
   const hubLoadState = resolveRestaurantScopedHubLoadState({
     restaurantId: restaurant?.id,
     loadedRestaurantId,
@@ -700,6 +808,19 @@ lead_time_days: Math.floor(parseNumber(leadTimeDays) ?? 0),
         </ActionIcon>
       }
     >
+      {hubLoadError ? (
+        <RetryNotice
+          title={t("inventory.retry.title")}
+          message={t("inventory.detail.loadError")}
+          onRetry={() => {
+            if (loading || inFlightLoadRequestIdRef.current != null) return;
+            void load();
+          }}
+          retryLabel={t("common.retry")}
+          accessibilityLabel={t("inventory.retry.accessibility")}
+        />
+      ) : null}
+
       {item && status && prediction && localizedPrediction ? (
         <View style={styles.stack}>
           <OperationalHero
