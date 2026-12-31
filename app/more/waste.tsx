@@ -28,6 +28,7 @@ import type {
   WasteAnalysisTrend
 } from "../../services/domain/wasteAnalysis";
 import { wasteReasonMessageKey } from "../../services/domain/wasteReasonCodes";
+import { presentWasteRecoveryAction } from "../../services/presentation/wasteRecoveryPresentation";
 import type { InventoryItem } from "../../types/mise";
 import { captureMiseError } from "../../services/telemetry";
 
@@ -157,6 +158,9 @@ export default function WasteScreen() {
   );
 
   const visibleAnalysis = loadedRestaurantId === restaurant?.id ? analysis : null;
+  const recoveryAction = visibleAnalysis
+    ? presentWasteRecoveryAction(visibleAnalysis)
+    : null;
   const visiblePickerItems =
     pickerLoadedRestaurantId === restaurant?.id ? pickerItems : [];
   const rankedPickerItems = useMemo(
@@ -336,14 +340,32 @@ export default function WasteScreen() {
                   })}
                 </Text>
               ) : null}
-              <Button
-                title={t("waste.action.record")}
-                variant="secondary"
-                size="compact"
-                icon={<Plus size={icon.inline} color={colors.text} strokeWidth={iconStroke} />}
-                onPress={openRecordPicker}
-                style={styles.inlineAction}
-              />
+              {recoveryAction ? (
+                <Button
+                  title={t(recoveryAction.labelKey)}
+                  variant="secondary"
+                  size="compact"
+                  icon={
+                    recoveryAction.reason === "start_logging" ||
+                    recoveryAction.reason === "keep_logging" ? (
+                      <Plus size={icon.inline} color={colors.text} strokeWidth={iconStroke} />
+                    ) : undefined
+                  }
+                  onPress={() => {
+                    // Tip soft contested: logging stays in the waste hub picker.
+                    if (
+                      recoveryAction.reason === "start_logging" ||
+                      recoveryAction.reason === "keep_logging"
+                    ) {
+                      openRecordPicker();
+                      return;
+                    }
+                    router.push(recoveryAction.href as never);
+                  }}
+                  accessibilityLabel={t(recoveryAction.accessibilityLabelKey)}
+                  style={styles.inlineAction}
+                />
+              ) : null}
             </Card>
 
             {visibleAnalysis.eventCount > 0 ? (

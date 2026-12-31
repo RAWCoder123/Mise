@@ -57,7 +57,8 @@ export default function SetupScreen() {
     memberships,
     ready,
     restaurant,
-    signOut
+    signOut,
+    clearSessionAfterAccountDeletion
   } = useMiseSession();
   const isDemoSetup = canUseDemoMode && (!authUser || isDemoMode);
   const hasActiveMembership = memberships.some((membership) => membership.status === "active");
@@ -286,7 +287,14 @@ export default function SetupScreen() {
         setDeleteError(false);
         try {
           await deleteAccount(null);
-          await signOut();
+          try {
+            await clearSessionAfterAccountDeletion();
+          } catch (clearError) {
+            captureMiseError(clearError, {
+              flow: "setup",
+              operation: "clear_session_after_account_deletion_membershipless"
+            });
+          }
           router.replace("/login");
         } catch (error) {
           captureMiseError(error, { flow: "setup", operation: "delete_account_membershipless" });
