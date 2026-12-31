@@ -8,6 +8,7 @@ import {
   LeafyGreen,
   Milk,
   Package,
+  PackagePlus,
   Search,
   ShoppingCart,
   Trash2,
@@ -263,6 +264,14 @@ export default function InventoryScreen() {
       loading={loading}
       action={
         <View style={styles.headerActions}>
+          {canManageInventory ? (
+            <ActionIcon
+              accessibilityLabel={t("inventory.create.listAccessibility")}
+              onPress={() => router.push("/inventory/new")}
+            >
+              <PackagePlus size={icon.emphasis} color={colors.text} strokeWidth={iconStroke} />
+            </ActionIcon>
+          ) : null}
           <ActionIcon
             accessibilityLabel={t("inventory.search.accessibility")}
             onPress={() => {
