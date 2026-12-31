@@ -186,6 +186,53 @@ test("POS presentation state never crosses restaurant changes", () => {
   assert.match(pos, /hubPresentationReady \? <PosDepletionDiagnosticsCard \/> : null/);
 });
 
+test("Gmail soft-refresh load failures present unavailable status instead of false not-connected", () => {
+  const gmail = readFileSync("app/settings/gmail.tsx", "utf8");
+  const catalog = readFileSync("i18n/catalog.ts", "utf8");
+
+  assert.match(gmail, /hubUnavailable\s*=\s*hubLoadState === "error"/);
+  assert.match(gmail, /hubReady\s*\?\s*connection\s*:\s*null/);
+  assert.match(gmail, /hubUnavailable\s*\?\s*"unavailable"/);
+  assert.match(gmail, /hubLoadError\s*\?/);
+  assert.match(gmail, /actionLabel=\{t\("common\.retry"\)\}/);
+  assert.match(gmail, /actionAccessibilityLabel=\{t\("settings\.gmail\.error\.retryAccessibility"\)\}/);
+  assert.match(gmail, /onAction=\{\(\) => void load\(true\)\}/);
+  assert.match(gmail, /settings\.gmail\.status\.unavailable/);
+  assert.match(gmail, /settings\.gmail\.detail\.unavailable/);
+  assert.match(gmail, /captureMiseError\(loadError/);
+  assert.match(gmail, /presentRestaurantScopedHubActionsEditable/);
+  assert.doesNotMatch(
+    gmail,
+    /setNotice\(\{\s*tone: "danger",\s*title: t\("settings\.gmail\.error\.loadTitle"\)/
+  );
+
+  assert.match(catalog, /"settings\.gmail\.status\.unavailable"/);
+  assert.match(catalog, /"settings\.gmail\.detail\.unavailable"/);
+  assert.match(catalog, /"settings\.gmail\.error\.retryAccessibility"/);
+  assert.match(catalog, /Connect and disconnect stay locked/);
+});
+
+test("Gmail retry keeps status unavailable until fresh authority loads", () => {
+  const gmail = readFileSync("app/settings/gmail.tsx", "utf8");
+
+  assert.match(
+    gmail,
+    /const \[hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId\]/
+  );
+  assert.match(
+    gmail,
+    /const hubLoadError = Boolean\(restaurant && hubLoadErrorRestaurantId === restaurant\.id\)/
+  );
+  assert.match(
+    gmail,
+    /if \(showLoading\) setLoading\(true\);\s*\/\/ Do not clear the error[\s\S]{0,220}try \{\s*const nextConnection = await fetchEmailConnectionState\(restaurantId\);/
+  );
+  assert.match(
+    gmail,
+    /setLoadedRestaurantId\(restaurantId\);\s*setHubLoadErrorRestaurantId\(null\);/
+  );
+});
+
 test("Home gates one-tap recommendation approve on fail-closed pilot readiness", () => {
   const home = readFileSync("app/(tabs)/home.tsx", "utf8");
   assert.match(home, /fetchPilotReadiness\(restaurantId\)/);
