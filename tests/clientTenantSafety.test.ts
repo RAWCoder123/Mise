@@ -65,6 +65,11 @@ test("operational screens reject late requests and render only active-restaurant
   assert.match(screens.purchaseLineEntry, /presentRestaurantScopedHubActionsEditable/);
   assert.match(screens.purchaseLineCorrection, /hubReady\s*\?\s*history\s*:\s*\[\]/);
   assert.match(screens.purchaseLineCorrection, /presentRestaurantScopedHubActionsEditable/);
+  assert.match(screens.pos, /hubPresentationReady\s*\?\s*integration\s*:\s*null/);
+  assert.match(screens.pos, /hubUnavailable/);
+  assert.match(screens.pos, /pos\.hero\.unavailable/);
+  assert.match(screens.pos, /actionLabel=\{t\("common\.retry"\)\}/);
+  assert.match(screens.pos, /captureMiseError\(loadError/);
   assert.match(screens.pos, /visibleIntegration/);
   assert.match(screens.pos, /presentRestaurantScopedHubActionsEditable/);
   assert.match(screens.createTask, /presentRestaurantScopedHubActionsEditable/);
