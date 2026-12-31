@@ -27,7 +27,8 @@ const HUB_CONSUMER_FILES = [
   "app/more/log-delivery.tsx",
   "app/more/purchase-line-entry.tsx",
   "app/more/purchase-line-correction.tsx",
-  "app/more/create-task.tsx"
+  "app/more/create-task.tsx",
+  "app/more/inventory-adjust.tsx"
 ];
 
 test("restaurant-scoped hub load state fails closed on soft-refresh errors", () => {

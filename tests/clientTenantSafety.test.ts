@@ -27,7 +27,8 @@ test("operational screens reject late requests and render only active-restaurant
     logDelivery: source("app/more/log-delivery.tsx"),
     purchaseLineEntry: source("app/more/purchase-line-entry.tsx"),
     purchaseLineCorrection: source("app/more/purchase-line-correction.tsx"),
-    createTask: source("app/more/create-task.tsx")
+    createTask: source("app/more/create-task.tsx"),
+    inventoryAdjust: source("app/more/inventory-adjust.tsx")
   };
 
   for (const [name, screen] of Object.entries(screens)) {
@@ -130,6 +131,8 @@ test("operational screens reject late requests and render only active-restaurant
   assert.match(screens.pos, /visibleIntegration/);
   assert.match(screens.pos, /presentRestaurantScopedHubActionsEditable/);
   assert.match(screens.createTask, /presentRestaurantScopedHubActionsEditable/);
+  assert.match(screens.inventoryAdjust, /hubReady\s*\?\s*items\s*:\s*\[\]/);
+  assert.match(screens.inventoryAdjust, /presentRestaurantScopedHubActionsEditable/);
   assert.match(screens.settings, /!restaurantActionsEditable/);
   assert.match(
     source("services/presentation/hubLoadState.ts"),
