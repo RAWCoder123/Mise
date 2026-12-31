@@ -85,6 +85,55 @@ export function summarizeCountSessionProgress(
   };
 }
 
+export type InventoryCountDraftMaps = {
+  counts: Record<string, string>;
+  notes: Record<string, string>;
+};
+
+type CountDraftLine = Pick<InventoryCountLine, "inventory_item_id" | "counted_quantity" | "note">;
+
+/** Seed local count/note drafts from authoritative session lines (replace mode). */
+export function seedInventoryCountDraftMaps(lines: readonly CountDraftLine[]): InventoryCountDraftMaps {
+  return {
+    counts: Object.fromEntries(
+      lines.map((line) => [
+        line.inventory_item_id,
+        line.counted_quantity == null ? "" : String(line.counted_quantity)
+      ])
+    ),
+    notes: Object.fromEntries(lines.map((line) => [line.inventory_item_id, line.note ?? ""]))
+  };
+}
+
+/**
+ * Soft-refresh merge: preserve only operator-edited drafts (values that differ from
+ * the last seeded baseline). Untouched fields adopt the refreshed server values.
+ * Soft-refresh load failures must preserve `previous` entirely instead of calling this.
+ */
+export function mergeInventoryCountDraftMaps(
+  previous: InventoryCountDraftMaps,
+  baseline: InventoryCountDraftMaps,
+  lines: readonly CountDraftLine[]
+): InventoryCountDraftMaps {
+  const seeded = seedInventoryCountDraftMaps(lines);
+  const counts: Record<string, string> = {};
+  const notes: Record<string, string> = {};
+  for (const line of lines) {
+    const id = line.inventory_item_id;
+    const countEdited =
+      Object.prototype.hasOwnProperty.call(previous.counts, id) &&
+      Object.prototype.hasOwnProperty.call(baseline.counts, id) &&
+      previous.counts[id] !== baseline.counts[id];
+    const noteEdited =
+      Object.prototype.hasOwnProperty.call(previous.notes, id) &&
+      Object.prototype.hasOwnProperty.call(baseline.notes, id) &&
+      previous.notes[id] !== baseline.notes[id];
+    counts[id] = countEdited ? previous.counts[id]! : seeded.counts[id]!;
+    notes[id] = noteEdited ? previous.notes[id]! : seeded.notes[id]!;
+  }
+  return { counts, notes };
+}
+
 export function planCountSessionApprovals(input: {
   inventoryItems: readonly InventoryItem[];
   lines: readonly InventoryCountLine[];

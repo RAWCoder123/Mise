@@ -20,6 +20,7 @@ const HUB_CONSUMER_FILES = [
   "app/settings/autonomy.tsx",
   "app/settings/pos.tsx",
   "app/inventory/[id].tsx",
+  "app/inventory/count.tsx",
   "app/orders/[id].tsx",
   "app/more/restaurant-memory.tsx",
   "app/more/pos-depletion.tsx",
@@ -107,6 +108,29 @@ test("inventory stock browser does not claim empty matches after soft-refresh er
   assert.match(
     inventory,
     /hubUnavailable \? \([\s\S]*emptyMatches\.unavailable[\s\S]*\) : hubReady \? \([\s\S]*emptyMatches\.title/
+  );
+});
+
+test("inventory count separates hub load errors from mutation errors and preserves edited drafts", () => {
+  const source = readFileSync("app/inventory/count.tsx", "utf8");
+  assert.match(source, /const \[hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId\]/);
+  assert.match(source, /const hubLoadError = hubLoadErrorRestaurantId === restaurant\?\.id/);
+  assert.match(source, /loadError:\s*hubLoadError/);
+  assert.match(source, /visibleDetail\s*=\s*hubReady\s*\?\s*detail\s*:\s*null/);
+  assert.match(source, /approveEditable/);
+  assert.match(source, /mergeInventoryCountDraftMaps/);
+  assert.match(source, /seedInventoryCountDraftMaps/);
+  assert.match(source, /hasSuccessfullyLoadedRef/);
+  assert.match(source, /inFlightLoadRequestIdRef/);
+  assert.match(source, /claimMutationReadiness/);
+  assert.match(
+    source,
+    /\/\/ Fail closed for display\/actions, but keep local drafts and prior detail for retry\.\s*captureMiseError\(loadFailure/
+  );
+  assert.doesNotMatch(
+    source,
+    /loadError:\s*Boolean\(error\)/,
+    "mutation errors must not lock the inventory count hub as a load failure"
   );
 });
 
