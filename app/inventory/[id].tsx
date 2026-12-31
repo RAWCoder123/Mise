@@ -24,7 +24,10 @@ import { localizeInventoryPrediction } from "../../i18n/inventoryPresentation";
 import type { MessageKey } from "../../i18n/catalog";
 import type { InventoryOutboxEntry } from "../../services/domain/inventoryOutbox";
 import { inventoryEventReasonMessageKey } from "../../services/domain/inventoryEventTransport";
-import { checkDecreasingInventoryFitsOnHand } from "../../services/domain/inventoryOnHandGuard";
+import {
+  checkDecreasingInventoryFitsOnHand,
+  checkIncreasingInventoryFitsOnHand
+} from "../../services/domain/inventoryOnHandGuard";
 import {
   addInventoryItemToOrder,
   createStorageLocation,
@@ -659,6 +662,39 @@ export default function InventoryDetailScreen() {
         setMessage(
           t("inventory.ops.insufficientOnHand", {
             available: formatNumber(availablePurchase, { maximumFractionDigits: 2 }),
+            unit: item.unit
+          })
+        );
+        setMessageIsError(true);
+        return;
+      }
+    }
+    if (
+      operation === "receipt" &&
+      typeof conversion === "number" &&
+      Number.isFinite(conversion) &&
+      conversion > 0 &&
+      quantity !== null
+    ) {
+      // Tip ops collect purchase/native units; convert to canonical before the
+      // hosted-projection mirror so native_event_quantity matches the ledger path.
+      const onHandCheck = checkIncreasingInventoryFitsOnHand({
+        currentNativeQuantity: item.current_quantity,
+        canonicalQuantityPerUnit: conversion,
+        increaseCanonicalQuantity: quantity * conversion
+      });
+      if (!onHandCheck.ok && onHandCheck.reason === "exceeds_on_hand_ceiling") {
+        const remainingPurchase =
+          (onHandCheck.remainingCanonicalCapacity ?? 0) / conversion;
+        setQuantityError(
+          t("inventory.ops.quantityExceedsOnHandCeiling", {
+            remaining: formatNumber(remainingPurchase, { maximumFractionDigits: 2 }),
+            unit: item.unit
+          })
+        );
+        setMessage(
+          t("inventory.ops.exceedsOnHandCeiling", {
+            remaining: formatNumber(remainingPurchase, { maximumFractionDigits: 2 }),
             unit: item.unit
           })
         );
@@ -1847,6 +1883,9 @@ function describeFlushResult(
     }
     if (rejectedReasons.has("future_dated_count") || rejectedReasons.has("future_dated_event")) {
       return t("inventory.ops.result.futureDated");
+    }
+    if (rejectedReasons.has("exceeds_on_hand_ceiling")) {
+      return t("inventory.ops.result.exceedsOnHandCeiling");
     }
     if (rejectedReasons.has("insufficient_on_hand")) {
       return t("inventory.ops.result.insufficientOnHand");

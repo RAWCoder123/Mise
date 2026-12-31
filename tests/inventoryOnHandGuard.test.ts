@@ -3,7 +3,10 @@ import test from "node:test";
 
 import {
   checkDecreasingInventoryFitsOnHand,
-  decreasingInventoryExceedsOnHand
+  checkIncreasingInventoryFitsOnHand,
+  decreasingInventoryExceedsOnHand,
+  increasingInventoryExceedsOnHandCeiling,
+  onHandLimitRejectionReason
 } from "../services/domain/inventoryOnHandGuard";
 
 test("accepts waste or usage that leaves non-negative native on-hand", () => {
@@ -49,11 +52,53 @@ test("rejects a decrease that would drive projected on-hand below zero", () => {
   );
 });
 
-test("fails closed on unverified conversion or non-finite inputs", () => {
-  const invalidConversion = checkDecreasingInventoryFitsOnHand({
+test("accepts a receipt that stays at or under the native on-hand ceiling", () => {
+  const result = checkIncreasingInventoryFitsOnHand({
+    currentNativeQuantity: 999_999,
+    canonicalQuantityPerUnit: 1000,
+    increaseCanonicalQuantity: 1000
+  });
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.projectedNativeQuantity, 1_000_000);
+    assert.equal(result.remainingCanonicalCapacity, 1000);
+  }
+  assert.equal(
+    increasingInventoryExceedsOnHandCeiling({
+      currentNativeQuantity: 999_999,
+      canonicalQuantityPerUnit: 1000,
+      increaseCanonicalQuantity: 1000
+    }),
+    false
+  );
+});
+
+test("rejects a receipt that would push projected on-hand above the ceiling", () => {
+  const result = checkIncreasingInventoryFitsOnHand({
+    currentNativeQuantity: 999_999.5,
+    canonicalQuantityPerUnit: 1000,
+    increaseCanonicalQuantity: 1000
+  });
+  assert.equal(result.ok, false);
+  if (!result.ok) {
+    assert.equal(result.reason, "exceeds_on_hand_ceiling");
+    assert.equal(result.remainingCanonicalCapacity, 500);
+  }
+  assert.equal(
+    increasingInventoryExceedsOnHandCeiling({
+      currentNativeQuantity: 999_999.5,
+      canonicalQuantityPerUnit: 1000,
+      increaseCanonicalQuantity: 1000
+    }),
+    true
+  );
+});
+
+test("fails closed on unverified conversion or non-finite inputs for both directions", () => {
+  const invalidConversion = checkIncreasingInventoryFitsOnHand({
     currentNativeQuantity: 2,
     canonicalQuantityPerUnit: 0,
-    decreaseCanonicalQuantity: 1
+    increaseCanonicalQuantity: 1
   });
   assert.equal(invalidConversion.ok, false);
 
@@ -65,16 +110,16 @@ test("fails closed on unverified conversion or non-finite inputs", () => {
   assert.equal(invalidCurrent.ok, false);
   if (!invalidCurrent.ok) assert.equal(invalidCurrent.reason, "invalid_quantity");
 
-  const invalidDecrease = checkDecreasingInventoryFitsOnHand({
+  const invalidIncrease = checkIncreasingInventoryFitsOnHand({
     currentNativeQuantity: 2,
     canonicalQuantityPerUnit: 1000,
-    decreaseCanonicalQuantity: -1
+    increaseCanonicalQuantity: -1
   });
-  assert.equal(invalidDecrease.ok, false);
-  if (!invalidDecrease.ok) assert.equal(invalidDecrease.reason, "invalid_quantity");
+  assert.equal(invalidIncrease.ok, false);
+  if (!invalidIncrease.ok) assert.equal(invalidIncrease.reason, "invalid_quantity");
 });
 
-test("exact on-hand exhaustion remains accepted", () => {
+test("exact on-hand exhaustion remains accepted for decreases", () => {
   const result = checkDecreasingInventoryFitsOnHand({
     currentNativeQuantity: 2.2,
     canonicalQuantityPerUnit: 453.59237,
@@ -84,4 +129,13 @@ test("exact on-hand exhaustion remains accepted", () => {
   if (result.ok) {
     assert.ok(Math.abs(result.projectedNativeQuantity) < 1e-9);
   }
+});
+
+test("hosted on-hand limit reason distinguishes floor-bound versus ceiling-bound event types", () => {
+  assert.equal(onHandLimitRejectionReason("waste"), "insufficient_on_hand");
+  assert.equal(onHandLimitRejectionReason("usage"), "insufficient_on_hand");
+  assert.equal(onHandLimitRejectionReason("receipt"), "exceeds_on_hand_ceiling");
+  assert.equal(onHandLimitRejectionReason("count"), "exceeds_on_hand_ceiling");
+  assert.equal(onHandLimitRejectionReason("adjustment"), "on_hand_out_of_limits");
+  assert.equal(onHandLimitRejectionReason(undefined), "on_hand_out_of_limits");
 });

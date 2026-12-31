@@ -5,6 +5,7 @@ import type {
   InventoryEventType
 } from "./inventoryLedger";
 import { acceptInventoryEvent } from "./inventoryLedger";
+import { onHandLimitRejectionReason } from "./inventoryOnHandGuard";
 
 const eventTypes = new Set<InventoryEventType>([
   "receipt",
@@ -66,9 +67,13 @@ export function normalizeInventoryEventRecord(value: unknown): InventoryEvent {
  * Only deterministic database rejections become terminal outbox results.
  * Authentication, authorization, connectivity, and unknown server errors
  * return null so the caller can surface or retry them.
+ *
+ * Hosted projection uses one 22023 on-hand message for both floor and ceiling.
+ * Pass `eventType` so receipt overflow is not labeled as insufficient stock.
  */
 export function inventoryEventRejectionFromRpcError(
-  error: unknown
+  error: unknown,
+  options?: { eventType?: InventoryEventType | null }
 ): InventoryEventAcceptance | null {
   const record = isRecord(error) ? error : {};
   const code = typeof record.code === "string" ? record.code : "";
@@ -95,7 +100,7 @@ export function inventoryEventRejectionFromRpcError(
   if (code === "22023") {
     return {
       status: "rejected",
-      reason: rejectionReason(message)
+      reason: rejectionReason(message, options?.eventType)
     };
   }
   return null;
@@ -210,7 +215,7 @@ function normalizeMetadata(value: unknown): Readonly<Record<string, unknown>> {
   return Object.freeze({ ...value });
 }
 
-function rejectionReason(message: string) {
+function rejectionReason(message: string, eventType?: InventoryEventType | null) {
   // Match ahead of the generic "quantity" / zero-quantity branches — the hosted
   // message names on-hand zeroing without using the phrase "zero quantity".
   if (message.includes("already zero") || message.includes("stockout would not change")) {
@@ -433,10 +438,10 @@ function rejectionReason(message: string) {
   if (message.includes("quantity scale")) return "invalid_quantity_scale";
   if (message.includes("quantity")) return "invalid_quantity";
   // Hosted projection: "Inventory event would move on-hand outside supported limits".
-  // Soft-seq from #383: this message has no "quantity" substring, so it can sit
-  // after tip magnitude/scale/generic quantity pins and still settle as terminal
-  // insufficient_on_hand. Receipt ceiling differentiation lands with #387.
-  if (message.includes("on-hand")) return "insufficient_on_hand";
+  // Soft-seq from #383/#387: this message has no "quantity" substring, so it can
+  // sit after tip magnitude/scale/generic quantity pins and still settle as a
+  // terminal outbox reason. Event type distinguishes floor vs ceiling.
+  if (message.includes("on-hand")) return onHandLimitRejectionReason(eventType);
   if (message.includes("event type")) return "unsupported_event_type";
   // Match before the generic "evidence" substring so unsupported correction
   // sources settle as terminal outbox reasons instead of incomplete_evidence.
@@ -454,6 +459,8 @@ export const INVENTORY_EVENT_REASON_MESSAGE_KEYS = {
   future_dated_count: "inventory.ops.queue.reasonCode.future_dated_count",
   future_dated_event: "inventory.ops.queue.reasonCode.future_dated_event",
   insufficient_on_hand: "inventory.ops.queue.reasonCode.insufficient_on_hand",
+  exceeds_on_hand_ceiling: "inventory.ops.queue.reasonCode.exceeds_on_hand_ceiling",
+  on_hand_out_of_limits: "inventory.ops.queue.reasonCode.on_hand_out_of_limits",
   invalid_canonical_unit: "inventory.ops.queue.reasonCode.invalid_canonical_unit",
   invalid_quantity: "inventory.ops.queue.reasonCode.invalid_quantity",
   unsupported_event_type: "inventory.ops.queue.reasonCode.unsupported_event_type",

@@ -1053,7 +1053,7 @@ export function createLocalDemoRepository(): MiseRepository {
                   ? item.current_quantity
                 : item.current_quantity + nativeQuantity;
       // Terminal projection failures must settle as rejected — throwing here would
-      // make the device outbox treat a known invalid decrease as a network retry.
+      // make the device outbox treat a known invalid move as a network retry.
       if (
         !Number.isFinite(projectedQuantity) ||
         projectedQuantity < 0 ||
@@ -1064,7 +1064,9 @@ export function createLocalDemoRepository(): MiseRepository {
           reason:
             Number.isFinite(projectedQuantity) && projectedQuantity < 0
               ? "insufficient_on_hand"
-              : "invalid_inventory_event"
+              : Number.isFinite(projectedQuantity) && projectedQuantity > 1_000_000
+                ? "exceeds_on_hand_ceiling"
+                : "invalid_inventory_event"
         };
       }
 

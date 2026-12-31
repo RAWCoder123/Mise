@@ -1367,7 +1367,9 @@ export function createSupabaseRepository(): MiseRepository {
         inventoryEventRpcArguments(prepared)
       );
       if (error) {
-        const terminal = inventoryEventRejectionFromRpcError(error);
+        const terminal = inventoryEventRejectionFromRpcError(error, {
+          eventType: prepared.eventType
+        });
         if (terminal) return terminal;
         throwRepositoryError(error, prepared.restaurantId);
       }
