@@ -104,7 +104,9 @@ export default function OrdersScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<StatusNoticeTone>("neutral");
   const [messageRestaurantId, setMessageRestaurantId] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // Restaurant-scoped so a retry never clears hub error before accepted success,
+  // and a switch never carries restaurant A's failure into restaurant B.
+  const [hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const recommendationLocksRef = useRef(new Set<string>());
@@ -135,10 +137,11 @@ export default function OrdersScreen() {
       const restaurantId = restaurant.id;
       const requestId = ++requestIdRef.current;
       if (showLoading || loadedRestaurantRef.current !== restaurantId) setLoading(true);
-      setLoadError(null);
       // Soft refresh keeps hub rows visible, but must invalidate readiness immediately.
       // Otherwise approve can race on a prior canRecommend window before the replacement
       // readiness resolves (fail-open against the pilot gate).
+      // Do not clear hubLoadErrorRestaurantId here: an in-flight retry must keep the hub
+      // unavailable until an accepted success lands (Greptile P1 soft-refresh fail-closed).
       if (!showLoading && loadedRestaurantRef.current === restaurantId) {
         setPilotReadiness(null);
         setReadinessLoadError(false);
@@ -196,9 +199,15 @@ export default function OrdersScreen() {
           return next;
         });
         loadedRestaurantRef.current = restaurantId;
-      } catch {
+        setHubLoadErrorRestaurantId(null);
+      } catch (loadFailure) {
         if (requestId === requestIdRef.current && activeRestaurantIdRef.current === restaurantId) {
-          setLoadError(t("orders.error.load"));
+          captureMiseError(loadFailure, {
+            flow: "orders",
+            operation: "load",
+            restaurant_id: restaurantId
+          });
+          setHubLoadErrorRestaurantId(restaurantId);
           // Fail closed: never leave a prior restaurant's readiness visible after a load failure.
           setPilotReadiness(null);
           setReadinessLoadError(true);
@@ -207,7 +216,7 @@ export default function OrdersScreen() {
         if (requestId === requestIdRef.current && activeRestaurantIdRef.current === restaurantId) setLoading(false);
       }
     },
-    [formatNumber, restaurant?.id, t]
+    [formatNumber, restaurant?.id]
   );
 
   useEffect(() => {
@@ -231,7 +240,7 @@ export default function OrdersScreen() {
     setMessage(null);
     setMessageTone("neutral");
     setMessageRestaurantId(null);
-    setLoadError(null);
+    setHubLoadErrorRestaurantId(null);
     setLane("drafts");
   }, [restaurant?.id]);
 
@@ -267,12 +276,14 @@ export default function OrdersScreen() {
     return () => clearTimeout(timeout);
   }, [undoAction?.id]);
 
+  const hubLoadError = hubLoadErrorRestaurantId === restaurant?.id;
   const hubLoadState = resolveRestaurantScopedHubLoadState({
     restaurantId: restaurant?.id,
     loadedRestaurantId: loadedRestaurantRef.current,
-    loadError: Boolean(loadError)
+    loadError: hubLoadError
   });
   const hubReady = hubLoadState === "ready";
+  const hubUnavailable = hubLoadState === "error";
   const actionsEditable = presentRestaurantScopedHubActionsEditable({
     allowed: canManage,
     hubReady
@@ -285,6 +296,8 @@ export default function OrdersScreen() {
     spendTrend.basis === "invoice_lines"
       ? "orders.spend.subtitle.invoice"
       : "orders.spend.subtitle.estimated";
+  // Soft-refresh errors must not render last-known Gmail as authority, and must
+  // not fall through null → "not_connected" (false Link Gmail CTA).
   const visibleEmailConnection = hubReady ? emailConnection : null;
   const visiblePurchaseDecisionPatterns = hubReady ? purchaseDecisionPatterns : [];
   const readinessGate = hubReady
@@ -428,25 +441,31 @@ export default function OrdersScreen() {
       visibleRecommendations.length
     ]
   );
-  const gmailStatus = visibleEmailConnection?.status ?? "not_connected";
+  const gmailStatus = hubUnavailable
+    ? "unavailable"
+    : (visibleEmailConnection?.status ?? "not_connected");
   const gmailIsConnected = gmailStatus === "connected";
   const gmailNeedsAttention = gmailStatus === "needs_reauth" || gmailStatus === "restricted";
-  const gmailTitle = usingLocalDemo
-    ? t("orders.gmail.demo.title")
-    : gmailIsConnected
-      ? t("orders.gmail.connected.title")
-      : gmailStatus === "needs_reauth"
-        ? t("orders.gmail.reauth.title")
-        : t("orders.gmail.ready.title");
-  const gmailBody = usingLocalDemo
-    ? t("orders.gmail.demo.body")
-    : gmailIsConnected
-      ? t("orders.gmail.connected.body", {
-          sender: visibleEmailConnection?.sender_email ?? t("orders.gmail.connected.fallbackSender")
-        })
-      : canConnectGmail
-        ? t("orders.gmail.connect.body")
-        : t("orders.gmail.readOnly.body");
+  const gmailTitle = hubUnavailable
+    ? t("orders.gmail.unavailable.title")
+    : usingLocalDemo
+      ? t("orders.gmail.demo.title")
+      : gmailIsConnected
+        ? t("orders.gmail.connected.title")
+        : gmailStatus === "needs_reauth"
+          ? t("orders.gmail.reauth.title")
+          : t("orders.gmail.ready.title");
+  const gmailBody = hubUnavailable
+    ? t("orders.gmail.unavailable.body")
+    : usingLocalDemo
+      ? t("orders.gmail.demo.body")
+      : gmailIsConnected
+        ? t("orders.gmail.connected.body", {
+            sender: visibleEmailConnection?.sender_email ?? t("orders.gmail.connected.fallbackSender")
+          })
+        : canConnectGmail
+          ? t("orders.gmail.connect.body")
+          : t("orders.gmail.readOnly.body");
   const gmailActionTitle = usingLocalDemo
     ? t("orders.gmail.action.viewSetup")
     : gmailIsConnected
@@ -454,6 +473,7 @@ export default function OrdersScreen() {
       : gmailStatus === "needs_reauth"
         ? t("orders.gmail.action.reconnect")
         : t("orders.gmail.action.link");
+  const showGmailAction = canConnectGmail && !hubUnavailable;
 
   function setRecommendationBusy(
     recommendationId: string,
@@ -676,10 +696,10 @@ export default function OrdersScreen() {
           style={styles.tabs}
         />
 
-        {loadError ? (
+        {hubLoadError ? (
           <RetryNotice
             title={t("orders.retry.title")}
-            message={loadError}
+            message={t("orders.error.load")}
             accessibilityLabel={t("orders.retry.accessibility")}
             onRetry={() => void load(true)}
           />
@@ -715,7 +735,7 @@ export default function OrdersScreen() {
         <MotionView key={lane} distance={4} duration={220} style={styles.laneContent}>
           {lane === "drafts" ? (
             <>
-              {draftOrders.length === 0 ? (
+              {hubUnavailable ? null : draftOrders.length === 0 ? (
                 <EmptyState
                   compact
                   title={t("orders.empty.drafts.title")}
@@ -735,7 +755,7 @@ export default function OrdersScreen() {
                 ))
               )}
 
-              {visibleRecommendations.length > 0 ? (
+              {!hubUnavailable && visibleRecommendations.length > 0 ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t("orders.review.ctaAction")}
@@ -768,20 +788,31 @@ export default function OrdersScreen() {
                       style={[
                         styles.mailIcon,
                         gmailIsConnected && styles.mailIconConnected,
-                        gmailNeedsAttention && styles.mailIconAttention
+                        gmailNeedsAttention && styles.mailIconAttention,
+                        hubUnavailable && styles.mailIconUnavailable
                       ]}
                     >
                       <Mail
                         size={icon.row}
-                        color={gmailIsConnected ? colors.success : gmailNeedsAttention ? colors.caution : colors.muted}
+                        color={
+                          hubUnavailable
+                            ? colors.danger
+                            : gmailIsConnected
+                              ? colors.success
+                              : gmailNeedsAttention
+                                ? colors.caution
+                                : colors.muted
+                        }
                         strokeWidth={iconStroke}
                       />
                     </View>
                     <View style={styles.emailCopy}>
                       <Text style={styles.emailTitle}>{gmailTitle}</Text>
-                      <Text style={styles.emailBody} numberOfLines={1}>{gmailBody}</Text>
+                      <Text style={styles.emailBody} numberOfLines={hubUnavailable ? 2 : 1}>
+                        {gmailBody}
+                      </Text>
                     </View>
-                    {canConnectGmail ? (
+                    {showGmailAction ? (
                       <Button
                         title={gmailActionTitle}
                         variant="secondary"
@@ -801,7 +832,7 @@ export default function OrdersScreen() {
           ) : null}
 
           {lane === "review" ? (
-            visibleRecommendations.length === 0 ? (
+            hubUnavailable ? null : visibleRecommendations.length === 0 ? (
               <EmptyState
                 compact
                 title={t("orders.review.empty.title")}
@@ -902,7 +933,7 @@ export default function OrdersScreen() {
                   />
                 </SectionSurface>
               ) : null}
-              {sentOrders.length === 0 ? (
+              {hubUnavailable ? null : sentOrders.length === 0 ? (
                 <EmptyState
                   compact
                   title={t("orders.empty.sent.title")}
@@ -925,7 +956,7 @@ export default function OrdersScreen() {
           ) : null}
 
           {lane === "history" ? (
-            completedOrders.length === 0 ? (
+            hubUnavailable ? null : completedOrders.length === 0 ? (
               <EmptyState
                 compact
                 title={t("orders.empty.history.title")}
@@ -1108,6 +1139,9 @@ const styles = StyleSheet.create({
   },
   mailIconAttention: {
     backgroundColor: colors.cautionSoft
+  },
+  mailIconUnavailable: {
+    backgroundColor: colors.dangerSoft
   },
   emailCopy: {
     flex: 1,

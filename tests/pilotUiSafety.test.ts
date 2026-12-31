@@ -272,6 +272,60 @@ test("Orders soft reload invalidates pilot readiness before replacement data arr
   assert.match(orders, /if \(!readinessGate\.canOneTapRecommend\)/);
 });
 
+test("Orders hub soft-refresh errors do not claim Gmail is disconnected", () => {
+  const orders = readFileSync("app/(tabs)/orders.tsx", "utf8");
+  const catalog = readFileSync("i18n/catalog.ts", "utf8");
+
+  assert.match(orders, /const hubUnavailable = hubLoadState === "error"/);
+  assert.match(orders, /hubUnavailable\s*\?\s*"unavailable"/);
+  assert.match(orders, /orders\.gmail\.unavailable\.title/);
+  assert.match(orders, /orders\.gmail\.unavailable\.body/);
+  assert.match(orders, /showGmailAction = canConnectGmail && !hubUnavailable/);
+  assert.match(orders, /hubUnavailable \? null : draftOrders\.length === 0/);
+  assert.match(orders, /hubUnavailable \? null : visibleRecommendations\.length === 0/);
+  assert.match(orders, /hubUnavailable \? null : sentOrders\.length === 0/);
+  assert.match(orders, /hubUnavailable \? null : completedOrders\.length === 0/);
+  assert.match(orders, /captureMiseError\(loadFailure/);
+  // Soft contested: tip pilot readiness soft-refresh invalidation stays intact.
+  assert.match(
+    orders,
+    /if \(!showLoading && loadedRestaurantRef\.current === restaurantId\) \{\s*setPilotReadiness\(null\);\s*setReadinessLoadError\(false\);\s*\}/
+  );
+  assert.match(orders, /OrdersPilotReadinessNotice/);
+  assert.match(catalog, /"orders\.gmail\.unavailable\.title": "Gmail status unavailable"/);
+  assert.match(catalog, /"orders\.gmail\.unavailable\.body":/);
+  assert.equal((catalog.match(/"orders\.gmail\.unavailable\.title":/g) || []).length, 3);
+  assert.equal((catalog.match(/"orders\.gmail\.unavailable\.body":/g) || []).length, 3);
+});
+
+test("Orders hub retry keeps Gmail unavailable until fresh authority loads", () => {
+  const orders = readFileSync("app/(tabs)/orders.tsx", "utf8");
+
+  assert.match(
+    orders,
+    /const \[hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId\]/
+  );
+  assert.match(
+    orders,
+    /const hubLoadError = hubLoadErrorRestaurantId === restaurant\?\.id;/,
+    "Retry must not carry a previous restaurant's error into the first switch render"
+  );
+  assert.match(
+    orders,
+    /await Promise\.all\(\[[\s\S]*fetchEmailConnectionState\(restaurantId\)[\s\S]*\]\);\s*if \(requestId !== requestIdRef\.current \|\| activeRestaurantIdRef\.current !== restaurantId\) return;[\s\S]*setHubLoadErrorRestaurantId\(null\);[\s\S]*\} catch \(loadFailure\)/,
+    "only an accepted success clears the error"
+  );
+  assert.equal(
+    orders
+      .match(
+        /const load = useCallback\(\s*async \(showLoading = false\) => \{[\s\S]*?\},\s*\[formatNumber, restaurant\?\.id\]\s*\);/
+      )?.[0]
+      ?.match(/setHubLoadErrorRestaurantId\(null\)/g)?.length,
+    1,
+    "an in-flight retry must not clear the error while retained authority makes the hub ready"
+  );
+});
+
 test("Settings hub soft-refresh errors do not claim Gmail is disconnected or suppliers are zero", () => {
   const settings = readFileSync("app/(tabs)/settings.tsx", "utf8");
   const catalog = readFileSync("i18n/catalog.ts", "utf8");
