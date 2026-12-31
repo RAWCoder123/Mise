@@ -126,11 +126,22 @@ const DIRECT_UNITS: Readonly<
   "fl oz": { multiplier: 29.5735295625, unit: "ml" },
   "fluid ounce": { multiplier: 29.5735295625, unit: "ml" },
   "fluid ounces": { multiplier: 29.5735295625, unit: "ml" },
+  // Cambridge/Oxford-labeled cupful amount spellings (same US cup factor).
+  cupful: { multiplier: 236.5882365, unit: "ml" },
+  cupfuls: { multiplier: 236.5882365, unit: "ml" },
+  cupsful: { multiplier: 236.5882365, unit: "ml" },
   each: { multiplier: 1, unit: "each" },
   ea: { multiplier: 1, unit: "each" },
   count: { multiplier: 1, unit: "each" },
   unit: { multiplier: 1, unit: "each" }
 };
+
+/** Cambridge/Oxford-labeled cupful spellings that normalize onto the US cup → ml standard. */
+export const CUPFUL_ALIAS_STANDARD_UNITS = [
+  "cupful",
+  "cupfuls",
+  "cupsful"
+] as const;
 
 const PACK_UNITS = new Set(["case", "cases", "pack", "packs", "portion", "portions"]);
 
@@ -347,8 +358,15 @@ function percentage(value: number, total: number) {
   return total > 0 ? Math.round((value / total) * 10_000) / 100 : 0;
 }
 
+function asciiLowerCLocale(value: string) {
+  // Only A-Z, matching `lower(... collate "C")` / MISE-005D. Never use
+  // toLowerCase or toLocaleLowerCase — those follow Unicode locale rules and
+  // diverge from the SQL helpers under Turkish and similar ctypes.
+  return value.replace(/[A-Z]/g, (character) => character.toLowerCase());
+}
+
 function normalizeUnit(value: string) {
-  return value.trim().toLocaleLowerCase().replace(/\./g, "").replace(/\s+/g, " ");
+  return asciiLowerCLocale(value.trim()).replace(/\./g, "").replace(/\s+/g, " ");
 }
 
 function failedQuantity(blocker: MappingBlocker): OperationalQuantityResult {

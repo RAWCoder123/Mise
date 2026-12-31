@@ -10,6 +10,7 @@ import {
   Package,
   Search,
   ShoppingCart,
+  Trash2,
   Wheat
 } from "lucide-react-native";
 import { StyleSheet, Text, TextInput, View } from "react-native";
@@ -35,6 +36,7 @@ import { useLocale } from "../../contexts/LocaleContext";
 import { useMiseSession } from "../../contexts/MiseSessionContext";
 import { localizeInventoryPrediction } from "../../i18n/inventoryPresentation";
 import type { InventoryOutboxEntry } from "../../services/domain/inventoryOutbox";
+import { buildInventoryOnHandValuation } from "../../services/domain/inventoryValuation";
 import {
   fetchInventoryOutlookItems,
   fetchOpenInventoryCountSession,
@@ -42,15 +44,27 @@ import {
   summarizeInventoryOutlooks
 } from "../../services/miseService";
 import { resolveRestaurantScopedHubLoadState } from "../../services/presentation/hubLoadState";
-import { canDraftInventoryCount } from "../../services/tenantAccess";
+import {
+  presentInventoryHealthBodyWithValuation,
+  presentInventoryOnHandValuationLine
+} from "../../services/presentation/inventoryValuationPresentation";
+import { captureMiseError } from "../../services/telemetry";
+import {
+  canDraftInventoryCount,
+  canManageRestaurantData,
+  canRecordInventoryWaste
+} from "../../services/tenantAccess";
 import type { InventoryItem, InventoryOutlookItem, InventoryStatus } from "../../types/mise";
 
 type InventoryFilter = "All" | "At risk" | "Watch" | "Good";
 
 export default function InventoryScreen() {
-  const { formatNumber, t } = useLocale();
+  const { formatCurrency, formatNumber, t } = useLocale();
   const { restaurant, memberships } = useMiseSession();
   const canDraftCount = canDraftInventoryCount(memberships, restaurant?.id ?? "");
+  const canManageInventory = canManageRestaurantData(memberships, restaurant?.id ?? "");
+  const canRecordWaste = canRecordInventoryWaste(memberships, restaurant?.id ?? "");
+  const showStaffWasteTip = canRecordWaste && !canManageInventory;
   const [outlooks, setOutlooks] = useState<InventoryOutlookItem[]>([]);
   const [queueEntries, setQueueEntries] = useState<InventoryOutboxEntry[]>([]);
   const [openCountSessionId, setOpenCountSessionId] = useState<string | null>(null);
@@ -58,7 +72,9 @@ export default function InventoryScreen() {
   const [filter, setFilter] = useState<InventoryFilter>("All");
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  // Restaurant-scoped so a retry never clears hub error before accepted success,
+  // and a switch never carries restaurant A's failure into restaurant B.
+  const [hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId] = useState<string | null>(null);
   const [loadedRestaurantId, setLoadedRestaurantId] = useState<string | null>(null);
   const requestIdRef = useRef(0);
   const activeRestaurantIdRef = useRef<string | null>(restaurant?.id ?? null);
@@ -68,13 +84,13 @@ export default function InventoryScreen() {
   useEffect(() => {
     requestIdRef.current += 1;
     setLoadedRestaurantId(null);
+    setHubLoadErrorRestaurantId(null);
     setOutlooks([]);
     setQueueEntries([]);
     setOpenCountSessionId(null);
     setQuery("");
     setFilter("All");
     setSearchExpanded(false);
-    setError(false);
     setLoading(Boolean(restaurant));
   }, [restaurant?.id]);
 
@@ -87,7 +103,9 @@ export default function InventoryScreen() {
     const restaurantId = restaurant.id;
     const requestId = ++requestIdRef.current;
     setLoading(true);
-    setError(false);
+    // Do not clear hubLoadErrorRestaurantId here: an in-flight retry must keep the hub
+    // unavailable until an accepted success lands (Greptile P1 soft-refresh fail-closed).
+    // Search/filter drafts stay intact across soft-refresh; restaurant switch clears them.
     try {
       const [nextOutlooks, nextQueue, openSession] = await Promise.all([
         fetchInventoryOutlookItems(restaurantId),
@@ -99,9 +117,15 @@ export default function InventoryScreen() {
       setQueueEntries(nextQueue);
       setOpenCountSessionId(openSession?.session.id ?? null);
       setLoadedRestaurantId(restaurantId);
-    } catch {
+      setHubLoadErrorRestaurantId(null);
+    } catch (loadFailure) {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
-      setError(true);
+      captureMiseError(loadFailure, {
+        flow: "inventory",
+        operation: "load",
+        restaurant_id: restaurantId
+      });
+      setHubLoadErrorRestaurantId(restaurantId);
     } finally {
       if (requestId === requestIdRef.current && activeRestaurantIdRef.current === restaurantId) setLoading(false);
     }
@@ -113,12 +137,16 @@ export default function InventoryScreen() {
     }, [load])
   );
 
+  const hubLoadError = hubLoadErrorRestaurantId === restaurant?.id;
   const hubLoadState = resolveRestaurantScopedHubLoadState({
     restaurantId: restaurant?.id,
     loadedRestaurantId,
-    loadError: error
+    loadError: hubLoadError
   });
   const hubReady = hubLoadState === "ready";
+  // Soft-refresh errors must not claim "no inventory matches" from a cleared
+  // outlook list while RetryNotice is already showing.
+  const hubUnavailable = hubLoadState === "error";
   const visibleOutlooks = hubReady ? outlooks : [];
   const visibleQueue = hubReady ? queueEntries : [];
 
@@ -161,7 +189,7 @@ export default function InventoryScreen() {
     wellStocked: t("inventory.health.wellStocked"),
     empty: t("inventory.health.empty")
   };
-  const healthBody = reorderCount > 0
+  const riskBody = reorderCount > 0
     ? t(reorderCount === 1 ? "inventory.health.risk.one" : "inventory.health.risk.other", {
         count: formatNumber(reorderCount)
       })
@@ -170,12 +198,35 @@ export default function InventoryScreen() {
           count: formatNumber(healthCounts.watch)
         })
       : t("inventory.health.clear");
-  const healthAccessibilityLabel = buildInventoryHealthAccessibilityLabel({
-    counts: healthCounts,
-    labels: healthLabels,
-    formatCount: (value) => formatNumber(value),
-    formatPercentage: (value) => formatNumber(value / 100, { style: "percent", maximumFractionDigits: 0 })
+  const valuation = restaurant
+    ? buildInventoryOnHandValuation({
+        restaurantId: restaurant.id,
+        items: visibleOutlooks.map(({ item }) => item)
+      })
+    : null;
+  const valuationLine = valuation
+    ? presentInventoryOnHandValuationLine({
+        valuation,
+        formatCurrency: (value) => formatCurrency(value, { maximumFractionDigits: 0 }),
+        formatNumber: (value) => formatNumber(value),
+        t
+      })
+    : null;
+  const healthBody = presentInventoryHealthBodyWithValuation({
+    riskBody,
+    valuationLine
   });
+  const healthAccessibilityLabel = [
+    buildInventoryHealthAccessibilityLabel({
+      counts: healthCounts,
+      labels: healthLabels,
+      formatCount: (value) => formatNumber(value),
+      formatPercentage: (value) => formatNumber(value / 100, { style: "percent", maximumFractionDigits: 0 })
+    }),
+    valuationLine
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const filtered = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -231,7 +282,7 @@ export default function InventoryScreen() {
       }
     >
       <View style={styles.stack}>
-        {error ? (
+        {hubUnavailable ? (
           <RetryNotice
             title={t("inventory.retry.title")}
             message={t("inventory.loadError")}
@@ -261,6 +312,26 @@ export default function InventoryScreen() {
           body={healthBody}
           accessibilityLabel={healthAccessibilityLabel}
         />
+        ) : null}
+
+        {showStaffWasteTip && hubReady ? (
+          <View style={styles.countSection}>
+            <SectionHeader
+              title={t("inventory.waste.cardTitle")}
+              subtitle={t("inventory.waste.cardSubtitle")}
+            />
+            <Button
+              title={t("inventory.waste.findItemAction")}
+              onPress={() => {
+                setSearchExpanded(true);
+                setTimeout(() => searchInputRef.current?.focus(), 0);
+              }}
+              variant="secondary"
+              size="compact"
+              accessibilityLabel={t("inventory.waste.findItemAccessibility")}
+              icon={<Trash2 size={16} color={colors.text} strokeWidth={iconStroke} />}
+            />
+          </View>
         ) : null}
 
         <InventoryGroup
@@ -322,11 +393,20 @@ export default function InventoryScreen() {
             </View>
           </View>
           {filtered.length === 0 ? (
-            <View style={styles.emptyList}>
-              <Package size={icon.emphasis} color={colors.faint} strokeWidth={iconStroke} />
-              <Text style={styles.emptyListTitle}>{t("inventory.emptyMatches.title")}</Text>
-            </View>
-          ) : (
+            hubUnavailable ? (
+              <View style={styles.emptyList}>
+                <Package size={icon.emphasis} color={colors.faint} strokeWidth={iconStroke} />
+                <Text style={styles.emptyListTitle}>{t("inventory.emptyMatches.unavailable.title")}</Text>
+                <Text style={styles.emptyListBody}>{t("inventory.emptyMatches.unavailable.body")}</Text>
+              </View>
+            ) : hubReady ? (
+              <View style={styles.emptyList}>
+                <Package size={icon.emphasis} color={colors.faint} strokeWidth={iconStroke} />
+                <Text style={styles.emptyListTitle}>{t("inventory.emptyMatches.title")}</Text>
+                <Text style={styles.emptyListBody}>{t("inventory.emptyMatches.body")}</Text>
+              </View>
+            ) : null
+          ) : hubReady ? (
             <RowGroup>
               {filtered.map((outlook) => (
                 <InventoryListRow
@@ -336,7 +416,7 @@ export default function InventoryScreen() {
                 />
               ))}
             </RowGroup>
-          )}
+          ) : null}
         </View> : null}
 
         {showStockBrowser && hubReady && (canDraftCount || openCountSessionId) ? (
@@ -569,4 +649,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 20
   },
+  emptyListBody: {
+    color: colors.muted,
+    fontFamily: typography.families.body,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: "center"
+  }
 });
