@@ -72,7 +72,8 @@ test("production mode does not expose demo credentials or demo access", () => {
   const productionConfig = {
     appEnv: "production" as const,
     enableDemoMode: true,
-    termsUrl: null
+    termsUrl: null,
+    privacyUrl: null
   };
   const credentials = getInitialLoginCredentials(productionConfig);
 
@@ -135,6 +136,33 @@ test("terms URL accepts HTTPS only and fails closed otherwise", () => {
       delete process.env.EXPO_PUBLIC_TERMS_URL;
     } else {
       process.env.EXPO_PUBLIC_TERMS_URL = previous;
+    }
+  }
+});
+
+test("privacy URL accepts HTTPS only and fails closed otherwise", () => {
+  const previous = process.env.EXPO_PUBLIC_PRIVACY_URL;
+
+  try {
+    process.env.EXPO_PUBLIC_PRIVACY_URL = "https://getmise.app/privacy";
+    assert.equal(readPublicAppConfig().privacyUrl, "https://getmise.app/privacy");
+
+    process.env.EXPO_PUBLIC_PRIVACY_URL = "http://getmise.app/privacy";
+    assert.equal(readPublicAppConfig().privacyUrl, null);
+
+    process.env.EXPO_PUBLIC_PRIVACY_URL = "ftp://getmise.app/privacy";
+    assert.equal(readPublicAppConfig().privacyUrl, null);
+
+    process.env.EXPO_PUBLIC_PRIVACY_URL = "not-a-url";
+    assert.equal(readPublicAppConfig().privacyUrl, null);
+
+    delete process.env.EXPO_PUBLIC_PRIVACY_URL;
+    assert.equal(readPublicAppConfig().privacyUrl, null);
+  } finally {
+    if (previous === undefined) {
+      delete process.env.EXPO_PUBLIC_PRIVACY_URL;
+    } else {
+      process.env.EXPO_PUBLIC_PRIVACY_URL = previous;
     }
   }
 });

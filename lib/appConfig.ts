@@ -7,6 +7,8 @@ export interface PublicAppConfig {
   enableDemoMode: boolean;
   /** HTTPS-only Terms of Service URL. Null when unset or non-HTTPS. */
   termsUrl: string | null;
+  /** HTTPS-only Privacy Policy URL. Null when unset or non-HTTPS. */
+  privacyUrl: string | null;
 }
 
 function normalizeAppEnv(value: string | undefined): PublicAppEnv {
@@ -45,7 +47,8 @@ export function readPublicAppConfig(): PublicAppConfig {
   return {
     appEnv,
     enableDemoMode: demoModeValue === undefined ? appEnv !== "production" : parseBoolean(demoModeValue),
-    termsUrl: normalizeOptionalHttpsUrl(process.env.EXPO_PUBLIC_TERMS_URL)
+    termsUrl: normalizeOptionalHttpsUrl(process.env.EXPO_PUBLIC_TERMS_URL),
+    privacyUrl: normalizeOptionalHttpsUrl(process.env.EXPO_PUBLIC_PRIVACY_URL)
   };
 }
 
