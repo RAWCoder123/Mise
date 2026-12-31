@@ -6,9 +6,15 @@ import type {
   InventoryEventAcceptance,
   InventoryEventInput
 } from "../domain/inventoryLedger";
+import {
+  resolveOperatorPurchaseUnitQuantity,
+  type OperatorPurchaseUnitItem
+} from "../domain/inventoryOperatorQuantity";
 import { createId } from "../domain/miseDomain";
 import {
+  requireInventoryAdjustment,
   requireInventoryOperation,
+  type InventoryAdjustmentClientInput,
   type InventoryOperationClientInput
 } from "../miseValidation";
 import { deviceInventoryOutboxRepository } from "../repositories/deviceInventoryOutboxRepository";
@@ -46,6 +52,81 @@ export function queueInventoryOperation(input: InventoryOperationClientInput) {
       clientEventId,
       idempotencyKey: `inventory:${clientEventId}`
     }
+  });
+}
+
+/**
+ * Queues a manager inventory adjustment. Uses the dedicated signed-quantity
+ * validator so ordinary count/receipt/waste paths stay non-negative-only.
+ */
+export function queueInventoryAdjustment(input: InventoryAdjustmentClientInput) {
+  const clientEventId = createId("inventory_event");
+  const event = requireInventoryAdjustment(input);
+  return queueInventoryEventForSubmission({
+    outboxId: createId("inventory_outbox"),
+    event: {
+      ...event,
+      clientEventId,
+      idempotencyKey: `inventory:${clientEventId}`
+    }
+  });
+}
+
+/**
+ * Queue a receipt/waste/stockout where the operator typed purchase-unit
+ * quantities matching `item.unit`. Converts to canonical ledger quantity and
+ * stamps purchase-unit evidence on the event metadata.
+ *
+ * Physical counts stay on audited count-session approval; this path does not
+ * accept `count` event types.
+ */
+export function queueInventoryPurchaseUnitOperation(input: {
+  restaurantId: string;
+  inventoryItemId: string;
+  eventType: "receipt" | "waste" | "stockout";
+  purchaseQuantity: number;
+  item: OperatorPurchaseUnitItem;
+  effectiveAt: string;
+  note?: string;
+  sourceReference?: string;
+  reasonCode?: string;
+  storageLocationId?: string;
+  /** Optional lot use-by date (YYYY-MM-DD). Receipts only. */
+  expiresOn?: string;
+}) {
+  if (input.eventType === "stockout") {
+    return queueInventoryOperation({
+      restaurantId: input.restaurantId,
+      inventoryItemId: input.inventoryItemId,
+      eventType: "stockout",
+      quantity: 0,
+      canonicalUnit: input.item.canonical_unit,
+      effectiveAt: input.effectiveAt,
+      note: input.note,
+      sourceReference: input.sourceReference,
+      reasonCode: input.reasonCode
+    });
+  }
+
+  const conversion = resolveOperatorPurchaseUnitQuantity({
+    purchaseQuantity: input.purchaseQuantity,
+    item: input.item
+  });
+  return queueInventoryOperation({
+    restaurantId: input.restaurantId,
+    inventoryItemId: input.inventoryItemId,
+    eventType: input.eventType,
+    quantity: conversion.canonicalQuantity,
+    canonicalUnit: conversion.canonicalUnit,
+    effectiveAt: input.effectiveAt,
+    note: input.note,
+    sourceReference: input.sourceReference,
+    reasonCode: input.reasonCode,
+    storageLocationId: input.storageLocationId,
+    expiresOn: input.expiresOn,
+    purchaseUnitQuantity: conversion.purchaseQuantity,
+    purchaseUnit: conversion.purchaseUnit,
+    canonicalQuantityPerUnit: conversion.canonicalQuantityPerUnit
   });
 }
 

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildPilotReadiness } from "../services/domain/pilotReadiness";
+import {
+  assertPilotCanRecommend,
+  buildPilotReadiness,
+  isPilotReadinessRpcBlockedError,
+  PilotReadinessBlockedError
+} from "../services/domain/pilotReadiness";
 import type { InventoryEvent } from "../services/domain/inventoryLedger";
 import type {
   InventoryItem,
@@ -18,7 +23,8 @@ const now = "2026-08-14T12:00:00.000Z";
 const integration: PosIntegration = {
   id: "pos-1", restaurant_id: restaurantId, provider: "square", status: "connected",
   external_location_id: "location-1", last_sync_at: "2026-08-14T11:00:00.000Z",
-  sync_cursor: null, settings: {}, created_at: now, updated_at: now
+  sync_cursor: null, planning_sync_status: "fresh", planning_synced_at: "2026-08-14T11:00:00.000Z",
+  planning_sync_error_code: null, settings: {}, created_at: now, updated_at: now
 };
 const inventory: InventoryItem = {
   id: "inventory-1", restaurant_id: restaurantId, item_name: "Chicken", category: "Protein",
@@ -122,4 +128,25 @@ test("pilot readiness rejects cross-restaurant evidence", () => {
     }),
     /restaurant scope validation/i
   );
+});
+
+test("assertPilotCanRecommend fails closed when recommendation areas are incomplete", () => {
+  const readiness = buildPilotReadiness({ ...readyInput(), countEvents: [] });
+  assert.throws(
+    () => assertPilotCanRecommend(readiness),
+    (error: unknown) =>
+      error instanceof PilotReadinessBlockedError &&
+      error.message.length > 0 &&
+      error.readiness.canRecommend === false
+  );
+});
+
+test("isPilotReadinessRpcBlockedError detects the hosted SQL gate message", () => {
+  assert.equal(
+    isPilotReadinessRpcBlockedError(
+      new Error("Pilot readiness is incomplete for purchase recommendations.")
+    ),
+    true
+  );
+  assert.equal(isPilotReadinessRpcBlockedError(new Error("Recommendation not found")), false);
 });
