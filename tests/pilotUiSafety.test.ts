@@ -326,6 +326,62 @@ test("Orders hub retry keeps Gmail unavailable until fresh authority loads", () 
   );
 });
 
+test("Insights soft-refresh failures do not claim empty learning or missing sales", () => {
+  const insights = readFileSync("app/(tabs)/insights.tsx", "utf8");
+  const catalog = readFileSync("i18n/catalog.ts", "utf8");
+
+  assert.match(insights, /const hubUnavailable = hubLoadState === "error"/);
+  assert.match(insights, /captureMiseError\(loadFailure/);
+  assert.match(insights, /insights\.summary\.unavailable/);
+  assert.match(insights, /insights\.summary\.unavailableBody/);
+  assert.match(insights, /insights\.nextStep\.unavailable/);
+  assert.match(insights, /hubUnavailable \? null : \(/);
+  assert.match(insights, /unavailable=\{hubUnavailable\}/);
+  assert.match(insights, /insights\.trend\.unavailable\.title/);
+  assert.match(insights, /insights\.analytics\.unavailable\.title/);
+  assert.ok(
+    insights.indexOf("hubUnavailable ? null : (") < insights.indexOf('insights.brief.emptyLearning.title'),
+    "empty-learning copy must remain behind the hubUnavailable gate"
+  );
+
+  assert.match(catalog, /"insights\.summary\.unavailable":/);
+  assert.match(catalog, /"insights\.summary\.unavailableBody":/);
+  assert.match(catalog, /"insights\.nextStep\.unavailable":/);
+  assert.match(catalog, /"insights\.trend\.unavailable\.title":/);
+  assert.match(catalog, /"insights\.analytics\.unavailable\.title":/);
+  assert.equal((catalog.match(/"insights\.summary\.unavailable":/g) || []).length, 3);
+  assert.equal((catalog.match(/"insights\.trend\.unavailable\.title":/g) || []).length, 3);
+  assert.equal((catalog.match(/"insights\.analytics\.unavailable\.title":/g) || []).length, 3);
+});
+
+test("Insights hub retry keeps status unavailable until fresh authority loads", () => {
+  const insights = readFileSync("app/(tabs)/insights.tsx", "utf8");
+
+  assert.match(
+    insights,
+    /const \[hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId\]/
+  );
+  assert.match(
+    insights,
+    /const hubLoadError = hubLoadErrorRestaurantId === restaurant\?\.id;/,
+    "Retry must not carry a previous restaurant's error into the first switch render"
+  );
+  assert.match(
+    insights,
+    /await Promise\.all\(\[[\s\S]*fetchInsights\(restaurantId\)[\s\S]*\]\);\s*if \(requestId !== requestIdRef\.current \|\| activeRestaurantIdRef\.current !== restaurantId\) return;[\s\S]*setHubLoadErrorRestaurantId\(null\);[\s\S]*\} catch \(loadFailure\)/,
+    "only an accepted success clears the error"
+  );
+  assert.equal(
+    insights
+      .match(
+        /const load = useCallback\(async \(\) => \{[\s\S]*?\}, \[restaurant\?\.id\]\);/
+      )?.[0]
+      ?.match(/setHubLoadErrorRestaurantId\(null\)/g)?.length,
+    1,
+    "an in-flight retry must not clear the error while retained authority makes the hub ready"
+  );
+});
+
 test("Settings hub soft-refresh errors do not claim Gmail is disconnected or suppliers are zero", () => {
   const settings = readFileSync("app/(tabs)/settings.tsx", "utf8");
   const catalog = readFileSync("i18n/catalog.ts", "utf8");
