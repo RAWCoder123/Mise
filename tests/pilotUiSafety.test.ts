@@ -221,15 +221,23 @@ test("Gmail retry keeps status unavailable until fresh authority loads", () => {
   );
   assert.match(
     gmail,
-    /const hubLoadError = Boolean\(restaurant && hubLoadErrorRestaurantId === restaurant\.id\)/
+    /const hubLoadError = hubLoadErrorRestaurantId === restaurant\?\.id;/,
+    "Retry must not carry a previous restaurant's error into the first switch render"
   );
   assert.match(
     gmail,
-    /if \(showLoading\) setLoading\(true\);\s*\/\/ Do not clear the error[\s\S]{0,220}try \{\s*const nextConnection = await fetchEmailConnectionState\(restaurantId\);/
+    /if \(showLoading\) setLoading\(true\);\s*try \{\s*const nextConnection = await fetchEmailConnectionState\(restaurantId\);/
   );
   assert.match(
     gmail,
-    /setLoadedRestaurantId\(restaurantId\);\s*setHubLoadErrorRestaurantId\(null\);/
+    /await fetchEmailConnectionState\(restaurantId\);\s*if \(requestId !== requestIdRef\.current \|\| activeRestaurantIdRef\.current !== restaurantId\) return;[\s\S]*setConnection\(nextConnection\);[\s\S]*setHubLoadErrorRestaurantId\(null\);[\s\S]*\} catch \(loadError\)/,
+    "only an accepted success clears the error"
+  );
+  assert.equal(
+    gmail.match(/const load = useCallback\([\s\S]*?\}, \[restaurant\?\.id\]\);/)?.[0]
+      ?.match(/setHubLoadErrorRestaurantId\(null\)/g)?.length,
+    1,
+    "an in-flight retry must not clear the error while retained authority makes the hub ready"
   );
 });
 
