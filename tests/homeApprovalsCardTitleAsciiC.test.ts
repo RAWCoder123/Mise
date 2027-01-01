@@ -55,7 +55,7 @@ test("MISE-005WO pins Home ApprovalsSection card.title to ASCII C", () => {
   assert.match(catalogSource, /"home\.approvals\.cardTitle\.none": "需要批准"/);
 
   // Soft-seq tip adaptation: recommendedAction is now pinned by stacked
-  // MISE-005YB; leave whyItMatters as raw pass-through (#1135).
+  // MISE-005YB; whyItMatters is pinned by stacked MISE-005YC.
   assert.match(homeSource, /normalizeHomeApprovalsRecommendedAction\(/);
   assert.match(
     homeSource,
@@ -65,8 +65,11 @@ test("MISE-005WO pins Home ApprovalsSection card.title to ASCII C", () => {
     homeSource,
     /<Text style=\{styles\.cardBody\}>\{card\.recommendedAction\}<\/Text>/
   );
-  assert.match(homeSource, /\{card\.whyItMatters\}/);
-  assert.doesNotMatch(homeSource, /normalizeHomeApprovalsWhyItMatters/);
+  assert.match(homeSource, /normalizeHomeApprovalsWhyItMatters\(/);
+  assert.match(
+    homeSource,
+    /whyItMatters\s*\|\|\s*t\("home\.approvals\.whyItMatters\.none"\)/
+  );
 
   // Leave Home greeting restaurant.name alone on tip (open #1044).
   assert.match(

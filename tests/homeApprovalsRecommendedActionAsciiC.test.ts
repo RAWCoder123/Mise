@@ -56,15 +56,18 @@ test("MISE-005YB pins Home ApprovalsSection card.recommendedAction to ASCII C", 
   assert.match(catalogSource, /"home\.approvals\.recommendedAction\.none": "查看建议操作"/);
 
   // Soft-seq tip adaptation: tip #1972 already owns card.title ASCII C, so
-  // preserve that path rather than requiring raw {card.title}. Leave
-  // whyItMatters as raw pass-through on this tip (#1135).
+  // preserve that path rather than requiring raw {card.title}. Soft-seq tip
+  // #1974 owns whyItMatters ASCII C beside recommendedAction.
   assert.match(homeSource, /normalizeHomeApprovalsCardTitle\(/);
   assert.match(
     homeSource,
     /normalizeHomeApprovalsCardTitle\(card\.title\)\s*\|\|\s*\n?\s*t\("home\.approvals\.cardTitle\.none"\)/
   );
-  assert.match(homeSource, /\{card\.whyItMatters\}/);
-  assert.doesNotMatch(homeSource, /normalizeHomeApprovalsWhyItMatters/);
+  assert.match(homeSource, /normalizeHomeApprovalsWhyItMatters\(/);
+  assert.match(
+    homeSource,
+    /whyItMatters\s*\|\|\s*t\("home\.approvals\.whyItMatters\.none"\)/
+  );
 
   // Leave Home greeting restaurant.name alone on tip (open #1044).
   assert.match(

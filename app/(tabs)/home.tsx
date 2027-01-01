@@ -41,6 +41,7 @@ import {
 import { normalizeHomeApprovalsApproveButtonTitle } from "../../services/domain/presentationHomeApprovalsApproveButtonTitleIdentity";
 import { normalizeHomeApprovalsCardTitle } from "../../services/domain/presentationHomeApprovalsCardTitleIdentity";
 import { normalizeHomeApprovalsRecommendedAction } from "../../services/domain/presentationHomeApprovalsRecommendedActionIdentity";
+import { normalizeHomeApprovalsWhyItMatters } from "../../services/domain/presentationHomeApprovalsWhyItMattersIdentity";
 import {
   classifyOperationalTodayTaskTiming,
   type OperationalTodayTask,
@@ -558,9 +559,12 @@ function ApprovalsSection({
           // through to home.approvals.recommendedAction.none without inventing
           // clean action copy from NBSP/em-space padding, and without letting
           // Unicode-only space or empty string render a blank-looking cardBody.
-          // Leave whyItMatters (#1135) and StatusNotice approval titles (#1011)
-          // alone. Preserve tip pilot-readiness one-tap gate, reviewSetup
-          // copy, and purchase-authority recovery CTAs.
+          // MISE-005YC: pin Home ApprovalsSection card.whyItMatters to ASCII C.
+          // Soft-null empty / Unicode-padded / unsafe why copy so metaLine falls
+          // through to home.approvals.whyItMatters.none without inventing clean
+          // reason equality via Unicode String#trim. Leave StatusNotice approval
+          // titles (#1011) alone. Preserve tip pilot-readiness one-tap gate,
+          // reviewSetup copy, and purchase-authority recovery CTAs.
           const approveButtonTitle =
             normalizeHomeApprovalsApproveButtonTitle(card.title) ||
             t("home.approvals.approveAccessibility.title.none");
@@ -569,13 +573,16 @@ function ApprovalsSection({
             t("home.approvals.cardTitle.none");
           const recommendedAction =
             normalizeHomeApprovalsRecommendedAction(card.recommendedAction);
+          const whyItMatters = normalizeHomeApprovalsWhyItMatters(card.whyItMatters);
           return (
             <View key={card.id} style={styles.briefCard}>
               <Text style={styles.cardTitle}>{cardTitle}</Text>
               <Text style={styles.cardBody}>
                 {recommendedAction || t("home.approvals.recommendedAction.none")}
               </Text>
-              <Text style={styles.metaLine}>{t("home.approvals.why")}: {card.whyItMatters}</Text>
+              <Text style={styles.metaLine}>
+                {t("home.approvals.why")}: {whyItMatters || t("home.approvals.whyItMatters.none")}
+              </Text>
               {reviewSetup ? (
                 <Text style={styles.metaLine}>{t("home.approvals.readinessBlockedHint")}</Text>
               ) : null}
