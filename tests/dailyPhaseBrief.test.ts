@@ -115,6 +115,103 @@ test("phase brief identity and operating-date mismatches fail closed", () => {
   );
 });
 
+test("daily phase briefs fail closed on Unicode-padded or invalid restaurant timezones", () => {
+  // Em-space padding stays truthy through the emptiness gate. Without Intl
+  // validation, hourInTimeZone would silently fall back to UTC and invent
+  // pre_service (UTC hour 13) instead of morning (America/New_York hour 9).
+  const evidence = fixtures();
+  const padded = `\u2003${evidence.operatingPlan.restaurantTimeZone}\u2003`;
+  assert.equal(padded.trim(), evidence.operatingPlan.restaurantTimeZone);
+  const inventingNow = new Date("2026-08-03T13:00:00.000Z");
+
+  assert.throws(
+    () =>
+      buildDailyPhaseBriefs({
+        restaurantId,
+        ...evidence,
+        operatingPlan: { ...evidence.operatingPlan, restaurantTimeZone: padded },
+        dailyReport: {
+          ...evidence.dailyReport,
+          day: { ...evidence.dailyReport.day, restaurantTimeZone: padded }
+        },
+        now: inventingNow
+      }),
+    /valid restaurant timezone/i
+  );
+  assert.throws(
+    () =>
+      buildDailyPhaseBriefs({
+        restaurantId,
+        ...evidence,
+        operatingPlan: { ...evidence.operatingPlan, restaurantTimeZone: "\u2003" },
+        dailyReport: {
+          ...evidence.dailyReport,
+          day: { ...evidence.dailyReport.day, restaurantTimeZone: "\u2003" }
+        },
+        now: inventingNow
+      }),
+    /timezone/i
+  );
+  assert.throws(
+    () =>
+      buildDailyPhaseBriefs({
+        restaurantId,
+        ...evidence,
+        operatingPlan: {
+          ...evidence.operatingPlan,
+          restaurantTimeZone: "Not/A_Real_Zone"
+        },
+        dailyReport: {
+          ...evidence.dailyReport,
+          day: { ...evidence.dailyReport.day, restaurantTimeZone: "Not/A_Real_Zone" }
+        },
+        now: inventingNow
+      }),
+    /valid restaurant timezone/i
+  );
+
+  const valid = buildDailyPhaseBriefs({
+    restaurantId,
+    ...evidence,
+    now: inventingNow
+  });
+  assert.equal(valid.activePhase, "morning");
+  assert.equal(valid.restaurantTimeZone, "America/New_York");
+});
+
+test("evidenced Gmail sender errors surface urgent morning and pre-service findings", () => {
+  const evidence = fixtures();
+  const brokenBrief: OperatingBrief = {
+    ...evidence.operatingBrief,
+    outlook: {
+      ...evidence.operatingBrief.outlook,
+      emailConnectionStatus: "error",
+      emailConnectionDetail: "Gmail authorization must be renewed. Reconnect before sending supplier orders."
+    },
+    restaurantStatus: {
+      ...evidence.operatingBrief.restaurantStatus,
+      status: "at_risk",
+      topRisk: "Gmail authorization must be renewed. Reconnect before sending supplier orders."
+    }
+  };
+  const result = buildDailyPhaseBriefs({
+    restaurantId,
+    ...evidence,
+    operatingBrief: brokenBrief,
+    now: new Date("2026-08-03T12:00:00.000Z")
+  });
+
+  for (const phase of ["morning", "pre_service"] as const) {
+    const finding = result.briefs[phase].findings.find((entry) =>
+      entry.id.includes("gmail-connection")
+    );
+    assert.ok(finding, `${phase} should include a Gmail connection finding`);
+    assert.equal(finding!.tone, "urgent");
+    assert.equal(finding!.route, "/settings/gmail");
+    assert.match(finding!.interpretation, /Gmail authorization must be renewed/i);
+  }
+});
+
 function fixtures(options: { allTasksComplete?: boolean } = {}) {
   const item = planItem(options.allTasksComplete ? "completed" : "open");
   const plan: DailyOperatingPlan = {
@@ -185,6 +282,8 @@ function fixtures(options: { allTasksComplete?: boolean } = {}) {
       staffingDetail: "Requires schedule integration.",
       deliveryStatus: "expected",
       deliveryDetail: "One sent order is awaiting confirmation.",
+      emailConnectionStatus: "ok",
+      emailConnectionDetail: "Gmail sender kitchen@example.com is ready.",
       menuRisks: [
         { itemName: "Bell peppers", label: "Watch", detail: "Coverage is below two days." }
       ],
@@ -278,6 +377,16 @@ function fixtures(options: { allTasksComplete?: boolean } = {}) {
           lastWastedAt: "2026-08-03T20:00:00.000Z"
         }
       ],
+      topReasons: [
+        {
+          reasonCode: "spoilage",
+          eventCount: 2,
+          estimatedCost: 15.6,
+          costComplete: true,
+          shareOfEvents: 1,
+          shareOfEstimatedCost: 1
+        }
+      ],
       recentEvents: [
         {
           id: "waste-1",
@@ -288,6 +397,7 @@ function fixtures(options: { allTasksComplete?: boolean } = {}) {
           estimatedCost: 5.2,
           effectiveAt: "2026-08-03T20:00:00.000Z",
           recordedAt: "2026-08-03T20:00:00.000Z",
+          reasonCode: "spoilage",
           note: null
         }
       ],

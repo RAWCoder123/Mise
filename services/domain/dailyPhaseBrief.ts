@@ -12,6 +12,7 @@ export type DailyPhaseBriefRoute =
   | "/inventory/count"
   | "/orders"
   | "/insights"
+  | "/settings/gmail"
   | "/more/daily-report"
   | "/more/waste";
 
@@ -75,9 +76,10 @@ export function buildDailyPhaseBriefs(input: {
     throw new Error("Daily phase briefs require one operating date.");
   }
   const timeZone = input.operatingPlan.restaurantTimeZone;
-  if (input.dailyReport.day.restaurantTimeZone !== timeZone || !timeZone.trim()) {
+  if (input.dailyReport.day.restaurantTimeZone !== timeZone) {
     throw new Error("Daily phase briefs require one restaurant timezone.");
   }
+  requireRestaurantTimeZone(timeZone);
   const now = input.now instanceof Date && Number.isFinite(input.now.getTime())
     ? input.now
     : new Date();
@@ -125,6 +127,17 @@ function buildMorningBrief(
   }
   if (brief.needsApproval.length > 0) {
     candidates.push(approvalFinding("morning", brief.needsApproval.length));
+  }
+  if (brief.outlook.emailConnectionStatus === "error") {
+    candidates.push({
+      id: "morning-gmail-connection",
+      rank: 0,
+      tone: "urgent",
+      title: "Repair the Gmail sender before sending supplier orders",
+      interpretation: brief.outlook.emailConnectionDetail,
+      route: "/settings/gmail",
+      evidenceReferences: ["operating-brief:email-connection"]
+    });
   }
   if (report.throughput.completedTasks > 0) {
     candidates.push({
@@ -235,6 +248,17 @@ function buildPreServiceBrief(
   }
   if (brief.needsApproval.length > 0) {
     candidates.push(approvalFinding("pre-service", brief.needsApproval.length));
+  }
+  if (brief.outlook.emailConnectionStatus === "error") {
+    candidates.push({
+      id: "pre-service-gmail-connection",
+      rank: 0,
+      tone: "urgent",
+      title: "Gmail sender needs repair before supplier delivery",
+      interpretation: brief.outlook.emailConnectionDetail,
+      route: "/settings/gmail",
+      evidenceReferences: ["operating-brief:email-connection"]
+    });
   }
   const unverified = plan.items.filter(
     (item) => item.status === "open" && item.verificationMethod !== "none"
@@ -482,4 +506,21 @@ function salesTrendInterpretation(report: DailyOpsReport) {
     return `Recorded sales are ${delta.toFixed(2)} below the prior service baseline. Review mix and prep before changing tomorrow's plan.`;
   }
   return "Recorded sales are level with the prior service baseline; no forecast accuracy is being inferred.";
+}
+
+/**
+ * Fail closed before `hourInTimeZone` can silently fall back to UTC.
+ * Emptiness uses `.trim()` only as a Boolean gate; the raw timezone is what
+ * Intl validates. Unicode-padded or otherwise invalid IANA names reject here
+ * instead of inventing the wrong restaurant-local daily brief phase via UTC.
+ */
+function requireRestaurantTimeZone(timeZone: string) {
+  if (!timeZone.trim()) {
+    throw new Error("Daily phase briefs require one restaurant timezone.");
+  }
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date(0));
+  } catch {
+    throw new Error("Daily phase briefs require a valid restaurant timezone.");
+  }
 }

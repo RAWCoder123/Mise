@@ -27,7 +27,11 @@ import type {
   OperatingBrief,
   OperatingBriefApprovalCard
 } from "../../services/domain/operatingBrief";
-import { hourInTimeZone } from "../../services/domain/operatingPlan";
+import { greetingPeriodForNow } from "../../services/domain/homeGreeting";
+import {
+  isPilotReadinessBlockedError,
+  isPilotReadinessUnavailableError
+} from "../../services/domain/pilotReadiness";
 import {
   classifyOperationalTodayTaskTiming,
   type OperationalTodayTask,
@@ -36,15 +40,22 @@ import {
 import {
   approveOperatingDecision,
   fetchOperatingBrief,
+  fetchPilotReadiness,
   fetchTodaySummary,
   type TodayCommandCenterSummary
 } from "../../services/miseService";
 import { runScheduledRecalculations } from "../../services/application/scheduledRecalculations";
+import type { PilotReadiness } from "../../services/domain/pilotReadiness";
 import type { RecalculationAttentionSummary } from "../../services/presentation/recalculationPresentation";
 import {
   inventoryHealthTier,
   type InventoryHealthTier
 } from "../../services/presentation/inventoryHealthPresentation";
+import {
+  homePilotReadinessAreaLabelKey,
+  homePilotReadinessGate,
+  type HomePilotReadinessGate
+} from "../../services/presentation/pilotRecommendUiGate";
 import { presentOperationalTodayTask } from "../../services/presentation/operationsPresentation";
 import { taskRoleLabelKey } from "../../services/presentation/taskRoleLabel";
 import { captureMiseError } from "../../services/telemetry";
@@ -68,6 +79,8 @@ export default function HomeScreen() {
   const { formatCurrency, formatDate, formatNumber, t, locale } = useLocale();
   const [summary, setSummary] = useState<TodayCommandCenterSummary | null>(null);
   const [brief, setBrief] = useState<OperatingBrief | null>(null);
+  const [pilotReadiness, setPilotReadiness] = useState<PilotReadiness | null>(null);
+  const [readinessLoadError, setReadinessLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [approvingId, setApprovingId] = useState<string | null>(null);
@@ -84,6 +97,8 @@ export default function HomeScreen() {
     requestIdRef.current += 1;
     setSummary(null);
     setBrief(null);
+    setPilotReadiness(null);
+    setReadinessLoadError(false);
     setLoadedRestaurantId(null);
     setError(null);
     setApprovingId(null);
@@ -129,18 +144,34 @@ export default function HomeScreen() {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       setRecalcAttention(recalculation);
 
-      const [nextSummary, nextBrief] = await Promise.all([
+      const [nextSummary, nextBrief, nextReadiness] = await Promise.all([
         fetchTodaySummary(restaurantId),
-        fetchOperatingBrief(restaurantId, { lastSeenAt })
+        fetchOperatingBrief(restaurantId, { lastSeenAt }),
+        fetchPilotReadiness(restaurantId).then(
+          (readiness) => ({ ok: true as const, readiness }),
+          (readinessError) => {
+            captureMiseError(readinessError, {
+              flow: "home",
+              operation: "pilot_readiness",
+              restaurant_id: restaurantId
+            });
+            return { ok: false as const, readiness: null };
+          }
+        )
       ]);
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       setSummary(nextSummary);
       setBrief(nextBrief);
+      setPilotReadiness(nextReadiness.ok ? nextReadiness.readiness : null);
+      setReadinessLoadError(!nextReadiness.ok);
       setLoadedRestaurantId(restaurantId);
     } catch (loadError) {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       captureMiseError(loadError, { flow: "home", operation: "load", restaurant_id: restaurantId });
       setError(t("home.error"));
+      // Fail closed: never leave a prior restaurant's readiness visible after a load failure.
+      setPilotReadiness(null);
+      setReadinessLoadError(true);
     } finally {
       if (requestId === requestIdRef.current && activeRestaurantIdRef.current === restaurantId) setLoading(false);
     }
@@ -167,6 +198,10 @@ export default function HomeScreen() {
 
   const visibleSummary = loadedRestaurantId === restaurant?.id ? summary : null;
   const visibleBrief = loadedRestaurantId === restaurant?.id ? brief : null;
+  const visibleReadiness = loadedRestaurantId === restaurant?.id ? pilotReadiness : null;
+  const visibleReadinessLoadError =
+    loadedRestaurantId === restaurant?.id ? readinessLoadError : false;
+  const readinessGate = homePilotReadinessGate(visibleReadiness, visibleReadinessLoadError);
 
   if (!restaurant) {
     return (
@@ -194,7 +229,7 @@ export default function HomeScreen() {
         {/* The restaurant chip lives in the brand chrome (see Screen.tsx), the
             way the concept binds it to the wordmark. */}
         <View style={styles.greetingBlock}>
-          <Text style={styles.greeting}>{t(greetingKeyForNow(restaurant.timezone), { name: greetingName })}</Text>
+          <Text style={styles.greeting}>{t(greetingKeyForRestaurant(restaurant.timezone), { name: greetingName })}</Text>
           <Text style={styles.greetingSubtext} numberOfLines={2}>
             {t("home.greeting.subtext", { restaurant: restaurant.name })}
           </Text>
@@ -232,6 +267,8 @@ export default function HomeScreen() {
           />
         ) : null}
 
+        <HomePilotReadinessNotice gate={readinessGate} t={t} onRetry={() => void load()} />
+
         {visibleBrief ? <RestaurantStatusCard brief={visibleBrief} t={t} /> : null}
 
         {visibleSummary ? (
@@ -265,6 +302,7 @@ export default function HomeScreen() {
           <ApprovalsSection
             brief={visibleBrief}
             approvingId={approvingId}
+            canOneTapRecommend={readinessGate.canOneTapRecommend}
             t={t}
             onApprove={async (card) => {
               if (!restaurant || approvingId) return;
@@ -274,6 +312,10 @@ export default function HomeScreen() {
                 } else {
                   router.push("/orders");
                 }
+                return;
+              }
+              if (!readinessGate.canOneTapRecommend) {
+                router.push("/settings/pos");
                 return;
               }
               setApprovingId(card.id);
@@ -294,7 +336,13 @@ export default function HomeScreen() {
                   restaurant_id: restaurant.id
                 });
                 if (activeRestaurantIdRef.current === restaurant.id) {
-                  setApprovalNotice(t("home.approvals.approveError"));
+                  if (isPilotReadinessBlockedError(approveError)) {
+                    setApprovalNotice(t("home.approvals.readinessBlocked"));
+                  } else if (isPilotReadinessUnavailableError(approveError)) {
+                    setApprovalNotice(t("home.approvals.readinessUnavailable"));
+                  } else {
+                    setApprovalNotice(t("home.approvals.approveError"));
+                  }
                 }
               } finally {
                 if (activeRestaurantIdRef.current === restaurant.id) setApprovingId(null);
@@ -315,6 +363,52 @@ export default function HomeScreen() {
         />
       </View>
     </Screen>
+  );
+}
+
+function HomePilotReadinessNotice({
+  gate,
+  t,
+  onRetry
+}: {
+  gate: HomePilotReadinessGate;
+  t: Translator;
+  onRetry: () => void;
+}) {
+  if (!gate.showBanner) return null;
+
+  if (gate.bannerKind === "unavailable") {
+    return (
+      <StatusNotice
+        tone="warning"
+        title={t("home.readiness.unavailableTitle")}
+        message={t("home.readiness.unavailableBody")}
+        actionLabel={t("common.retry")}
+        onAction={onRetry}
+      />
+    );
+  }
+
+  const areas = gate.attentionAreaIds
+    .map((areaId) => t(homePilotReadinessAreaLabelKey(areaId)))
+    .join(", ");
+
+  return (
+    <StatusNotice
+      tone="warning"
+      title={
+        gate.bannerKind === "blocked_recommend"
+          ? t("home.readiness.blockedRecommendTitle")
+          : t("home.readiness.blockedSendTitle")
+      }
+      message={
+        gate.bannerKind === "blocked_recommend"
+          ? t("home.readiness.blockedRecommendBody", { areas })
+          : t("home.readiness.blockedSendBody", { areas })
+      }
+      actionLabel={t("home.readiness.action")}
+      onAction={() => router.push("/settings/pos")}
+    />
   );
 }
 
@@ -341,18 +435,37 @@ function RestaurantStatusCard({
   const topRisk = brief.restaurantStatus.topRisk?.trim();
   const primaryMenuRisk = brief.outlook.menuRisks[0];
   const primaryApproval = brief.needsApproval[0];
+  const emailConnectionError = brief.outlook.emailConnectionStatus === "error";
 
   return (
     <StatusNotice
       variant="row"
-      tone={brief.restaurantStatus.status === "attention_needed" ? "warning" : "danger"}
+      tone={
+        emailConnectionError || brief.restaurantStatus.status === "at_risk" ? "danger" : "warning"
+      }
       title={
         primaryMenuRisk
           ? t("home.alert.lowStock.itemTitle", { item: primaryMenuRisk.itemName })
-          : primaryApproval?.title || t(statusKey)
+          : emailConnectionError
+            ? t("home.alert.gmailSync.title")
+            : primaryApproval?.title || t(statusKey)
       }
-      message={topRisk ? t(statusKey) : primaryApproval?.whyItMatters ?? brief.restaurantStatus.summary}
-      onPress={() => router.push(primaryApproval ? "/orders" : "/today")}
+      message={
+        emailConnectionError && !primaryMenuRisk
+          ? brief.outlook.emailConnectionDetail
+          : topRisk
+            ? t(statusKey)
+            : primaryApproval?.whyItMatters ?? brief.restaurantStatus.summary
+      }
+      onPress={() =>
+        router.push(
+          emailConnectionError && !primaryMenuRisk
+            ? "/settings/gmail"
+            : primaryApproval
+              ? "/orders"
+              : "/today"
+        )
+      }
     />
   );
 }
@@ -360,11 +473,13 @@ function RestaurantStatusCard({
 function ApprovalsSection({
   brief,
   approvingId,
+  canOneTapRecommend,
   t,
   onApprove
 }: {
   brief: OperatingBrief;
   approvingId: string | null;
+  canOneTapRecommend: boolean;
   t: Translator;
   onApprove: (card: OperatingBriefApprovalCard) => void | Promise<void>;
 }) {
@@ -380,12 +495,16 @@ function ApprovalsSection({
         <Text style={styles.emptyCopy}>{t("home.approvals.empty")}</Text>
       ) : (
         cards.map((card) => {
-          const canOneTap = Boolean(card.recommendationId);
+          const canOneTap = Boolean(card.recommendationId) && canOneTapRecommend;
+          const reviewSetup = Boolean(card.recommendationId) && !canOneTapRecommend;
           return (
             <View key={card.id} style={styles.briefCard}>
               <Text style={styles.cardTitle}>{card.title}</Text>
               <Text style={styles.cardBody}>{card.recommendedAction}</Text>
               <Text style={styles.metaLine}>{t("home.approvals.why")}: {card.whyItMatters}</Text>
+              {reviewSetup ? (
+                <Text style={styles.metaLine}>{t("home.approvals.readinessBlockedHint")}</Text>
+              ) : null}
               <View style={styles.approvalActions}>
                 <Button
                   title={
@@ -393,7 +512,9 @@ function ApprovalsSection({
                       ? t("home.approvals.approving")
                       : canOneTap
                         ? t("home.approvals.approve")
-                        : t("home.approvals.review")
+                        : reviewSetup
+                          ? t("home.approvals.reviewSetup")
+                          : t("home.approvals.review")
                   }
                   onPress={() => void onApprove(card)}
                   disabled={Boolean(approvingId)}
@@ -777,11 +898,15 @@ function firstName(name: string | null | undefined) {
 // The greeting must read in the restaurant's timezone for the same reason the
 // activity log does: a manager away from the site would otherwise be greeted
 // against their own device clock rather than the service they are running.
-function greetingKeyForNow(timeZone: string): MessageKey {
-  const hour = hourInTimeZone(new Date(), timeZone);
-  if (hour < 12) return "home.greeting.morning";
-  if (hour < 17) return "home.greeting.afternoon";
-  return "home.greeting.evening";
+// Invalid or Unicode-padded IANA names fail closed in domain instead of
+// inventing morning/afternoon/evening via hourInTimeZone's UTC fallback; the
+// UI then uses a time-neutral hello rather than crashing Home.
+function greetingKeyForRestaurant(timeZone: string): MessageKey {
+  try {
+    return `home.greeting.${greetingPeriodForNow(timeZone)}`;
+  } catch {
+    return "home.greeting.hello";
+  }
 }
 
 function operatingBriefSeenKey(restaurantId: string) {
