@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { router } from "expo-router";
 import { Check, ChevronDown, ChevronUp, X } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
@@ -7,8 +8,10 @@ import { useLocale } from "../contexts/LocaleContext";
 import { presentSupportedRecommendationStatus } from "../services/domain/operationalStatus";
 import {
   purchaseAuthorityBlockerMessageKey,
+  resolvePurchaseAuthorityBlockerRecovery,
   type PurchaseAuthorityResult
 } from "../services/domain/purchaseAuthority";
+import { normalizeRecommendationDecisionRowItemName } from "../services/domain/presentationRecommendationDecisionRowItemNameIdentity";
 import type { MessageKey } from "../i18n/catalog";
 import type { PurchaseRecommendation } from "../types/mise";
 import type { PurchaseDecisionPattern } from "../services/domain/purchaseDecisionMemory";
@@ -25,6 +28,8 @@ interface RecommendationDecisionRowProps {
   error?: string;
   showDivider?: boolean;
   readOnly?: boolean;
+  /** When true, recommend approve is gated and routes to setup instead of approving. */
+  setupBlocked?: boolean;
   authority?: PurchaseAuthorityResult;
   purchaseDecisionPattern?: PurchaseDecisionPattern;
 }
@@ -39,6 +44,7 @@ export function RecommendationDecisionRow({
   error,
   showDivider,
   readOnly = false,
+  setupBlocked = false,
   authority,
   purchaseDecisionPattern
 }: RecommendationDecisionRowProps) {
@@ -71,11 +77,25 @@ export function RecommendationDecisionRow({
     ? (`orders.memory.outcome.${purchaseDecisionPattern.dominantOutcome}` as MessageKey)
     : null;
 
+  // MISE-005WU: pin RecommendationDecisionRow recommendation.item_name to ASCII C.
+  // Soft-null / Unicode-padded item names fall through to
+  // orders.recommendation.itemName.none without inventing clean item identity
+  // from NBSP/em-space padding, and without letting Unicode-only space or empty
+  // string render a blank-looking itemName Text or a11y token. Leave Orders hub
+  // notice item_name (#1057 / tip #1986), Inventory hub item.item_name (#1981),
+  // Inventory detail item_name (#1017), Inventory detail supplier_name (#1052),
+  // Orders review recommendation.supplier_name (#1051), SupplierDraftCard
+  // supplier_name (#1050), SupplierDraftCard line.itemName (#972), and
+  // recommendation.reason free-text alone.
+  const itemName =
+    normalizeRecommendationDecisionRowItemName(recommendation.item_name) ||
+    t("orders.recommendation.itemName.none");
+
   return (
     <View style={[styles.row, showDivider && styles.rowDivider, busy && styles.rowBusy]}>
       <View style={styles.heading}>
         <View style={styles.headingCopy}>
-          <Text style={styles.itemName}>{recommendation.item_name}</Text>
+          <Text style={styles.itemName}>{itemName}</Text>
           <View style={styles.statusLine}>
             <Badge label={operationalLabel} tone="caution" />
             <Text
@@ -96,7 +116,7 @@ export function RecommendationDecisionRow({
               expanded
                 ? "orders.recommendation.reason.hideAccessibility"
                 : "orders.recommendation.reason.showAccessibility",
-              { item: recommendation.item_name }
+              { item: itemName }
             )
           }
           accessibilityState={{ expanded }}
@@ -124,14 +144,41 @@ export function RecommendationDecisionRow({
         </View>
       ) : null}
 
+      {setupBlocked && !approvalBlocked ? (
+        <View style={styles.blockerPanel} accessibilityLiveRegion="polite">
+          <Text style={styles.blockerTitle}>{t("orders.readiness.rowTitle")}</Text>
+          <Text style={styles.blockerText}>{t("orders.readiness.rowBody")}</Text>
+        </View>
+      ) : null}
+
       {approvalBlocked ? (
         <View style={styles.blockerPanel} accessibilityLiveRegion="polite">
           <Text style={styles.blockerTitle}>{t("orders.authority.title")}</Text>
-          {authorityBlockers.slice(0, 3).map((blocker) => (
-            <Text key={blocker.code} style={styles.blockerText}>
-              {t(purchaseAuthorityBlockerMessageKey(blocker.code) as MessageKey)}
-            </Text>
-          ))}
+          {authorityBlockers.slice(0, 3).map((blocker) => {
+            const recovery = authority
+              ? resolvePurchaseAuthorityBlockerRecovery(blocker.code, authority.evidence)
+              : null;
+            return (
+              <View key={blocker.code} style={styles.blockerRow}>
+                <Text style={styles.blockerText}>
+                  {t(purchaseAuthorityBlockerMessageKey(blocker.code) as MessageKey)}
+                </Text>
+                {recovery ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t(recovery.labelKey)}
+                    onPress={() => router.push(recovery.href as never)}
+                    style={({ pressed }) => [
+                      styles.blockerRecovery,
+                      pressed && styles.pressed
+                    ]}
+                  >
+                    <Text style={styles.blockerRecoveryText}>{t(recovery.labelKey)}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            );
+          })}
           {authorityBlockers.length > 3 ? (
             <Text style={styles.blockerText}>
               {t("orders.authority.more", { count: authorityBlockers.length - 3 })}
@@ -190,7 +237,7 @@ export function RecommendationDecisionRow({
           <View
             accessible
             accessibilityLabel={t("orders.recommendation.quantityReadOnlyAccessibility", {
-              item: recommendation.item_name,
+              item: itemName,
               quantity,
               unit: recommendation.unit
             })}
@@ -204,7 +251,7 @@ export function RecommendationDecisionRow({
           <View style={[styles.inputWrap, error && styles.inputWrapError]}>
             <TextInput
               accessibilityLabel={t("orders.recommendation.quantityAccessibility", {
-                item: recommendation.item_name
+                item: itemName
               })}
               accessibilityState={{ disabled: busy }}
               value={quantity}
@@ -228,10 +275,22 @@ export function RecommendationDecisionRow({
       {!readOnly ? (
         <View style={styles.actions}>
           <Button
-            title={t(action === "approve" ? "orders.recommendation.approving" : "orders.recommendation.approve")}
-            accessibilityLabel={t("orders.recommendation.approveAccessibility", {
-              item: recommendation.item_name
-            })}
+            title={
+              action === "approve"
+                ? t("orders.recommendation.approving")
+                : setupBlocked && !approvalBlocked
+                  ? t("orders.readiness.reviewSetup")
+                  : t("orders.recommendation.approve")
+            }
+            accessibilityLabel={
+              setupBlocked && !approvalBlocked
+                ? t("orders.readiness.reviewSetupAccessibility", {
+                    item: itemName
+                  })
+                : t("orders.recommendation.approveAccessibility", {
+                    item: itemName
+                  })
+            }
             accessibilityState={{ disabled: busy || approvalBlocked }}
             icon={<Check size={icon.row} color={colors.surface} strokeWidth={iconStroke} />}
             onPress={onApprove}
@@ -241,7 +300,7 @@ export function RecommendationDecisionRow({
           <Button
             title={t(action === "dismiss" ? "orders.recommendation.dismissing" : "orders.recommendation.dismiss")}
             accessibilityLabel={t("orders.recommendation.dismissAccessibility", {
-              item: recommendation.item_name
+              item: itemName
             })}
             accessibilityState={{ disabled: busy }}
             variant="secondary"
@@ -352,9 +411,24 @@ const styles = StyleSheet.create({
     ...typography.caption,
     fontWeight: "700"
   },
+  blockerRow: {
+    gap: 2
+  },
   blockerText: {
     color: colors.muted,
     ...typography.caption
+  },
+  blockerRecovery: {
+    alignSelf: "flex-start",
+    minHeight: 44,
+    justifyContent: "center",
+    paddingVertical: 4
+  },
+  blockerRecoveryText: {
+    color: colors.text,
+    ...typography.caption,
+    fontWeight: "700",
+    textDecorationLine: "underline"
   },
   memoryPanel: {
     borderLeftWidth: 2,
