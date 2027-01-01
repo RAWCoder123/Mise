@@ -43,6 +43,7 @@ import {
   updateInventoryItem
 } from "../../services/miseService";
 import { normalizeInventoryDetailItemName } from "../../services/domain/presentationInventoryDetailItemNameIdentity";
+import { normalizeInventoryDetailSupplierName } from "../../services/domain/presentationInventoryDetailSupplierNameIdentity";
 import { isOperatorPurchaseUnitReady } from "../../services/domain/inventoryOperatorQuantity";
 import { reconcileLocationBalancesForDisplay } from "../../services/domain/inventoryTransfer";
 import {
@@ -868,6 +869,21 @@ lead_time_days: Math.floor(parseNumber(leadTimeDays) ?? 0),
   }
 
   const busy = submittingOperation || savingSettings || submittingTransfer || addingLocation;
+  // MISE-005WR: pin Inventory detail subtitle item.supplier_name to ASCII C.
+  // Soft-null / Unicode-padded supplier names fall through to
+  // inventory.detail.supplierName.none without inventing clean supplier
+  // identity from NBSP/em-space padding, and without letting Unicode-only
+  // space or empty string render a blank-looking supplier before the
+  // category separator. Leave Orders review recommendation.supplier_name
+  // (tip-owned #1988), SupplierDraftCard order.supplier_name (#1050), Orders
+  // detail title (#1016), miseDomain draft-order (#1034), daily-report
+  // supplier.supplierName, Settings suppliers entry.supplierName, Inventory
+  // detail title item.item_name (tip-owned #1989), Inventory detail category,
+  // and this screen's add-action a11y item.item_name interpolation alone.
+  const inventoryDetailDisplaySupplierName = item
+    ? normalizeInventoryDetailSupplierName(item.supplier_name) ||
+      t("inventory.detail.supplierName.none")
+    : null;
 
   return (
     <Screen
@@ -877,17 +893,22 @@ lead_time_days: Math.floor(parseNumber(leadTimeDays) ?? 0),
         // through to inventory.detail.title without inventing clean item
         // identity via Unicode `.trim()`, and without letting non-nullish
         // Unicode-only space or empty string bypass that fallback through the
-        // prior `??` row. Leave Inventory detail subtitle supplier_name
-        // (#1052), Inventory hub row item.item_name (tip-owned), waste
-        // itemName (#candidate), Settings/Gmail sender_email (#candidate),
-        // Orders gmail fallbackSender (#candidate), Orders detail title
-        // supplier_name (#1016), Home StatusNotice approval title
-        // (tip-owned), setup.fallback.* (#1012), and this screen's
-        // add-action a11y item.item_name interpolation alone.
+        // prior `??` row. Soft-seq of #1052 now owns Inventory detail
+        // subtitle supplier_name on this tip. Leave Inventory hub row
+        // item.item_name (tip-owned), waste itemName (#candidate),
+        // Settings/Gmail sender_email (#candidate), Orders gmail
+        // fallbackSender (#candidate), Orders detail title supplier_name
+        // (#1016), Home StatusNotice approval title (tip-owned),
+        // setup.fallback.* (#1012), and this screen's add-action a11y
+        // item.item_name interpolation alone.
         normalizeInventoryDetailItemName(item?.item_name) ||
         t("inventory.detail.title")
       }
-      subtitle={item ? `${item.supplier_name} · ${item.category}` : t("inventory.detail.subtitle")}
+      subtitle={
+        item
+          ? `${inventoryDetailDisplaySupplierName} · ${item.category}`
+          : t("inventory.detail.subtitle")
+      }
       loading={loading}
       keyboardAware
       action={

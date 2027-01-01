@@ -84,18 +84,23 @@ test("MISE-005VI pins Inventory detail Screen title item_name to ASCII C", () =>
   assert.doesNotMatch(identitySource, /presentationRecommendationDecisionRowItemNameIdentity/);
   assert.doesNotMatch(identitySource, /^import /m);
 
-  // Do not rewrite other item_name interpolations or subtitle supplier chrome
-  // on this screen. Soft-seq leaves Inventory detail supplier_name (#1052)
-  // alone.
+  // Do not rewrite other item_name interpolations on this screen. Soft-seq tip
+  // adaptation: later tip soft-seq of #1052 / MISE-005WR owns Inventory detail
+  // subtitle supplier_name ASCII C. Preserve that tip path rather than
+  // requiring the older alone-OK raw subtitle / absence from draft #1017.
   assert.match(
     inventoryUiSource,
     /t\("inventory\.detail\.addAccessibility", \{\s*item: item\.item_name\s*\}\)/
   );
+  assert.match(inventoryUiSource, /normalizeInventoryDetailSupplierName\(/);
   assert.match(
     inventoryUiSource,
-    /subtitle=\{item \? `\$\{item\.supplier_name\} · \$\{item\.category\}` : t\("inventory\.detail\.subtitle"\)\}/
+    /normalizeInventoryDetailSupplierName\(\s*item\.supplier_name\s*\)\s*\|\|\s*t\("inventory\.detail\.supplierName\.none"\)/
   );
-  assert.doesNotMatch(inventoryUiSource, /normalizeInventoryDetailSupplierName/);
+  assert.match(
+    inventoryUiSource,
+    /`\$\{inventoryDetailDisplaySupplierName\} · \$\{item\.category\}`/
+  );
   assert.doesNotMatch(inventoryUiSource, /normalizeInventoryHubItemName/);
   assert.doesNotMatch(inventoryUiSource, /normalizeOrdersReviewSupplierName/);
   assert.doesNotMatch(inventoryUiSource, /normalizeSupplierDraftCardSupplierName/);
