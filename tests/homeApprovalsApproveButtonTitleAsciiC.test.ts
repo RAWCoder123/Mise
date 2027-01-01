@@ -77,18 +77,28 @@ test("MISE-005ACA pins Home Approvals approve-button a11y card.title to ASCII C"
   );
 
   // Soft-seq tip adaptation: cardTitle Text display is owned by stacked
-  // MISE-005WO (#1049 soft-seq). Leave recommendedAction / whyItMatters alone
-  // for later sibling invents (#1134 / #1135). Approve-button identity module
-  // still refuses to import or share those presentation modules.
+  // MISE-005WO (#1049 soft-seq) and recommendedAction cardBody by stacked
+  // MISE-005YB (#1134 soft-seq). Leave whyItMatters alone for later sibling
+  // invent (#1135). Approve-button identity module still refuses to import or
+  // share those presentation modules.
   assert.match(
     homeSource,
     /normalizeHomeApprovalsCardTitle\(card\.title\)\s*\|\|\s*\n?\s*t\("home\.approvals\.cardTitle\.none"\)/
   );
-  assert.match(homeSource, /<Text style=\{styles\.cardBody\}>\{card\.recommendedAction\}<\/Text>/);
+  assert.match(homeSource, /normalizeHomeApprovalsRecommendedAction\(/);
+  assert.match(
+    homeSource,
+    /recommendedAction\s*\|\|\s*t\("home\.approvals\.recommendedAction\.none"\)/
+  );
+  assert.doesNotMatch(
+    homeSource,
+    /<Text style=\{styles\.cardBody\}>\{card\.recommendedAction\}<\/Text>/
+  );
   assert.match(
     homeSource,
     /\{t\("home\.approvals\.why"\)}: \{card\.whyItMatters\}/
   );
+  assert.doesNotMatch(homeSource, /normalizeHomeApprovalsWhyItMatters/);
   assert.doesNotMatch(identitySource, /presentationHomeApprovalsCardTitleIdentity/);
   assert.doesNotMatch(identitySource, /presentationHomeApprovalsRecommendedActionIdentity/);
   assert.doesNotMatch(identitySource, /presentationHomeApprovalsWhyItMattersIdentity/);

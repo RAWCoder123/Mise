@@ -40,6 +40,7 @@ import {
 } from "../../services/domain/purchaseAuthority";
 import { normalizeHomeApprovalsApproveButtonTitle } from "../../services/domain/presentationHomeApprovalsApproveButtonTitleIdentity";
 import { normalizeHomeApprovalsCardTitle } from "../../services/domain/presentationHomeApprovalsCardTitleIdentity";
+import { normalizeHomeApprovalsRecommendedAction } from "../../services/domain/presentationHomeApprovalsRecommendedActionIdentity";
 import {
   classifyOperationalTodayTaskTiming,
   type OperationalTodayTask,
@@ -551,20 +552,29 @@ function ApprovalsSection({
           // MISE-005WO: pin Home ApprovalsSection cardTitle Text display to
           // ASCII C. Soft-null / Unicode-padded titles fall through to
           // home.approvals.cardTitle.none without inventing clean approval
-          // identity from NBSP/em-space padding. Leave recommendedAction
-          // (#1134), whyItMatters (#1135), and StatusNotice approval titles
-          // (#1011) alone. Preserve tip pilot-readiness one-tap gate,
-          // reviewSetup copy, and purchase-authority recovery CTAs.
+          // identity from NBSP/em-space padding.
+          // MISE-005YB: pin Home ApprovalsSection card.recommendedAction to
+          // ASCII C. Soft-null / Unicode-padded recommended actions fall
+          // through to home.approvals.recommendedAction.none without inventing
+          // clean action copy from NBSP/em-space padding, and without letting
+          // Unicode-only space or empty string render a blank-looking cardBody.
+          // Leave whyItMatters (#1135) and StatusNotice approval titles (#1011)
+          // alone. Preserve tip pilot-readiness one-tap gate, reviewSetup
+          // copy, and purchase-authority recovery CTAs.
           const approveButtonTitle =
             normalizeHomeApprovalsApproveButtonTitle(card.title) ||
             t("home.approvals.approveAccessibility.title.none");
           const cardTitle =
             normalizeHomeApprovalsCardTitle(card.title) ||
             t("home.approvals.cardTitle.none");
+          const recommendedAction =
+            normalizeHomeApprovalsRecommendedAction(card.recommendedAction);
           return (
             <View key={card.id} style={styles.briefCard}>
               <Text style={styles.cardTitle}>{cardTitle}</Text>
-              <Text style={styles.cardBody}>{card.recommendedAction}</Text>
+              <Text style={styles.cardBody}>
+                {recommendedAction || t("home.approvals.recommendedAction.none")}
+              </Text>
               <Text style={styles.metaLine}>{t("home.approvals.why")}: {card.whyItMatters}</Text>
               {reviewSetup ? (
                 <Text style={styles.metaLine}>{t("home.approvals.readinessBlockedHint")}</Text>
