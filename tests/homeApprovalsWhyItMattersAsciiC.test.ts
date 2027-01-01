@@ -57,8 +57,8 @@ test("MISE-005YC pins Home ApprovalsSection card.whyItMatters to ASCII C", () =>
 
   // Soft-seq tip adaptation: tip #1973 already owns card.title /
   // recommendedAction / approve-button a11y ASCII C, so preserve those paths
-  // rather than requiring raw pass-through. Leave StatusNotice approval titles
-  // alone (#1011).
+  // rather than requiring raw pass-through. Soft-seq StatusNotice approval
+  // titles (#1011) are preserved beside this whyItMatters pin.
   assert.match(homeSource, /normalizeHomeApprovalsCardTitle\(/);
   assert.match(
     homeSource,
@@ -82,8 +82,9 @@ test("MISE-005YC pins Home ApprovalsSection card.whyItMatters to ASCII C", () =>
     /t\("home\.greeting\.subtext", \{\s*restaurant: restaurant\.name/
   );
 
-  // Leave StatusNotice approval-title tip path alone (#1011 owns that module).
-  assert.doesNotMatch(homeSource, /normalizeHomeStatusApprovalTitle/);
+  // Soft-seq tip adaptation: stacked StatusNotice approval-title ASCII C
+  // (#1011 soft-seq) is now present beside ApprovalsSection whyItMatters.
+  assert.match(homeSource, /normalizeHomeStatusApprovalTitle\(/);
   assert.equal(
     (() => {
       try {
@@ -93,7 +94,7 @@ test("MISE-005YC pins Home ApprovalsSection card.whyItMatters to ASCII C", () =>
         return "absent";
       }
     })(),
-    "absent"
+    "present"
   );
 
   const identityCode = identitySource.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");

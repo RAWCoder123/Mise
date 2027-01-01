@@ -38,6 +38,7 @@ import {
   resolvePurchaseAuthorityBlockerRecovery,
   type PurchaseAuthorityResult
 } from "../../services/domain/purchaseAuthority";
+import { normalizeHomeStatusApprovalTitle } from "../../services/domain/homeStatusApprovalTitleIdentity";
 import { normalizeHomeApprovalsApproveButtonTitle } from "../../services/domain/presentationHomeApprovalsApproveButtonTitleIdentity";
 import { normalizeHomeApprovalsCardTitle } from "../../services/domain/presentationHomeApprovalsCardTitleIdentity";
 import { normalizeHomeApprovalsRecommendedAction } from "../../services/domain/presentationHomeApprovalsRecommendedActionIdentity";
@@ -466,6 +467,12 @@ function RestaurantStatusCard({
   const topRisk = brief.restaurantStatus.topRisk?.trim();
   const primaryMenuRisk = brief.outlook.menuRisks[0];
   const primaryApproval = brief.needsApproval[0];
+  // MISE-005VC: pin StatusNotice approval title to ASCII C.
+  // Soft-null / Unicode-padded titles fall through to the localized status
+  // key without inventing a clean headline via Unicode `.trim()`, and without
+  // letting raw truthy Unicode-only space bypass that fallback. Soft-seq tip
+  // adaptations keep POS/Gmail connection-failure titles ahead of this gate.
+  const approvalTitle = normalizeHomeStatusApprovalTitle(primaryApproval?.title);
   const posConnectionError = brief.outlook.posConnectionStatus === "error";
   const emailConnectionError = brief.outlook.emailConnectionStatus === "error";
 
@@ -486,7 +493,7 @@ function RestaurantStatusCard({
             ? t("home.alert.posSync.title")
             : emailConnectionError
               ? t("home.alert.gmailSync.title")
-              : primaryApproval?.title || t(statusKey)
+              : approvalTitle || t(statusKey)
       }
       message={
         posConnectionError && !primaryMenuRisk

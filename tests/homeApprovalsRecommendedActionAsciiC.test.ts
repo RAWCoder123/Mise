@@ -75,8 +75,9 @@ test("MISE-005YB pins Home ApprovalsSection card.recommendedAction to ASCII C", 
     /t\("home\.greeting\.subtext", \{\s*restaurant: restaurant\.name/
   );
 
-  // Leave StatusNotice approval-title tip path alone (#1011 owns that module).
-  assert.doesNotMatch(homeSource, /normalizeHomeStatusApprovalTitle/);
+  // Soft-seq tip adaptation: stacked StatusNotice approval-title ASCII C
+  // (#1011 soft-seq) is now present beside ApprovalsSection recommendedAction.
+  assert.match(homeSource, /normalizeHomeStatusApprovalTitle\(/);
   assert.equal(
     (() => {
       try {
@@ -86,7 +87,7 @@ test("MISE-005YB pins Home ApprovalsSection card.recommendedAction to ASCII C", 
         return "absent";
       }
     })(),
-    "absent"
+    "present"
   );
 
   const identityCode = identitySource.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
