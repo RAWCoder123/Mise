@@ -122,6 +122,14 @@ test("MISE-005WR pins Inventory detail supplier_name to ASCII C", () => {
   );
   assert.doesNotMatch(recommendationRowSource, /normalizeInventoryDetailSupplierName/);
   assert.doesNotMatch(recommendationRowSource, /presentationInventoryDetailSupplierNameIdentity/);
+  // Soft-seq tip adaptation: tip #1991 owns SupplierDraftCard supplier_name
+  // ASCII C. Preserve that tip path rather than requiring the older alone-OK
+  // raw order.supplier_name pass-through from draft #1052/#1050.
+  assert.match(supplierDraftCardSource, /normalizeSupplierDraftCardSupplierName\(/);
+  assert.match(
+    supplierDraftCardSource,
+    /normalizeSupplierDraftCardSupplierName\(order\.supplier_name\)\s*\|\|\s*t\("orders\.card\.supplier\.none"\)/
+  );
   assert.doesNotMatch(supplierDraftCardSource, /normalizeInventoryDetailSupplierName/);
   assert.doesNotMatch(supplierDraftCardSource, /presentationInventoryDetailSupplierNameIdentity/);
   assert.match(homeSource, /normalizeHomeGreetingRestaurantName\(/);
