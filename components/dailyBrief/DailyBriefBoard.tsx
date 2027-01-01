@@ -14,6 +14,7 @@ import type {
   OperationalFinding
 } from "../../services/domain/operationalFindings";
 import type { OperationalFindingDecisionType } from "../../services/domain/operationalFindingDecisions";
+import { normalizeDailyBriefMissingDataItem } from "../../services/domain/presentationDailyBriefMissingDataItemIdentity";
 import {
   DAILY_BRIEF_EVIDENCE_PREVIEW_LIMIT,
   dailyBriefEvidenceHasStructuredDetail,
@@ -263,7 +264,24 @@ function FindingCard({
       <Text style={styles.meta}>{t("dailyBrief.workflow", { workflow: finding.affectedWorkflow })}</Text>
       {finding.freshness.missingData.length > 0 ? (
         <Text style={styles.missing}>
-          {t("dailyBrief.missingData", { items: finding.freshness.missingData.join(", ") })}
+          {t("dailyBrief.missingData", {
+            // MISE-005ZV: pin each Daily Brief freshness missingData token to
+            // ASCII C before join. Soft-null empty / Unicode-padded / unsafe
+            // free-form entries (including menu_mapping:${name} item names)
+            // so blank-looking Missing lines cannot invent clean identity via
+            // Unicode trim. Leave finding.title (#1145), explanation (#1142),
+            // affectedWorkflow (deferred), recommendedAction body, Phase Brief
+            // FindingRow surfaces (#1156 / #1157), and Daily Report signal.line
+            // (tip #1983 / draft #1179) alone. Preserve tip structured evidence
+            // presentation on this Board.
+            items: finding.freshness.missingData
+              .map(
+                (item) =>
+                  normalizeDailyBriefMissingDataItem(item) ||
+                  t("dailyBrief.missingData.item.none")
+              )
+              .join(", ")
+          })}
         </Text>
       ) : null}
       {hasStructuredDetail ? (
