@@ -38,6 +38,7 @@ import {
   resolvePurchaseAuthorityBlockerRecovery,
   type PurchaseAuthorityResult
 } from "../../services/domain/purchaseAuthority";
+import { normalizeHomeApprovalsApproveButtonTitle } from "../../services/domain/presentationHomeApprovalsApproveButtonTitleIdentity";
 import {
   classifyOperationalTodayTaskTiming,
   type OperationalTodayTask,
@@ -540,6 +541,19 @@ function ApprovalsSection({
           const authority = approvalAuthorities[card.id];
           const authorityBlockers = authority?.blockers ?? [];
           const approvalBlocked = authority?.ready === false;
+          // MISE-005ACA: pin Home ApprovalsSection approve/review Button a11y
+          // card.title to ASCII C. Soft-null empty / Unicode-padded /
+          // control-bearing titles before home.approvals.approveAccessibility
+          // / reviewAccessibility interpolations so padding cannot invent a
+          // clean approval identity and blank-looking titles fall through to
+          // localized home.approvals.approveAccessibility.title.none. Leave
+          // cardTitle Text display (#1049), recommendedAction (#1134),
+          // whyItMatters (#1135), and StatusNotice approval titles (#1011)
+          // alone. Preserve tip pilot-readiness one-tap gate, reviewSetup
+          // copy, and purchase-authority recovery CTAs.
+          const approveButtonTitle =
+            normalizeHomeApprovalsApproveButtonTitle(card.title) ||
+            t("home.approvals.approveAccessibility.title.none");
           return (
             <View key={card.id} style={styles.briefCard}>
               <Text style={styles.cardTitle}>{card.title}</Text>
@@ -594,6 +608,18 @@ function ApprovalsSection({
                           ? t("home.approvals.reviewSetup")
                           : t("home.approvals.review")
                   }
+                  accessibilityLabel={
+                    canOneTap
+                      ? t("home.approvals.approveAccessibility", {
+                          title: approveButtonTitle
+                        })
+                      : t("home.approvals.reviewAccessibility", {
+                          title: approveButtonTitle
+                        })
+                  }
+                  accessibilityState={{
+                    disabled: Boolean(approvingId) || (canOneTap && approvalBlocked)
+                  }}
                   onPress={() => void onApprove(card)}
                   disabled={Boolean(approvingId) || (canOneTap && approvalBlocked)}
                   style={styles.approvalButton}
