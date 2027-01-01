@@ -33,10 +33,11 @@
  * whyItMatters / recommendedAction / card.title / approve-button a11y
  * (#1135 / #1134 / #1049 / #1242 / #1974–#1971), Home POS/Gmail
  * connection-failure StatusNotice titles (#206 / #208 / #1969 / #1968),
- * pilot-readiness one-tap gate, and purchase-authority recovery CTAs
- * (#296 / #298 / #1970). Leave Home greeting restaurant.name (#1044 /
- * MISE-005WJ), Inventory hub item.item_name (#1056 / MISE-005WV), and Daily
- * Report sales top-item itemName (#1063 / MISE-005XC) alone. Soft empty /
+ * pilot-readiness one-tap gate, purchase-authority recovery CTAs
+ * (#296 / #298 / #1970), and Home greeting restaurant.name ASCII C
+ * (#1044 / MISE-005WJ soft-seq). Leave Inventory hub item.item_name
+ * (#1056 / MISE-005WV) and Daily Report sales top-item itemName
+ * (#1063 / MISE-005XC) alone. Soft empty /
  * Unicode-padded / control-bearing tokens soft-null so the live
  * `|| t("home.alert.lowStock.itemName.none")` branch owns the intentional
  * localized fallback. Ordinary ASCII whitespace still trims clean. The

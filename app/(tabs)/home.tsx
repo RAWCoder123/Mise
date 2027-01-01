@@ -46,6 +46,7 @@ import { normalizeHomeApprovalsApproveButtonTitle } from "../../services/domain/
 import { normalizeHomeApprovalsCardTitle } from "../../services/domain/presentationHomeApprovalsCardTitleIdentity";
 import { normalizeHomeApprovalsRecommendedAction } from "../../services/domain/presentationHomeApprovalsRecommendedActionIdentity";
 import { normalizeHomeApprovalsWhyItMatters } from "../../services/domain/presentationHomeApprovalsWhyItMattersIdentity";
+import { normalizeHomeGreetingRestaurantName } from "../../services/domain/presentationHomeGreetingRestaurantNameIdentity";
 import { normalizeHomeStatusLowStockItemName } from "../../services/domain/presentationHomeStatusLowStockItemNameIdentity";
 import {
   classifyOperationalTodayTaskTiming,
@@ -242,6 +243,26 @@ export default function HomeScreen() {
 
   const greetingName = firstName(user?.name) || t("home.greeting.fallbackName");
 
+  // MISE-005WJ: pin Home greeting restaurant.name to ASCII C.
+  // Soft-null / Unicode-padded restaurant names fall through to
+  // home.greeting.subtext.none without inventing clean restaurant identity from
+  // NBSP/em-space padding, and without letting Unicode-only space or empty
+  // string interpolate a blank-looking restaurant into home.greeting.subtext.
+  // Soft-seq tip adaptations preserve StatusNotice topRisk / summary /
+  // whyItMatters / approval titles, ApprovalsSection whyItMatters /
+  // recommendedAction / card.title / approve-button a11y ASCII C, Home
+  // POS/Gmail connection-failure StatusNotice titles, pilot-readiness one-tap
+  // gate, purchase-authority recovery CTAs, and StatusNotice low-stock
+  // itemName ASCII C from tip #1979. Leave Autonomy subtitle restaurant.name
+  // (#1043), Memory subtitle restaurant.name (#1042), Activity History
+  // subtitle restaurant.name (#1041), Support/Privacy/Count/Insights
+  // subtitleRestaurant, Settings profile restaurant name (#1021), Sales Import
+  // hero restaurant name (#1022), Today title restaurant-name (#968), branding
+  // initials (#967), Ask Mise restaurant.name, Settings workspace item.name,
+  // team subtitle restaurant.name, Inventory hub item.item_name (#1056), and
+  // Daily Report sales top-item itemName (#1063) alone.
+  const homeGreetingRestaurantName = normalizeHomeGreetingRestaurantName(restaurant.name);
+
   return (
     <Screen loading={loading}>
       <View style={styles.stack}>
@@ -250,7 +271,9 @@ export default function HomeScreen() {
         <View style={styles.greetingBlock}>
           <Text style={styles.greeting}>{t(greetingKeyForRestaurant(restaurant.timezone), { name: greetingName })}</Text>
           <Text style={styles.greetingSubtext} numberOfLines={2}>
-            {t("home.greeting.subtext", { restaurant: restaurant.name })}
+            {homeGreetingRestaurantName
+              ? t("home.greeting.subtext", { restaurant: homeGreetingRestaurantName })
+              : t("home.greeting.subtext.none")}
           </Text>
           {visibleBrief?.demoLabeled ? (
             <Text style={styles.demoLabel}>{t("home.demo.label")}</Text>
@@ -475,8 +498,8 @@ function RestaurantStatusCard({
   // equality and skip the intentional why-it-matters / summary fallthrough.
   // Soft-seq tip adaptations preserve StatusNotice summary / whyItMatters /
   // approval titles, ApprovalsSection ASCII-C pins, POS/Gmail
-  // connection-failure message precedence, pilot-readiness one-tap gate, and
-  // purchase-authority recovery CTAs. Leave Home greeting restaurant.name alone.
+  // connection-failure message precedence, pilot-readiness one-tap gate,
+  // purchase-authority recovery CTAs, and Home greeting restaurant.name ASCII C.
   const topRisk = normalizeHomeStatusTopRisk(brief.restaurantStatus.topRisk);
   const primaryMenuRisk = brief.outlook.menuRisks[0];
   const primaryApproval = brief.needsApproval[0];
@@ -505,10 +528,10 @@ function RestaurantStatusCard({
   // message with no intentional localized status-sentence fallback. Soft-seq
   // tip adaptations preserve StatusNotice whyItMatters / approval titles,
   // ApprovalsSection ASCII-C pins, POS/Gmail connection-failure message
-  // precedence, pilot-readiness one-tap gate, and purchase-authority recovery
-  // CTAs. Soft-seq StatusNotice topRisk ASCII C (#1138) now soft-nulls the
-  // topRisk gate ahead of this summary fallback. Leave Home greeting
-  // restaurant.name alone.
+  // precedence, pilot-readiness one-tap gate, purchase-authority recovery
+  // CTAs, and Home greeting restaurant.name ASCII C. Soft-seq StatusNotice
+  // topRisk ASCII C (#1138) now soft-nulls the topRisk gate ahead of this
+  // summary fallback.
   const restaurantStatusSummary = normalizeHomeStatusRestaurantSummary(
     brief.restaurantStatus.summary
   );
@@ -537,8 +560,8 @@ function RestaurantStatusCard({
               // preserve StatusNotice topRisk / summary / whyItMatters /
               // approval titles, ApprovalsSection ASCII-C pins, POS/Gmail
               // connection-failure StatusNotice titles, pilot-readiness one-tap
-              // gate, and purchase-authority recovery CTAs. Leave Home greeting
-              // restaurant.name alone.
+              // gate, purchase-authority recovery CTAs, and Home greeting
+              // restaurant.name ASCII C.
               item:
                 normalizeHomeStatusLowStockItemName(primaryMenuRisk.itemName) ||
                 t("home.alert.lowStock.itemName.none")

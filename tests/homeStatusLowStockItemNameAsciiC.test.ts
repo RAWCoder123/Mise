@@ -75,11 +75,10 @@ test("MISE-005ZT pins Home StatusNotice low-stock itemName to ASCII C", () => {
   );
   assert.match(homeSource, /resolvePurchaseAuthorityBlockerRecovery\(/);
 
-  // Leave Home greeting restaurant.name alone on tip (open #1044).
-  assert.match(
-    homeSource,
-    /t\("home\.greeting\.subtext", \{\s*restaurant: restaurant\.name/
-  );
+  // Soft-seq tip adaptation: stacked Home greeting restaurant.name ASCII C
+  // (#1044 soft-seq) now soft-nulls the greeting subtext path.
+  assert.match(homeSource, /normalizeHomeGreetingRestaurantName\(/);
+  assert.match(homeSource, /t\("home\.greeting\.subtext\.none"\)/);
 
   const identityCode = identitySource.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
   assert.doesNotMatch(identityCode, /homeStatusTopRiskIdentity/);

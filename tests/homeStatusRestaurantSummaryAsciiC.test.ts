@@ -61,11 +61,10 @@ test("MISE-005YE pins Home StatusNotice restaurantStatus.summary to ASCII C", ()
   );
   assert.match(homeSource, /resolvePurchaseAuthorityBlockerRecovery\(/);
 
-  // Leave Home greeting restaurant.name alone on tip (open #1044).
-  assert.match(
-    homeSource,
-    /t\("home\.greeting\.subtext", \{\s*restaurant: restaurant\.name/
-  );
+  // Soft-seq tip adaptation: stacked Home greeting restaurant.name ASCII C
+  // (#1044 soft-seq) now soft-nulls the greeting subtext path.
+  assert.match(homeSource, /normalizeHomeGreetingRestaurantName\(/);
+  assert.match(homeSource, /t\("home\.greeting\.subtext\.none"\)/);
 
   // Soft-seq tip adaptation: stacked StatusNotice topRisk ASCII C (#1138)
   // now soft-nulls the topRisk gate ahead of summary fallthrough.

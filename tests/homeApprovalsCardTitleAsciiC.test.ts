@@ -71,11 +71,10 @@ test("MISE-005WO pins Home ApprovalsSection card.title to ASCII C", () => {
     /whyItMatters\s*\|\|\s*t\("home\.approvals\.whyItMatters\.none"\)/
   );
 
-  // Leave Home greeting restaurant.name alone on tip (open #1044).
-  assert.match(
-    homeSource,
-    /t\("home\.greeting\.subtext", \{\s*restaurant: restaurant\.name/
-  );
+  // Soft-seq tip adaptation: stacked Home greeting restaurant.name ASCII C
+  // (#1044 soft-seq) now soft-nulls the greeting subtext path.
+  assert.match(homeSource, /normalizeHomeGreetingRestaurantName\(/);
+  assert.match(homeSource, /t\("home\.greeting\.subtext\.none"\)/);
 
   // Soft-seq tip adaptation: stacked StatusNotice approval-title ASCII C
   // (#1011 soft-seq) is now present beside ApprovalsSection card.title.
