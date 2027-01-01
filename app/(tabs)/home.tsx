@@ -27,7 +27,22 @@ import type {
   OperatingBrief,
   OperatingBriefApprovalCard
 } from "../../services/domain/operatingBrief";
-import { hourInTimeZone } from "../../services/domain/operatingPlan";
+import { greetingPeriodForNow } from "../../services/domain/homeGreeting";
+import {
+  isPilotReadinessBlockedError,
+  isPilotReadinessUnavailableError
+} from "../../services/domain/pilotReadiness";
+import {
+  isPurchaseAuthorityBlockedError,
+  purchaseAuthorityBlockerMessageKey,
+  resolvePurchaseAuthorityBlockerRecovery,
+  type PurchaseAuthorityResult
+} from "../../services/domain/purchaseAuthority";
+import { normalizeHomeStatusApprovalTitle } from "../../services/domain/homeStatusApprovalTitleIdentity";
+import { normalizeHomeApprovalsApproveButtonTitle } from "../../services/domain/presentationHomeApprovalsApproveButtonTitleIdentity";
+import { normalizeHomeApprovalsCardTitle } from "../../services/domain/presentationHomeApprovalsCardTitleIdentity";
+import { normalizeHomeApprovalsRecommendedAction } from "../../services/domain/presentationHomeApprovalsRecommendedActionIdentity";
+import { normalizeHomeApprovalsWhyItMatters } from "../../services/domain/presentationHomeApprovalsWhyItMattersIdentity";
 import {
   classifyOperationalTodayTaskTiming,
   type OperationalTodayTask,
@@ -36,15 +51,22 @@ import {
 import {
   approveOperatingDecision,
   fetchOperatingBrief,
+  fetchPilotReadiness,
   fetchTodaySummary,
   type TodayCommandCenterSummary
 } from "../../services/miseService";
 import { runScheduledRecalculations } from "../../services/application/scheduledRecalculations";
+import type { PilotReadiness } from "../../services/domain/pilotReadiness";
 import type { RecalculationAttentionSummary } from "../../services/presentation/recalculationPresentation";
 import {
   inventoryHealthTier,
   type InventoryHealthTier
 } from "../../services/presentation/inventoryHealthPresentation";
+import {
+  homePilotReadinessAreaLabelKey,
+  homePilotReadinessGate,
+  type HomePilotReadinessGate
+} from "../../services/presentation/pilotRecommendUiGate";
 import { presentOperationalTodayTask } from "../../services/presentation/operationsPresentation";
 import { taskRoleLabelKey } from "../../services/presentation/taskRoleLabel";
 import { captureMiseError } from "../../services/telemetry";
@@ -68,10 +90,15 @@ export default function HomeScreen() {
   const { formatCurrency, formatDate, formatNumber, t, locale } = useLocale();
   const [summary, setSummary] = useState<TodayCommandCenterSummary | null>(null);
   const [brief, setBrief] = useState<OperatingBrief | null>(null);
+  const [pilotReadiness, setPilotReadiness] = useState<PilotReadiness | null>(null);
+  const [readinessLoadError, setReadinessLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [approvingId, setApprovingId] = useState<string | null>(null);
   const [approvalNotice, setApprovalNotice] = useState<string | null>(null);
+  const [approvalAuthorities, setApprovalAuthorities] = useState<
+    Record<string, PurchaseAuthorityResult>
+  >({});
   const [loadedRestaurantId, setLoadedRestaurantId] = useState<string | null>(null);
   const [recalcAttention, setRecalcAttention] =
     useState<RecalculationAttentionSummary | null>(null);
@@ -84,10 +111,13 @@ export default function HomeScreen() {
     requestIdRef.current += 1;
     setSummary(null);
     setBrief(null);
+    setPilotReadiness(null);
+    setReadinessLoadError(false);
     setLoadedRestaurantId(null);
     setError(null);
     setApprovingId(null);
     setApprovalNotice(null);
+    setApprovalAuthorities({});
     setRecalcAttention(null);
     lastSeenSessionRef.current = null;
     setLoading(Boolean(restaurant));
@@ -129,18 +159,34 @@ export default function HomeScreen() {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       setRecalcAttention(recalculation);
 
-      const [nextSummary, nextBrief] = await Promise.all([
+      const [nextSummary, nextBrief, nextReadiness] = await Promise.all([
         fetchTodaySummary(restaurantId),
-        fetchOperatingBrief(restaurantId, { lastSeenAt })
+        fetchOperatingBrief(restaurantId, { lastSeenAt }),
+        fetchPilotReadiness(restaurantId).then(
+          (readiness) => ({ ok: true as const, readiness }),
+          (readinessError) => {
+            captureMiseError(readinessError, {
+              flow: "home",
+              operation: "pilot_readiness",
+              restaurant_id: restaurantId
+            });
+            return { ok: false as const, readiness: null };
+          }
+        )
       ]);
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       setSummary(nextSummary);
       setBrief(nextBrief);
+      setPilotReadiness(nextReadiness.ok ? nextReadiness.readiness : null);
+      setReadinessLoadError(!nextReadiness.ok);
       setLoadedRestaurantId(restaurantId);
     } catch (loadError) {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       captureMiseError(loadError, { flow: "home", operation: "load", restaurant_id: restaurantId });
       setError(t("home.error"));
+      // Fail closed: never leave a prior restaurant's readiness visible after a load failure.
+      setPilotReadiness(null);
+      setReadinessLoadError(true);
     } finally {
       if (requestId === requestIdRef.current && activeRestaurantIdRef.current === restaurantId) setLoading(false);
     }
@@ -167,6 +213,10 @@ export default function HomeScreen() {
 
   const visibleSummary = loadedRestaurantId === restaurant?.id ? summary : null;
   const visibleBrief = loadedRestaurantId === restaurant?.id ? brief : null;
+  const visibleReadiness = loadedRestaurantId === restaurant?.id ? pilotReadiness : null;
+  const visibleReadinessLoadError =
+    loadedRestaurantId === restaurant?.id ? readinessLoadError : false;
+  const readinessGate = homePilotReadinessGate(visibleReadiness, visibleReadinessLoadError);
 
   if (!restaurant) {
     return (
@@ -194,7 +244,7 @@ export default function HomeScreen() {
         {/* The restaurant chip lives in the brand chrome (see Screen.tsx), the
             way the concept binds it to the wordmark. */}
         <View style={styles.greetingBlock}>
-          <Text style={styles.greeting}>{t(greetingKeyForNow(restaurant.timezone), { name: greetingName })}</Text>
+          <Text style={styles.greeting}>{t(greetingKeyForRestaurant(restaurant.timezone), { name: greetingName })}</Text>
           <Text style={styles.greetingSubtext} numberOfLines={2}>
             {t("home.greeting.subtext", { restaurant: restaurant.name })}
           </Text>
@@ -232,6 +282,8 @@ export default function HomeScreen() {
           />
         ) : null}
 
+        <HomePilotReadinessNotice gate={readinessGate} t={t} onRetry={() => void load()} />
+
         {visibleBrief ? <RestaurantStatusCard brief={visibleBrief} t={t} /> : null}
 
         {visibleSummary ? (
@@ -265,6 +317,8 @@ export default function HomeScreen() {
           <ApprovalsSection
             brief={visibleBrief}
             approvingId={approvingId}
+            approvalAuthorities={approvalAuthorities}
+            canOneTapRecommend={readinessGate.canOneTapRecommend}
             t={t}
             onApprove={async (card) => {
               if (!restaurant || approvingId) return;
@@ -276,8 +330,18 @@ export default function HomeScreen() {
                 }
                 return;
               }
+              if (!readinessGate.canOneTapRecommend) {
+                router.push("/settings/pos");
+                return;
+              }
               setApprovingId(card.id);
               setApprovalNotice(null);
+              setApprovalAuthorities((current) => {
+                if (!(card.id in current)) return current;
+                const next = { ...current };
+                delete next[card.id];
+                return next;
+              });
               try {
                 await approveOperatingDecision(restaurant.id, {
                   recommendationId: card.recommendationId,
@@ -293,7 +357,23 @@ export default function HomeScreen() {
                   operation: "approve",
                   restaurant_id: restaurant.id
                 });
-                if (activeRestaurantIdRef.current === restaurant.id) {
+                if (activeRestaurantIdRef.current !== restaurant.id) return;
+                if (isPurchaseAuthorityBlockedError(approveError)) {
+                  setApprovalAuthorities((current) => ({
+                    ...current,
+                    [card.id]: approveError.authority
+                  }));
+                  const firstBlocker = approveError.authority.blockers[0];
+                  setApprovalNotice(
+                    firstBlocker
+                      ? t(purchaseAuthorityBlockerMessageKey(firstBlocker.code) as MessageKey)
+                      : t("home.approvals.approveError")
+                  );
+                } else if (isPilotReadinessBlockedError(approveError)) {
+                  setApprovalNotice(t("home.approvals.readinessBlocked"));
+                } else if (isPilotReadinessUnavailableError(approveError)) {
+                  setApprovalNotice(t("home.approvals.readinessUnavailable"));
+                } else {
                   setApprovalNotice(t("home.approvals.approveError"));
                 }
               } finally {
@@ -315,6 +395,52 @@ export default function HomeScreen() {
         />
       </View>
     </Screen>
+  );
+}
+
+function HomePilotReadinessNotice({
+  gate,
+  t,
+  onRetry
+}: {
+  gate: HomePilotReadinessGate;
+  t: Translator;
+  onRetry: () => void;
+}) {
+  if (!gate.showBanner) return null;
+
+  if (gate.bannerKind === "unavailable") {
+    return (
+      <StatusNotice
+        tone="warning"
+        title={t("home.readiness.unavailableTitle")}
+        message={t("home.readiness.unavailableBody")}
+        actionLabel={t("common.retry")}
+        onAction={onRetry}
+      />
+    );
+  }
+
+  const areas = gate.attentionAreaIds
+    .map((areaId) => t(homePilotReadinessAreaLabelKey(areaId)))
+    .join(", ");
+
+  return (
+    <StatusNotice
+      tone="warning"
+      title={
+        gate.bannerKind === "blocked_recommend"
+          ? t("home.readiness.blockedRecommendTitle")
+          : t("home.readiness.blockedSendTitle")
+      }
+      message={
+        gate.bannerKind === "blocked_recommend"
+          ? t("home.readiness.blockedRecommendBody", { areas })
+          : t("home.readiness.blockedSendBody", { areas })
+      }
+      actionLabel={t("home.readiness.action")}
+      onAction={() => router.push("/settings/pos")}
+    />
   );
 }
 
@@ -341,18 +467,54 @@ function RestaurantStatusCard({
   const topRisk = brief.restaurantStatus.topRisk?.trim();
   const primaryMenuRisk = brief.outlook.menuRisks[0];
   const primaryApproval = brief.needsApproval[0];
+  // MISE-005VC: pin StatusNotice approval title to ASCII C.
+  // Soft-null / Unicode-padded titles fall through to the localized status
+  // key without inventing a clean headline via Unicode `.trim()`, and without
+  // letting raw truthy Unicode-only space bypass that fallback. Soft-seq tip
+  // adaptations keep POS/Gmail connection-failure titles ahead of this gate.
+  const approvalTitle = normalizeHomeStatusApprovalTitle(primaryApproval?.title);
+  const posConnectionError = brief.outlook.posConnectionStatus === "error";
+  const emailConnectionError = brief.outlook.emailConnectionStatus === "error";
 
   return (
     <StatusNotice
       variant="row"
-      tone={brief.restaurantStatus.status === "attention_needed" ? "warning" : "danger"}
+      tone={
+        posConnectionError ||
+        emailConnectionError ||
+        brief.restaurantStatus.status === "at_risk"
+          ? "danger"
+          : "warning"
+      }
       title={
         primaryMenuRisk
           ? t("home.alert.lowStock.itemTitle", { item: primaryMenuRisk.itemName })
-          : primaryApproval?.title || t(statusKey)
+          : posConnectionError
+            ? t("home.alert.posSync.title")
+            : emailConnectionError
+              ? t("home.alert.gmailSync.title")
+              : approvalTitle || t(statusKey)
       }
-      message={topRisk ? t(statusKey) : primaryApproval?.whyItMatters ?? brief.restaurantStatus.summary}
-      onPress={() => router.push(primaryApproval ? "/orders" : "/today")}
+      message={
+        posConnectionError && !primaryMenuRisk
+          ? brief.outlook.posConnectionDetail
+          : emailConnectionError && !primaryMenuRisk
+            ? brief.outlook.emailConnectionDetail
+            : topRisk
+              ? t(statusKey)
+              : primaryApproval?.whyItMatters ?? brief.restaurantStatus.summary
+      }
+      onPress={() =>
+        router.push(
+          posConnectionError && !primaryMenuRisk
+            ? "/settings/pos"
+            : emailConnectionError && !primaryMenuRisk
+              ? "/settings/gmail"
+              : primaryApproval
+                ? "/orders"
+                : "/today"
+        )
+      }
     />
   );
 }
@@ -360,11 +522,15 @@ function RestaurantStatusCard({
 function ApprovalsSection({
   brief,
   approvingId,
+  approvalAuthorities,
+  canOneTapRecommend,
   t,
   onApprove
 }: {
   brief: OperatingBrief;
   approvingId: string | null;
+  approvalAuthorities: Record<string, PurchaseAuthorityResult>;
+  canOneTapRecommend: boolean;
   t: Translator;
   onApprove: (card: OperatingBriefApprovalCard) => void | Promise<void>;
 }) {
@@ -380,12 +546,88 @@ function ApprovalsSection({
         <Text style={styles.emptyCopy}>{t("home.approvals.empty")}</Text>
       ) : (
         cards.map((card) => {
-          const canOneTap = Boolean(card.recommendationId);
+          const canOneTap = Boolean(card.recommendationId) && canOneTapRecommend;
+          const reviewSetup = Boolean(card.recommendationId) && !canOneTapRecommend;
+          const authority = approvalAuthorities[card.id];
+          const authorityBlockers = authority?.blockers ?? [];
+          const approvalBlocked = authority?.ready === false;
+          // MISE-005ACA: pin Home ApprovalsSection approve/review Button a11y
+          // card.title to ASCII C. Soft-null empty / Unicode-padded /
+          // control-bearing titles before home.approvals.approveAccessibility
+          // / reviewAccessibility interpolations so padding cannot invent a
+          // clean approval identity and blank-looking titles fall through to
+          // localized home.approvals.approveAccessibility.title.none.
+          // MISE-005WO: pin Home ApprovalsSection cardTitle Text display to
+          // ASCII C. Soft-null / Unicode-padded titles fall through to
+          // home.approvals.cardTitle.none without inventing clean approval
+          // identity from NBSP/em-space padding.
+          // MISE-005YB: pin Home ApprovalsSection card.recommendedAction to
+          // ASCII C. Soft-null / Unicode-padded recommended actions fall
+          // through to home.approvals.recommendedAction.none without inventing
+          // clean action copy from NBSP/em-space padding, and without letting
+          // Unicode-only space or empty string render a blank-looking cardBody.
+          // MISE-005YC: pin Home ApprovalsSection card.whyItMatters to ASCII C.
+          // Soft-null empty / Unicode-padded / unsafe why copy so metaLine falls
+          // through to home.approvals.whyItMatters.none without inventing clean
+          // reason equality via Unicode String#trim. Leave StatusNotice approval
+          // titles (#1011) alone. Preserve tip pilot-readiness one-tap gate,
+          // reviewSetup copy, and purchase-authority recovery CTAs.
+          const approveButtonTitle =
+            normalizeHomeApprovalsApproveButtonTitle(card.title) ||
+            t("home.approvals.approveAccessibility.title.none");
+          const cardTitle =
+            normalizeHomeApprovalsCardTitle(card.title) ||
+            t("home.approvals.cardTitle.none");
+          const recommendedAction =
+            normalizeHomeApprovalsRecommendedAction(card.recommendedAction);
+          const whyItMatters = normalizeHomeApprovalsWhyItMatters(card.whyItMatters);
           return (
             <View key={card.id} style={styles.briefCard}>
-              <Text style={styles.cardTitle}>{card.title}</Text>
-              <Text style={styles.cardBody}>{card.recommendedAction}</Text>
-              <Text style={styles.metaLine}>{t("home.approvals.why")}: {card.whyItMatters}</Text>
+              <Text style={styles.cardTitle}>{cardTitle}</Text>
+              <Text style={styles.cardBody}>
+                {recommendedAction || t("home.approvals.recommendedAction.none")}
+              </Text>
+              <Text style={styles.metaLine}>
+                {t("home.approvals.why")}: {whyItMatters || t("home.approvals.whyItMatters.none")}
+              </Text>
+              {reviewSetup ? (
+                <Text style={styles.metaLine}>{t("home.approvals.readinessBlockedHint")}</Text>
+              ) : null}
+              {approvalBlocked ? (
+                <View style={styles.blockerPanel} accessibilityLiveRegion="polite">
+                  <Text style={styles.blockerTitle}>{t("orders.authority.title")}</Text>
+                  {authorityBlockers.slice(0, 3).map((blocker) => {
+                    const recovery = authority
+                      ? resolvePurchaseAuthorityBlockerRecovery(blocker.code, authority.evidence)
+                      : null;
+                    return (
+                      <View key={blocker.code} style={styles.blockerRow}>
+                        <Text style={styles.blockerText}>
+                          {t(purchaseAuthorityBlockerMessageKey(blocker.code) as MessageKey)}
+                        </Text>
+                        {recovery ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={t(recovery.labelKey)}
+                            onPress={() => router.push(recovery.href as never)}
+                            style={({ pressed }) => [
+                              styles.blockerRecovery,
+                              pressed && styles.pressed
+                            ]}
+                          >
+                            <Text style={styles.blockerRecoveryText}>{t(recovery.labelKey)}</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                  {authorityBlockers.length > 3 ? (
+                    <Text style={styles.blockerText}>
+                      {t("orders.authority.more", { count: authorityBlockers.length - 3 })}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
               <View style={styles.approvalActions}>
                 <Button
                   title={
@@ -393,10 +635,24 @@ function ApprovalsSection({
                       ? t("home.approvals.approving")
                       : canOneTap
                         ? t("home.approvals.approve")
-                        : t("home.approvals.review")
+                        : reviewSetup
+                          ? t("home.approvals.reviewSetup")
+                          : t("home.approvals.review")
                   }
+                  accessibilityLabel={
+                    canOneTap
+                      ? t("home.approvals.approveAccessibility", {
+                          title: approveButtonTitle
+                        })
+                      : t("home.approvals.reviewAccessibility", {
+                          title: approveButtonTitle
+                        })
+                  }
+                  accessibilityState={{
+                    disabled: Boolean(approvingId) || (canOneTap && approvalBlocked)
+                  }}
                   onPress={() => void onApprove(card)}
-                  disabled={Boolean(approvingId)}
+                  disabled={Boolean(approvingId) || (canOneTap && approvalBlocked)}
                   style={styles.approvalButton}
                 />
               </View>
@@ -777,11 +1033,15 @@ function firstName(name: string | null | undefined) {
 // The greeting must read in the restaurant's timezone for the same reason the
 // activity log does: a manager away from the site would otherwise be greeted
 // against their own device clock rather than the service they are running.
-function greetingKeyForNow(timeZone: string): MessageKey {
-  const hour = hourInTimeZone(new Date(), timeZone);
-  if (hour < 12) return "home.greeting.morning";
-  if (hour < 17) return "home.greeting.afternoon";
-  return "home.greeting.evening";
+// Invalid or Unicode-padded IANA names fail closed in domain instead of
+// inventing morning/afternoon/evening via hourInTimeZone's UTC fallback; the
+// UI then uses a time-neutral hello rather than crashing Home.
+function greetingKeyForRestaurant(timeZone: string): MessageKey {
+  try {
+    return `home.greeting.${greetingPeriodForNow(timeZone)}`;
+  } catch {
+    return "home.greeting.hello";
+  }
 }
 
 function operatingBriefSeenKey(restaurantId: string) {
@@ -914,6 +1174,39 @@ const styles = StyleSheet.create({
   },
   approvalButton: {
     alignSelf: "flex-start"
+  },
+  blockerPanel: {
+    borderLeftWidth: 3,
+    borderLeftColor: colors.caution,
+    backgroundColor: colors.cautionSoft,
+    borderRadius: radii.md,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    gap: 3
+  },
+  blockerTitle: {
+    color: colors.text,
+    ...conceptTypography.caption,
+    fontFamily: fontFamilies.semibold
+  },
+  blockerRow: {
+    gap: 2
+  },
+  blockerText: {
+    color: colors.muted,
+    ...conceptTypography.caption
+  },
+  blockerRecovery: {
+    alignSelf: "flex-start",
+    minHeight: 44,
+    justifyContent: "center",
+    paddingVertical: 4
+  },
+  blockerRecoveryText: {
+    color: colors.text,
+    ...conceptTypography.caption,
+    fontFamily: fontFamilies.semibold,
+    textDecorationLine: "underline"
   },
   briefingSection: {
     gap: 0
