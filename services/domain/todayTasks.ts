@@ -11,6 +11,7 @@ import type {
   SupplierOrder
 } from "../../types/mise";
 import type { TodayTaskPresentationDescriptor } from "../../types/presentation";
+import { posPlanningNeedsOperatorAttention } from "./posPlanningSync";
 
 /**
  * Today tasks are projections of authoritative workflow state. They are never
@@ -123,6 +124,7 @@ export function deriveOperationalTodayTasks(
 ): OperationalTodayTask[] {
   const restaurantId = input.restaurantId.trim();
   if (!restaurantId) throw new Error("A restaurant is required to derive Today tasks.");
+  requireRestaurantTimeZone(input.restaurantTimeZone);
 
   const includeCompleted = input.includeCompleted ?? false;
   const tasks: OperationalTodayTask[] = [];
@@ -422,7 +424,8 @@ export function deriveOperationalTodayTasks(
       );
     } else {
       for (const integration of integrations) {
-        const isComplete = integration.status === "connected";
+        const planningAttention = posPlanningNeedsOperatorAttention(integration);
+        const isComplete = integration.status === "connected" && !planningAttention;
         const provider = providerLabel(integration.provider);
         pushIfVisible(
           tasks,
@@ -430,29 +433,45 @@ export function deriveOperationalTodayTasks(
             restaurantId,
             sourceKind: "integration",
             sourceId: integration.id,
-            sourceStatus: integration.status,
-            title: isComplete ? `${provider} sales connected` : `Fix ${provider} sales connection`,
+            sourceStatus: planningAttention ? "planning_stale" : integration.status,
+            title: planningAttention
+              ? `Refresh ${provider} planning after sales sync`
+              : isComplete
+                ? `${provider} sales connected`
+                : `Fix ${provider} sales connection`,
             detail: integrationDetail(integration),
             presentation: {
-              code: isComplete ? "today.integration.connected" : "today.integration.repair",
+              code: planningAttention
+                ? "today.integration.planningStale"
+                : isComplete
+                  ? "today.integration.connected"
+                  : "today.integration.repair",
               values: {
                 providerName: provider,
                 status: integration.status,
-                lastSyncAt: integration.last_sync_at
+                lastSyncAt: integration.last_sync_at,
+                planningSyncStatus: integration.planning_sync_status,
+                planningSyncErrorCode: integration.planning_sync_error_code
               }
             },
-            priority: integration.status === "error" ? "urgent" : "high",
+            priority: integration.status === "error" || planningAttention ? "urgent" : "high",
             action: {
               intent: "manage_pos_connection",
-              label: isComplete ? "View connection" : "Review connection",
+              label: planningAttention
+                ? "Refresh planning"
+                : isComplete
+                  ? "View connection"
+                  : "Review connection",
               route: "/settings/pos",
               entityId: integration.id
             },
             requiredRole: "owner_admin",
             isComplete,
-            completionReason: isComplete
-              ? "POS integration reports a connected source state."
-              : `POS integration reports ${integration.status}.`
+            completionReason: planningAttention
+              ? "Sales synced, but operational planning refresh failed and must be retried."
+              : isComplete
+                ? "POS integration reports a connected source state."
+                : `POS integration reports ${integration.status}.`
           }),
           includeCompleted
         );
@@ -515,6 +534,7 @@ export function classifyOperationalTodayTaskTiming(
   task: Pick<OperationalTodayTask, "dueAt" | "dueDate">,
   options: OperationalTodayTaskSortOptions
 ): OperationalTodayTaskTiming {
+  requireRestaurantTimeZone(options.restaurantTimeZone);
   const now = validNow(options.now);
   const dueSoonWindowMs = validDueSoonWindow(options.dueSoonWindowMs);
   const dueAt = utcInstant(task.dueAt);
@@ -749,6 +769,9 @@ function providerLabel(provider: PosIntegration["provider"]) {
 }
 
 function integrationDetail(integration: PosIntegration) {
+  if (posPlanningNeedsOperatorAttention(integration)) {
+    return "Sales synced, but inventory planning did not refresh. Open POS settings and sync again or refresh signals.";
+  }
   if (integration.status === "connected") {
     return integration.last_sync_at
       ? `Last successful sync: ${integration.last_sync_at}.`
@@ -794,6 +817,19 @@ function validDateKey(value: string | null | undefined): value is string {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
+function requireRestaurantTimeZone(timeZone: string) {
+  if (!timeZone.trim()) {
+    throw new Error("Today tasks require a restaurant timezone.");
+  }
+  try {
+    // Validate the raw IANA value. Do not Unicode-trim into a clean identity —
+    // padding that survives emptiness checks must fail closed, not invent UTC.
+    new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date(0));
+  } catch {
+    throw new Error("Today tasks require a valid restaurant timezone.");
+  }
+}
+
 function dateKeyInTimeZone(date: Date, timeZone: string) {
   try {
     const parts = new Intl.DateTimeFormat("en-US", {
@@ -808,7 +844,8 @@ function dateKeyInTimeZone(date: Date, timeZone: string) {
     const day = values.get("day");
     if (year && month && day) return `${year}-${month}-${day}`;
   } catch {
-    // Invalid or unavailable timezones intentionally fall back to UTC below.
+    // Callers must fail closed via requireRestaurantTimeZone before this path.
+    // Retain UTC only as a last-resort defense if Intl rejects mid-format.
   }
   return date.toISOString().slice(0, 10);
 }
