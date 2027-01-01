@@ -50,7 +50,12 @@ const restaurantOwnedTables = new Set([
   "recalculation_runs",
   "inventory_count_sessions",
   "inventory_count_lines",
-  "purchase_lines"
+  "purchase_lines",
+  "storage_locations",
+  "inventory_location_balances",
+  "purchase_line_item_links",
+  "purchase_line_credit_attachments",
+  "purchase_line_item_key_aliases"
 ]);
 
 const tenantAuthorizationTables = new Set(["restaurant_memberships"]);
@@ -165,7 +170,12 @@ const selectOnlyAuthenticatedTables = new Set([
   "setup_attachments",
   "inventory_count_sessions",
   "inventory_count_lines",
-  "purchase_lines"
+  "purchase_lines",
+  "storage_locations",
+  "inventory_location_balances",
+  "purchase_line_item_links",
+  "purchase_line_credit_attachments",
+  "purchase_line_item_key_aliases"
 ]);
 
 runRequired("Running existing static security checks...", process.execPath, ["scripts/security-static.mjs"]);
@@ -278,7 +288,9 @@ const serviceOnlyPublicFunctions = new Set([
   "public.record_edge_function_security_event",
   "public.service_create_rules_engine_ai_insight",
   "public.service_apply_pilot_operational_control",
-  "public.service_set_system_operational_mode"
+  "public.service_set_system_operational_mode",
+  "public.service_reserve_membershipless_account_deletion",
+  "public.service_record_membershipless_account_deletion_event"
 ]);
 const globalServiceOnlyPublicFunctions = new Set([
   "public.service_claim_outreach_enrollment",
