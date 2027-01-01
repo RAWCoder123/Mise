@@ -1,3 +1,7 @@
+import {
+  validateFindingDecisionClientEventIdEvidence,
+  validateFindingDecisionIdempotencyKeyEvidence
+} from "./findingDecisionIdentityKeyEvidence";
 import type {
   FindingCategory,
   FindingEvidenceReference,
@@ -205,6 +209,35 @@ export function normalizeOperationalFindingDecisionInput(
     throw new Error("Finding decision edit is invalid.");
   }
 
+  // Identity keys must already be trimmed (matches DB tip). Blankness stays
+  // with requireBoundedText below; padding invents a parallel unique identity.
+  if (typeof input.clientEventId === "string" && input.clientEventId.trim() !== "") {
+    const clientEventIdEvidence = validateFindingDecisionClientEventIdEvidence({
+      clientEventId: input.clientEventId
+    });
+    if (clientEventIdEvidence) {
+      throw new Error("Finding decision client event id must be non-blank and unpadded.");
+    }
+  }
+  if (typeof input.idempotencyKey === "string" && input.idempotencyKey.trim() !== "") {
+    const idempotencyKeyEvidence = validateFindingDecisionIdempotencyKeyEvidence({
+      idempotencyKey: input.idempotencyKey
+    });
+    if (idempotencyKeyEvidence) {
+      throw new Error("Finding decision idempotency key must be non-blank and unpadded.");
+    }
+  }
+  const clientEventId = requireBoundedText(
+    input.clientEventId,
+    "Finding decision event identity",
+    200
+  );
+  const idempotencyKey = requireBoundedText(
+    input.idempotencyKey,
+    "Finding decision idempotency key",
+    240
+  );
+
   return {
     restaurantId,
     finding: {
@@ -220,8 +253,8 @@ export function normalizeOperationalFindingDecisionInput(
     },
     decisionType: input.decisionType,
     editedRecommendedAction,
-    clientEventId: requireBoundedText(input.clientEventId, "Finding decision event identity", 200),
-    idempotencyKey: requireBoundedText(input.idempotencyKey, "Finding decision idempotency key", 240)
+    clientEventId,
+    idempotencyKey
   };
 }
 
