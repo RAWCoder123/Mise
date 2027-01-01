@@ -39,6 +39,7 @@ import {
   type PurchaseAuthorityResult
 } from "../../services/domain/purchaseAuthority";
 import { normalizeHomeStatusApprovalTitle } from "../../services/domain/homeStatusApprovalTitleIdentity";
+import { normalizeHomeStatusRestaurantSummary } from "../../services/domain/homeStatusRestaurantSummaryIdentity";
 import { normalizeHomeStatusWhyItMatters } from "../../services/domain/homeStatusWhyItMattersIdentity";
 import { normalizeHomeApprovalsApproveButtonTitle } from "../../services/domain/presentationHomeApprovalsApproveButtonTitleIdentity";
 import { normalizeHomeApprovalsCardTitle } from "../../services/domain/presentationHomeApprovalsCardTitleIdentity";
@@ -476,14 +477,27 @@ function RestaurantStatusCard({
   const approvalTitle = normalizeHomeStatusApprovalTitle(primaryApproval?.title);
   // MISE-005YD: pin Home StatusNotice primaryApproval.whyItMatters to ASCII C.
   // Soft-null empty / Unicode-padded / unsafe why copy so the StatusNotice
-  // message falls through to brief.restaurantStatus.summary without inventing
-  // clean reason equality via Unicode String#trim. Prior `??` path let
-  // non-nullish Unicode-only space or empty string render a blank-looking
-  // StatusNotice message and block the restaurant-status summary fallback.
-  // Soft-seq tip adaptations preserve StatusNotice approval titles, Approvals
-  // Section ASCII-C pins, and POS/Gmail connection-failure message precedence.
+  // message falls through to restaurantStatusSummary without inventing clean
+  // reason equality via Unicode String#trim. Prior `??` path let non-nullish
+  // Unicode-only space or empty string render a blank-looking StatusNotice
+  // message and block the restaurant-status summary fallback. Soft-seq tip
+  // adaptations preserve StatusNotice approval titles, Approvals Section
+  // ASCII-C pins, and POS/Gmail connection-failure message precedence.
   const approvalWhyItMatters = normalizeHomeStatusWhyItMatters(
     primaryApproval?.whyItMatters
+  );
+  // MISE-005YE: pin Home StatusNotice restaurantStatus.summary to ASCII C.
+  // Soft-null empty / Unicode-padded / unsafe summary copy so the StatusNotice
+  // message falls through to t(statusKey) without inventing clean summary
+  // equality via Unicode String#trim. Prior raw-summary path let non-nullish
+  // Unicode-only space or empty string render a blank-looking StatusNotice
+  // message with no intentional localized status-sentence fallback. Soft-seq
+  // tip adaptations preserve StatusNotice whyItMatters / approval titles,
+  // ApprovalsSection ASCII-C pins, POS/Gmail connection-failure message
+  // precedence, pilot-readiness one-tap gate, and purchase-authority recovery
+  // CTAs. Leave topRisk?.trim() and Home greeting restaurant.name alone.
+  const restaurantStatusSummary = normalizeHomeStatusRestaurantSummary(
+    brief.restaurantStatus.summary
   );
   const posConnectionError = brief.outlook.posConnectionStatus === "error";
   const emailConnectionError = brief.outlook.emailConnectionStatus === "error";
@@ -514,7 +528,7 @@ function RestaurantStatusCard({
             ? brief.outlook.emailConnectionDetail
             : topRisk
               ? t(statusKey)
-              : approvalWhyItMatters || brief.restaurantStatus.summary
+              : approvalWhyItMatters || restaurantStatusSummary || t(statusKey)
       }
       onPress={() =>
         router.push(

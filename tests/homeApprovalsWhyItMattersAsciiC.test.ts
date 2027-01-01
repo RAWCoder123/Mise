@@ -71,10 +71,12 @@ test("MISE-005YC pins Home ApprovalsSection card.whyItMatters to ASCII C", () =>
   );
 
   // Soft-seq tip adaptation: stacked StatusNotice whyItMatters ASCII C
-  // (#1136 soft-seq) owns the StatusNotice message fallback beside this pin.
+  // (#1136 soft-seq) and StatusNotice summary ASCII C (#1137 soft-seq) own
+  // the StatusNotice message fallback beside this pin.
+  assert.match(homeSource, /normalizeHomeStatusRestaurantSummary\(/);
   assert.match(
     homeSource,
-    /approvalWhyItMatters\s*\|\|\s*brief\.restaurantStatus\.summary/
+    /approvalWhyItMatters\s*\|\|\s*restaurantStatusSummary\s*\|\|\s*t\(statusKey\)/
   );
 
   // Leave Home greeting restaurant.name alone on tip (open #1044).

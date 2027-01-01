@@ -33,7 +33,7 @@ test("MISE-005YD pins Home StatusNotice primaryApproval.whyItMatters to ASCII C"
   assert.match(homeSource, /normalizeHomeStatusWhyItMatters\(/);
   assert.match(
     homeSource,
-    /approvalWhyItMatters\s*\|\|\s*brief\.restaurantStatus\.summary/
+    /approvalWhyItMatters\s*\|\|\s*restaurantStatusSummary\s*\|\|\s*t\(statusKey\)/
   );
   assert.doesNotMatch(
     homeSource,
@@ -43,10 +43,12 @@ test("MISE-005YD pins Home StatusNotice primaryApproval.whyItMatters to ASCII C"
   // Soft-seq tip adaptation: tip #1975 already owns StatusNotice approval
   // titles, ApprovalsSection whyItMatters / recommendedAction / card.title /
   // approve-button a11y ASCII C, Home POS/Gmail connection-failure StatusNotice
-  // titles, and pilot-readiness / purchase-authority recovery chrome. Preserve
-  // those paths rather than requiring the older alone-OK StatusNotice shape
-  // from draft #1136.
+  // titles, and pilot-readiness / purchase-authority recovery chrome. Soft-seq
+  // StatusNotice summary ASCII C (#1137) now soft-nulls the summary operand
+  // into t(statusKey). Preserve those paths rather than requiring the older
+  // alone-OK StatusNotice shape from draft #1136.
   assert.match(homeSource, /normalizeHomeStatusApprovalTitle\(/);
+  assert.match(homeSource, /normalizeHomeStatusRestaurantSummary\(/);
   assert.match(homeSource, /normalizeHomeApprovalsWhyItMatters\(/);
   assert.match(homeSource, /normalizeHomeApprovalsRecommendedAction\(/);
   assert.match(homeSource, /normalizeHomeApprovalsCardTitle\(/);
@@ -151,7 +153,7 @@ test("Home StatusNotice bypass proof: empty and Unicode-only-space whyItMatters 
   assert.equal(normalizeHomeStatusWhyItMatters(em) || "SUMMARY", "SUMMARY");
   assert.match(
     homeSource,
-    /approvalWhyItMatters\s*\|\|\s*brief\.restaurantStatus\.summary/
+    /approvalWhyItMatters\s*\|\|\s*restaurantStatusSummary\s*\|\|\s*t\(statusKey\)/
   );
 });
 
