@@ -100,6 +100,32 @@ test("repeated item waste becomes an attention signal with verified cost", () =>
   assert.equal(summary.topItems[0]?.distinctDayCount, 2);
   assert.equal(summary.recommendedAction, "review_repeat_item");
   assert.equal(summary.recentEvents[0]?.note, "Trim loss after prep");
+  assert.equal(summary.recentEvents[0]?.reasonCode, null);
+  assert.deepEqual(
+    summary.topReasons.map((entry) => entry.reasonCode),
+    [null]
+  );
+});
+
+test("dominant spoilage or expired reasons elevate waste attention", () => {
+  const summary = analyze([
+    event("waste-1", "tomatoes", 1000, "2026-08-03T14:00:00.000Z", {
+      reasonCode: "spoilage"
+    }),
+    event("waste-2", "tomatoes", 500, "2026-08-03T15:00:00.000Z", {
+      reasonCode: "expired"
+    }),
+    event("waste-3", "tomatoes", 250, "2026-08-03T18:00:00.000Z", {
+      reasonCode: "prep_trim"
+    })
+  ]);
+
+  assert.equal(summary.status, "attention");
+  assert.ok(summary.reasons.includes("dominant_spoilage"));
+  assert.ok(!summary.reasons.includes("repeat_item"));
+  assert.equal(summary.recommendedAction, "review_spoilage");
+  assert.equal(summary.topReasons[0]?.reasonCode, "spoilage");
+  assert.equal(summary.recentEvents[0]?.reasonCode, "prep_trim");
 });
 
 test("a material verified cost increase is compared with the prior window", () => {
@@ -184,20 +210,28 @@ test("the replaceable demo dataset carries reviewable persisted waste evidence",
   assert.equal(summary.trend, "up");
 
   seedDemoActivityFromState(state);
+  const wasteEventCount = state.inventoryEvents.filter((event) => event.eventType === "waste").length;
   assert.equal(
     state.activityEvents.filter((event) => event.activityType === "waste_analysis_completed")
       .length,
-    state.inventoryEvents.length
+    wasteEventCount
   );
   seedDemoActivityFromState(state);
   assert.equal(
     state.activityEvents.filter((event) => event.activityType === "waste_analysis_completed")
       .length,
-    state.inventoryEvents.length
+    wasteEventCount
   );
 
   const { inventoryEvents: _events, ...legacy } = state;
   const repaired = repairDemoState({ ...legacy, schema_version: 7 });
   assert.equal(repaired.migrated, true);
-  assert.equal(repaired.state.inventoryEvents.length, 5);
+  assert.equal(
+    repaired.state.inventoryEvents.filter((event) => event.eventType === "waste").length,
+    5
+  );
+  assert.equal(
+    repaired.state.inventoryEvents.filter((event) => event.eventType === "count").length,
+    repaired.state.inventoryItems.length
+  );
 });
