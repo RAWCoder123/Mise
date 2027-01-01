@@ -101,7 +101,10 @@ test("MISE-005WW pins Orders hub notice item_name to ASCII C", () => {
   assert.doesNotMatch(ordersSource, /normalizeRecommendationDecisionRowItemName/);
   assert.doesNotMatch(ordersSource, /normalizeInventoryHubItemName/);
   assert.doesNotMatch(ordersSource, /normalizeInventoryDetailItemName/);
-  assert.doesNotMatch(ordersSource, /normalizeOrdersReviewSupplierName/);
+  // Soft-seq tip adaptation: later tip soft-seq of #1051 / MISE-005WQ owns
+  // Orders review supplier_name ASCII C. Preserve that tip path rather than
+  // requiring the older alone-OK absence from draft #1057.
+  assert.match(ordersSource, /normalizeOrdersReviewSupplierName\(/);
   assert.doesNotMatch(ordersSource, /normalizeSupplierDraftCardSupplierName/);
   assert.doesNotMatch(ordersSource, /normalizeSupplierDraftLine/);
   assert.doesNotMatch(ordersSource, /normalizeInventoryCountLineItemName/);
