@@ -40,6 +40,7 @@ import type {
   SupplierReliabilityStatus
 } from "../../services/domain/supplierReliability";
 import { normalizeDailyReportSalesTopItemName } from "../../services/domain/presentationDailyReportSalesTopItemNameIdentity";
+import { normalizeDailyReportSignalLine } from "../../services/domain/presentationDailyReportSignalLineIdentity";
 import type {
   WasteAnalysisAction,
   WasteAnalysisStatus
@@ -529,34 +530,50 @@ export default function DailyReportScreen() {
 
             <SectionHeader title={t("dailyReport.section.signals")} />
             <Card>
-              {visibleReport.signalsByType.map((signal) => (
-                <View key={signal.type} style={styles.signalRow}>
-                  <View style={styles.signalHeader}>
-                    <Text style={styles.signalType}>
-                      {t(`dailyReport.signal.${signal.type}` as MessageKey)}
-                    </Text>
-                    {signal.severity ? (
-                      <Badge
-                        label={t(
-                          signal.severity === "urgent"
-                            ? "dailyReport.severity.urgent"
-                            : signal.severity === "warning"
-                              ? "dailyReport.severity.warning"
-                              : "dailyReport.severity.info"
-                        )}
-                        tone={
-                          signal.severity === "urgent"
-                            ? "danger"
-                            : signal.severity === "warning"
-                              ? "warning"
-                              : "neutral"
-                        }
-                      />
-                    ) : null}
+              {visibleReport.signalsByType.map((signal) => {
+                // MISE-005ZU: pin Daily Report signalsByType signal.line to
+                // ASCII C. Soft-null empty / Unicode-padded / control-bearing
+                // insight-derived lines before signalLine Text so padding
+                // cannot invent a clean signal identity and blank-looking
+                // lines fall through to localized dailyReport.signal.line.none.
+                // Soft-seq tip #1982 adaptations leave advice action.title
+                // (#1173), action.detail (#1174), askBriefingText (#866),
+                // learning memoryCopy / memoryNextStep / credibilityNextStep
+                // (#1175–#1177), credibilityLabel (#258), Insights signal
+                // presentation (#1166–#1168), and sales top-sellers itemName
+                // (tip #1982) alone.
+                const signalLine =
+                  normalizeDailyReportSignalLine(signal.line) ||
+                  t("dailyReport.signal.line.none");
+                return (
+                  <View key={signal.type} style={styles.signalRow}>
+                    <View style={styles.signalHeader}>
+                      <Text style={styles.signalType}>
+                        {t(`dailyReport.signal.${signal.type}` as MessageKey)}
+                      </Text>
+                      {signal.severity ? (
+                        <Badge
+                          label={t(
+                            signal.severity === "urgent"
+                              ? "dailyReport.severity.urgent"
+                              : signal.severity === "warning"
+                                ? "dailyReport.severity.warning"
+                                : "dailyReport.severity.info"
+                          )}
+                          tone={
+                            signal.severity === "urgent"
+                              ? "danger"
+                              : signal.severity === "warning"
+                                ? "warning"
+                                : "neutral"
+                          }
+                        />
+                      ) : null}
+                    </View>
+                    <Text style={styles.signalLine}>{signalLine}</Text>
                   </View>
-                  <Text style={styles.signalLine}>{signal.line}</Text>
-                </View>
-              ))}
+                );
+              })}
             </Card>
 
             <SectionHeader title={t("dailyReport.section.learning")} />
