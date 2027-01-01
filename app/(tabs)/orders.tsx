@@ -25,27 +25,44 @@ import {
   dismissPurchaseRecommendation,
   fetchAdvisoryPurchaseDecisionPatterns,
   fetchEmailConnectionState,
+  fetchLatestSupplierOrderDeliveryEvidence,
+  fetchPilotReadiness,
   fetchPurchaseRecommendations,
   fetchPurchaseRecommendationAuthorities,
   fetchSupplierOrders,
   fetchSupplierSpendTrend,
   undoPurchaseRecommendationAction,
-  type SupplierSpendTrendPoint
+  type SupplierSpendTrend
 } from "../../services/miseService";
 import {
   isPurchaseAuthorityBlockedError,
   purchaseAuthorityBlockerMessageKey,
   type PurchaseAuthorityResult
 } from "../../services/domain/purchaseAuthority";
+import {
+  isPilotReadinessBlockedError,
+  isPilotReadinessUnavailableError
+} from "../../services/domain/pilotReadiness";
+import { normalizeOrdersHubNoticeItemName } from "../../services/domain/presentationOrdersHubNoticeItemNameIdentity";
 import type { MessageKey } from "../../i18n/catalog";
 import type { PurchaseDecisionPattern } from "../../services/domain/purchaseDecisionMemory";
+import type { PilotReadiness } from "../../services/domain/pilotReadiness";
+import {
+  supplierOrderLaneDeliveryAttentionStatus,
+  type SupplierOrderDeliveryEvidence
+} from "../../services/domain/supplierReliability";
 import {
   presentRestaurantScopedHubActionsEditable,
   resolveRestaurantScopedHubLoadState
 } from "../../services/presentation/hubLoadState";
+import {
+  pilotReadinessAreaLabelKey,
+  pilotRecommendUiGate,
+  type PilotRecommendUiGate
+} from "../../services/presentation/pilotRecommendUiGate";
 import { canDeleteRestaurantData, canManageRestaurantData } from "../../services/tenantAccess";
 import { operatingLimits } from "../../services/miseValidation";
-import { trackMiseEvent } from "../../services/telemetry";
+import { captureMiseError, trackMiseEvent } from "../../services/telemetry";
 import type { PurchaseRecommendation, RestaurantEmailConnection, SupplierOrder } from "../../types/mise";
 
 type OrderLane = "drafts" | "review" | "sent" | "history";
@@ -69,8 +86,16 @@ export default function OrdersScreen() {
   const [recommendationAuthorities, setRecommendationAuthorities] = useState<Record<string, PurchaseAuthorityResult>>({});
   const [purchaseDecisionPatterns, setPurchaseDecisionPatterns] = useState<PurchaseDecisionPattern[]>([]);
   const [orders, setOrders] = useState<SupplierOrder[]>([]);
-  const [spendTrend, setSpendTrend] = useState<SupplierSpendTrendPoint[]>([]);
+  const [orderDeliveryEvidence, setOrderDeliveryEvidence] = useState<
+    Record<string, SupplierOrderDeliveryEvidence>
+  >({});
+  const [spendTrend, setSpendTrend] = useState<SupplierSpendTrend>({
+    basis: "estimated_orders",
+    points: []
+  });
   const [emailConnection, setEmailConnection] = useState<RestaurantEmailConnection | null>(null);
+  const [pilotReadiness, setPilotReadiness] = useState<PilotReadiness | null>(null);
+  const [readinessLoadError, setReadinessLoadError] = useState(false);
   const [lane, setLane] = useState<OrderLane>("drafts");
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [quantityErrors, setQuantityErrors] = useState<Record<string, string | undefined>>({});
@@ -80,7 +105,9 @@ export default function OrdersScreen() {
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<StatusNoticeTone>("neutral");
   const [messageRestaurantId, setMessageRestaurantId] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // Restaurant-scoped so a retry never clears hub error before accepted success,
+  // and a switch never carries restaurant A's failure into restaurant B.
+  const [hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const recommendationLocksRef = useRef(new Set<string>());
@@ -111,16 +138,45 @@ export default function OrdersScreen() {
       const restaurantId = restaurant.id;
       const requestId = ++requestIdRef.current;
       if (showLoading || loadedRestaurantRef.current !== restaurantId) setLoading(true);
-      setLoadError(null);
+      // Soft refresh keeps hub rows visible, but must invalidate readiness immediately.
+      // Otherwise approve can race on a prior canRecommend window before the replacement
+      // readiness resolves (fail-open against the pilot gate).
+      // Do not clear hubLoadErrorRestaurantId here: an in-flight retry must keep the hub
+      // unavailable until an accepted success lands (Greptile P1 soft-refresh fail-closed).
+      if (!showLoading && loadedRestaurantRef.current === restaurantId) {
+        setPilotReadiness(null);
+        setReadinessLoadError(false);
+      }
 
       try {
-        const [nextRecommendations, nextAuthorities, nextPatterns, nextOrders, nextEmailConnection, nextSpendTrend] = await Promise.all([
+        const [
+          nextRecommendations,
+          nextAuthorities,
+          nextPatterns,
+          nextOrders,
+          nextOrderDeliveryEvidence,
+          nextEmailConnection,
+          nextSpendTrend,
+          nextReadiness
+        ] = await Promise.all([
           fetchPurchaseRecommendations(restaurantId, "pending"),
           fetchPurchaseRecommendationAuthorities(restaurantId),
           fetchAdvisoryPurchaseDecisionPatterns(restaurantId),
           fetchSupplierOrders(restaurantId),
+          fetchLatestSupplierOrderDeliveryEvidence(restaurantId),
           fetchEmailConnectionState(restaurantId),
-          fetchSupplierSpendTrend(restaurantId)
+          fetchSupplierSpendTrend(restaurantId),
+          fetchPilotReadiness(restaurantId).then(
+            (readiness) => ({ ok: true as const, readiness }),
+            (readinessError) => {
+              captureMiseError(readinessError, {
+                flow: "orders",
+                operation: "pilot_readiness",
+                restaurant_id: restaurantId
+              });
+              return { ok: false as const, readiness: null };
+            }
+          )
         ]);
         if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
 
@@ -128,8 +184,11 @@ export default function OrdersScreen() {
         setRecommendationAuthorities(nextAuthorities);
         setPurchaseDecisionPatterns(nextPatterns);
         setOrders(nextOrders);
+        setOrderDeliveryEvidence(nextOrderDeliveryEvidence);
         setEmailConnection(nextEmailConnection);
         setSpendTrend(nextSpendTrend);
+        setPilotReadiness(nextReadiness.ok ? nextReadiness.readiness : null);
+        setReadinessLoadError(!nextReadiness.ok);
         setQuantities((current) => {
           const next: Record<string, string> = {};
           nextRecommendations.forEach((recommendation) => {
@@ -141,15 +200,24 @@ export default function OrdersScreen() {
           return next;
         });
         loadedRestaurantRef.current = restaurantId;
-      } catch {
+        setHubLoadErrorRestaurantId(null);
+      } catch (loadFailure) {
         if (requestId === requestIdRef.current && activeRestaurantIdRef.current === restaurantId) {
-          setLoadError(t("orders.error.load"));
+          captureMiseError(loadFailure, {
+            flow: "orders",
+            operation: "load",
+            restaurant_id: restaurantId
+          });
+          setHubLoadErrorRestaurantId(restaurantId);
+          // Fail closed: never leave a prior restaurant's readiness visible after a load failure.
+          setPilotReadiness(null);
+          setReadinessLoadError(true);
         }
       } finally {
         if (requestId === requestIdRef.current && activeRestaurantIdRef.current === restaurantId) setLoading(false);
       }
     },
-    [formatNumber, restaurant?.id, t]
+    [formatNumber, restaurant?.id]
   );
 
   useEffect(() => {
@@ -159,9 +227,13 @@ export default function OrdersScreen() {
     undoLockRef.current = false;
     setRecommendations([]);
     setRecommendationAuthorities({});
+    setPurchaseDecisionPatterns([]);
     setOrders([]);
-    setSpendTrend([]);
+    setOrderDeliveryEvidence({});
+    setSpendTrend({ basis: "estimated_orders", points: [] });
     setEmailConnection(null);
+    setPilotReadiness(null);
+    setReadinessLoadError(false);
     setQuantities({});
     setQuantityErrors({});
     setRecommendationActions(EMPTY_ACTIONS);
@@ -169,7 +241,7 @@ export default function OrdersScreen() {
     setMessage(null);
     setMessageTone("neutral");
     setMessageRestaurantId(null);
-    setLoadError(null);
+    setHubLoadErrorRestaurantId(null);
     setLane("drafts");
   }, [restaurant?.id]);
 
@@ -205,21 +277,38 @@ export default function OrdersScreen() {
     return () => clearTimeout(timeout);
   }, [undoAction?.id]);
 
+  const hubLoadError = hubLoadErrorRestaurantId === restaurant?.id;
   const hubLoadState = resolveRestaurantScopedHubLoadState({
     restaurantId: restaurant?.id,
     loadedRestaurantId: loadedRestaurantRef.current,
-    loadError: Boolean(loadError)
+    loadError: hubLoadError
   });
   const hubReady = hubLoadState === "ready";
+  const hubUnavailable = hubLoadState === "error";
   const actionsEditable = presentRestaurantScopedHubActionsEditable({
     allowed: canManage,
     hubReady
   });
   const visibleRecommendations = hubReady ? recommendations : [];
   const visibleOrders = hubReady ? orders : [];
-  const visibleSpendTrend = hubReady ? spendTrend : [];
+  const visibleOrderDeliveryEvidence = hubReady ? orderDeliveryEvidence : {};
+  const visibleSpendTrend = hubReady ? spendTrend.points : [];
+  const spendSubtitleKey: MessageKey =
+    spendTrend.basis === "invoice_lines"
+      ? "orders.spend.subtitle.invoice"
+      : "orders.spend.subtitle.estimated";
+  // Soft-refresh errors must not render last-known Gmail as authority, and must
+  // not fall through null → "not_connected" (false Link Gmail CTA).
   const visibleEmailConnection = hubReady ? emailConnection : null;
   const visiblePurchaseDecisionPatterns = hubReady ? purchaseDecisionPatterns : [];
+  const readinessGate = hubReady
+    ? pilotRecommendUiGate(pilotReadiness, readinessLoadError)
+    : {
+        canOneTapRecommend: false,
+        showBanner: false,
+        bannerKind: "unavailable" as const,
+        attentionAreaIds: []
+      };
   const visibleMessage = messageRestaurantId === restaurant?.id ? message : null;
   const visibleUndoAction = hubReady && actionsEditable ? undoAction : null;
 
@@ -272,6 +361,13 @@ export default function OrdersScreen() {
     () => visibleOrders.filter((order) => order.status === "completed"),
     [visibleOrders]
   );
+  const sentAttentionCount = useMemo(
+    () =>
+      sentOrders.filter((order) =>
+        Boolean(supplierOrderLaneDeliveryAttentionStatus(visibleOrderDeliveryEvidence[order.id]))
+      ).length,
+    [sentOrders, visibleOrderDeliveryEvidence]
+  );
   const laneOptions = useMemo<readonly SegmentOption<OrderLane>[]>(
     () => {
       const draftsLabel = t("orders.lane.drafts");
@@ -303,14 +399,32 @@ export default function OrdersScreen() {
         {
           value: "sent",
           label: sentLabel,
-          accessibilityLabel: t("orders.lane.optionAccessibility", {
-            lane: sentLabel,
-            count: formatNumber(sentOrders.length)
-          })
+          badge:
+            sentAttentionCount > 0
+              ? formatNumber(sentAttentionCount)
+              : sentOrders.length > 0
+                ? formatNumber(sentOrders.length)
+                : undefined,
+          accessibilityLabel: t(
+            sentAttentionCount > 0
+              ? "orders.lane.sentAttentionAccessibility"
+              : "orders.lane.optionAccessibility",
+            sentAttentionCount > 0
+              ? {
+                  lane: sentLabel,
+                  attention: formatNumber(sentAttentionCount),
+                  count: formatNumber(sentOrders.length)
+                }
+              : {
+                  lane: sentLabel,
+                  count: formatNumber(sentOrders.length)
+                }
+          )
         },
         {
           value: "history",
           label: historyLabel,
+          badge: completedOrders.length > 0 ? formatNumber(completedOrders.length) : undefined,
           accessibilityLabel: t("orders.lane.optionAccessibility", {
             lane: historyLabel,
             count: formatNumber(completedOrders.length)
@@ -318,27 +432,41 @@ export default function OrdersScreen() {
         }
       ];
     },
-    [completedOrders.length, draftOrders.length, formatNumber, sentOrders.length, t, visibleRecommendations.length]
+    [
+      completedOrders.length,
+      draftOrders.length,
+      formatNumber,
+      sentAttentionCount,
+      sentOrders.length,
+      t,
+      visibleRecommendations.length
+    ]
   );
-  const gmailStatus = visibleEmailConnection?.status ?? "not_connected";
+  const gmailStatus = hubUnavailable
+    ? "unavailable"
+    : (visibleEmailConnection?.status ?? "not_connected");
   const gmailIsConnected = gmailStatus === "connected";
   const gmailNeedsAttention = gmailStatus === "needs_reauth" || gmailStatus === "restricted";
-  const gmailTitle = usingLocalDemo
-    ? t("orders.gmail.demo.title")
-    : gmailIsConnected
-      ? t("orders.gmail.connected.title")
-      : gmailStatus === "needs_reauth"
-        ? t("orders.gmail.reauth.title")
-        : t("orders.gmail.ready.title");
-  const gmailBody = usingLocalDemo
-    ? t("orders.gmail.demo.body")
-    : gmailIsConnected
-      ? t("orders.gmail.connected.body", {
-          sender: visibleEmailConnection?.sender_email ?? t("orders.gmail.connected.fallbackSender")
-        })
-      : canConnectGmail
-        ? t("orders.gmail.connect.body")
-        : t("orders.gmail.readOnly.body");
+  const gmailTitle = hubUnavailable
+    ? t("orders.gmail.unavailable.title")
+    : usingLocalDemo
+      ? t("orders.gmail.demo.title")
+      : gmailIsConnected
+        ? t("orders.gmail.connected.title")
+        : gmailStatus === "needs_reauth"
+          ? t("orders.gmail.reauth.title")
+          : t("orders.gmail.ready.title");
+  const gmailBody = hubUnavailable
+    ? t("orders.gmail.unavailable.body")
+    : usingLocalDemo
+      ? t("orders.gmail.demo.body")
+      : gmailIsConnected
+        ? t("orders.gmail.connected.body", {
+            sender: visibleEmailConnection?.sender_email ?? t("orders.gmail.connected.fallbackSender")
+          })
+        : canConnectGmail
+          ? t("orders.gmail.connect.body")
+          : t("orders.gmail.readOnly.body");
   const gmailActionTitle = usingLocalDemo
     ? t("orders.gmail.action.viewSetup")
     : gmailIsConnected
@@ -346,6 +474,7 @@ export default function OrdersScreen() {
       : gmailStatus === "needs_reauth"
         ? t("orders.gmail.action.reconnect")
         : t("orders.gmail.action.link");
+  const showGmailAction = canConnectGmail && !hubUnavailable;
 
   function setRecommendationBusy(
     recommendationId: string,
@@ -378,6 +507,10 @@ export default function OrdersScreen() {
     if (!restaurant || recommendationLocksRef.current.has(recommendation.id)) return;
     if (!actionsEditable) {
       showMessage(t("orders.error.viewOnly"), restaurant.id, "neutral");
+      return;
+    }
+    if (!readinessGate.canOneTapRecommend) {
+      router.push("/settings/pos");
       return;
     }
     const restaurantId = restaurant.id;
@@ -419,7 +552,19 @@ export default function OrdersScreen() {
       setRecommendations((current) =>
         current.filter((item) => item.id !== recommendation.id)
       );
-      showMessage(t("orders.notice.approved", { item: approved.item_name }), restaurantId);
+      // MISE-005WW: pin Orders hub notice approved.item_name to ASCII C.
+      // Soft-null / Unicode-padded item names fall through to
+      // orders.notice.itemName.none without inventing clean item identity from
+      // NBSP/em-space padding, and without letting Unicode-only space or empty
+      // string interpolate a blank-looking StatusNotice item token. Leave
+      // RecommendationDecisionRow item_name (#1055), Inventory hub item.item_name
+      // (tip #1981 / #1056), Inventory detail item_name (#1017), SupplierDraftCard
+      // line.itemName (#972), inventory count line.item_name, and
+      // orders.notice.copied supplier interpolations alone.
+      const approvedItemName =
+        normalizeOrdersHubNoticeItemName(approved.item_name) ||
+        t("orders.notice.itemName.none");
+      showMessage(t("orders.notice.approved", { item: approvedItemName }), restaurantId);
     } catch (error) {
       if (activeRestaurantIdRef.current === restaurantId) {
         if (isPurchaseAuthorityBlockedError(error)) {
@@ -435,6 +580,10 @@ export default function OrdersScreen() {
             restaurantId,
             "danger"
           );
+        } else if (isPilotReadinessBlockedError(error)) {
+          showMessage(t("orders.error.readinessBlocked"), restaurantId, "danger");
+        } else if (isPilotReadinessUnavailableError(error)) {
+          showMessage(t("orders.error.readinessUnavailable"), restaurantId, "danger");
         } else {
           showMessage(t("orders.error.approve"), restaurantId, "danger");
         }
@@ -470,7 +619,11 @@ export default function OrdersScreen() {
       setRecommendations((current) =>
         current.filter((item) => item.id !== recommendation.id)
       );
-      showMessage(t("orders.notice.dismissed", { item: dismissed.item_name }), restaurantId);
+      // MISE-005WW: pin Orders hub notice dismissed.item_name to ASCII C.
+      const dismissedItemName =
+        normalizeOrdersHubNoticeItemName(dismissed.item_name) ||
+        t("orders.notice.itemName.none");
+      showMessage(t("orders.notice.dismissed", { item: dismissedItemName }), restaurantId);
     } catch {
       if (activeRestaurantIdRef.current === restaurantId) {
         showMessage(t("orders.error.dismiss"), restaurantId, "danger");
@@ -506,7 +659,11 @@ export default function OrdersScreen() {
         supplier_name: restored.supplier_name,
         action: undoAction.action
       });
-      showMessage(t("orders.notice.undoRestored", { item: restored.item_name }), restaurantId);
+      // MISE-005WW: pin Orders hub notice restored.item_name to ASCII C.
+      const restoredItemName =
+        normalizeOrdersHubNoticeItemName(restored.item_name) ||
+        t("orders.notice.itemName.none");
+      showMessage(t("orders.notice.undoRestored", { item: restoredItemName }), restaurantId);
       setUndoAction(null);
     } catch {
       if (activeRestaurantIdRef.current === restaurantId) {
@@ -560,10 +717,10 @@ export default function OrdersScreen() {
           style={styles.tabs}
         />
 
-        {loadError ? (
+        {hubLoadError ? (
           <RetryNotice
             title={t("orders.retry.title")}
-            message={loadError}
+            message={t("orders.error.load")}
             accessibilityLabel={t("orders.retry.accessibility")}
             onRetry={() => void load(true)}
           />
@@ -590,10 +747,16 @@ export default function OrdersScreen() {
           />
         ) : null}
 
+        <OrdersPilotReadinessNotice
+          gate={readinessGate}
+          t={t}
+          onRetry={() => void load(true)}
+        />
+
         <MotionView key={lane} distance={4} duration={220} style={styles.laneContent}>
           {lane === "drafts" ? (
             <>
-              {draftOrders.length === 0 ? (
+              {hubUnavailable ? null : draftOrders.length === 0 ? (
                 <EmptyState
                   compact
                   title={t("orders.empty.drafts.title")}
@@ -613,7 +776,7 @@ export default function OrdersScreen() {
                 ))
               )}
 
-              {visibleRecommendations.length > 0 ? (
+              {!hubUnavailable && visibleRecommendations.length > 0 ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t("orders.review.ctaAction")}
@@ -646,20 +809,31 @@ export default function OrdersScreen() {
                       style={[
                         styles.mailIcon,
                         gmailIsConnected && styles.mailIconConnected,
-                        gmailNeedsAttention && styles.mailIconAttention
+                        gmailNeedsAttention && styles.mailIconAttention,
+                        hubUnavailable && styles.mailIconUnavailable
                       ]}
                     >
                       <Mail
                         size={icon.row}
-                        color={gmailIsConnected ? colors.success : gmailNeedsAttention ? colors.caution : colors.muted}
+                        color={
+                          hubUnavailable
+                            ? colors.danger
+                            : gmailIsConnected
+                              ? colors.success
+                              : gmailNeedsAttention
+                                ? colors.caution
+                                : colors.muted
+                        }
                         strokeWidth={iconStroke}
                       />
                     </View>
                     <View style={styles.emailCopy}>
                       <Text style={styles.emailTitle}>{gmailTitle}</Text>
-                      <Text style={styles.emailBody} numberOfLines={1}>{gmailBody}</Text>
+                      <Text style={styles.emailBody} numberOfLines={hubUnavailable ? 2 : 1}>
+                        {gmailBody}
+                      </Text>
                     </View>
-                    {canConnectGmail ? (
+                    {showGmailAction ? (
                       <Button
                         title={gmailActionTitle}
                         variant="secondary"
@@ -679,7 +853,7 @@ export default function OrdersScreen() {
           ) : null}
 
           {lane === "review" ? (
-            visibleRecommendations.length === 0 ? (
+            hubUnavailable ? null : visibleRecommendations.length === 0 ? (
               <EmptyState
                 compact
                 title={t("orders.review.empty.title")}
@@ -740,6 +914,7 @@ export default function OrdersScreen() {
                         purchaseDecisionPattern={purchaseDecisionPatternsByRecommendation.get(
                           `${recommendation.inventory_item_id}:${recommendation.supplier_id}:${recommendation.generation_source}`
                         )}
+                        setupBlocked={!readinessGate.canOneTapRecommend}
                         readOnly={!actionsEditable}
                         showDivider={index < supplierRecommendations.length - 1}
                       />
@@ -755,7 +930,7 @@ export default function OrdersScreen() {
               {visibleSpendTrend.length >= 2 ? (
                 <SectionSurface
                   title={t("orders.spend.title")}
-                  subtitle={t("orders.spend.subtitle")}
+                  subtitle={t(spendSubtitleKey)}
                 >
                   <TrendLineChart
                     series={[{ values: visibleSpendTrend.map((point) => point.spend) }]}
@@ -764,17 +939,22 @@ export default function OrdersScreen() {
                     )}
                     height={116}
                     formatValue={(value) => formatCompactCurrency(value, restaurant?.currency)}
-                    accessibilityLabel={t("orders.spend.accessibility", {
-                      count: formatNumber(visibleSpendTrend.length),
-                      latest: formatCompactCurrency(
-                        visibleSpendTrend[visibleSpendTrend.length - 1]?.spend ?? 0,
-                        restaurant?.currency
-                      )
-                    })}
+                    accessibilityLabel={t(
+                      spendTrend.basis === "invoice_lines"
+                        ? "orders.spend.accessibility.invoice"
+                        : "orders.spend.accessibility.estimated",
+                      {
+                        count: formatNumber(visibleSpendTrend.length),
+                        latest: formatCompactCurrency(
+                          visibleSpendTrend[visibleSpendTrend.length - 1]?.spend ?? 0,
+                          restaurant?.currency
+                        )
+                      }
+                    )}
                   />
                 </SectionSurface>
               ) : null}
-              {sentOrders.length === 0 ? (
+              {hubUnavailable ? null : sentOrders.length === 0 ? (
                 <EmptyState
                   compact
                   title={t("orders.empty.sent.title")}
@@ -785,6 +965,7 @@ export default function OrdersScreen() {
                   <SupplierDraftCard
                     key={order.id}
                     order={order}
+                    deliveryEvidence={visibleOrderDeliveryEvidence[order.id] ?? null}
                     onCopy={() => void copyOrder(order)}
                     onOpen={() =>
                       router.push({ pathname: "/orders/[id]", params: { id: order.id } })
@@ -796,7 +977,7 @@ export default function OrdersScreen() {
           ) : null}
 
           {lane === "history" ? (
-            completedOrders.length === 0 ? (
+            hubUnavailable ? null : completedOrders.length === 0 ? (
               <EmptyState
                 compact
                 title={t("orders.empty.history.title")}
@@ -807,6 +988,7 @@ export default function OrdersScreen() {
                 <SupplierDraftCard
                   key={order.id}
                   order={order}
+                  deliveryEvidence={visibleOrderDeliveryEvidence[order.id] ?? null}
                   onCopy={() => void copyOrder(order)}
                   onOpen={() =>
                     router.push({ pathname: "/orders/[id]", params: { id: order.id } })
@@ -826,7 +1008,13 @@ export default function OrdersScreen() {
               visibleUndoAction.action === "approved"
                 ? "orders.undo.approved"
                 : "orders.undo.dismissed",
-              { item: visibleUndoAction.recommendation.item_name }
+              {
+                // MISE-005WW: pin Orders hub undo toast item_name to ASCII C.
+                item:
+                  normalizeOrdersHubNoticeItemName(
+                    visibleUndoAction.recommendation.item_name
+                  ) || t("orders.notice.itemName.none")
+              }
             )}
           </Text>
           <Pressable
@@ -835,7 +1023,13 @@ export default function OrdersScreen() {
               visibleUndoAction.action === "approved"
                 ? "orders.undo.approvedAccessibility"
                 : "orders.undo.dismissedAccessibility",
-              { item: visibleUndoAction.recommendation.item_name }
+              {
+                // MISE-005WW: pin Orders hub undo a11y item_name to ASCII C.
+                item:
+                  normalizeOrdersHubNoticeItemName(
+                    visibleUndoAction.recommendation.item_name
+                  ) || t("orders.notice.itemName.none")
+              }
             )}
             disabled={visibleUndoAction.busy}
             onPress={() => void undoLastAction()}
@@ -852,6 +1046,52 @@ export default function OrdersScreen() {
         </View>
       ) : null}
     </Screen>
+  );
+}
+
+function OrdersPilotReadinessNotice({
+  gate,
+  t,
+  onRetry
+}: {
+  gate: PilotRecommendUiGate;
+  t: (key: MessageKey, values?: Record<string, string | number>) => string;
+  onRetry: () => void;
+}) {
+  if (!gate.showBanner) return null;
+
+  if (gate.bannerKind === "unavailable") {
+    return (
+      <StatusNotice
+        tone="warning"
+        title={t("orders.readiness.unavailableTitle")}
+        message={t("orders.readiness.unavailableBody")}
+        actionLabel={t("common.retry")}
+        onAction={onRetry}
+      />
+    );
+  }
+
+  const areas = gate.attentionAreaIds
+    .map((areaId) => t(pilotReadinessAreaLabelKey(areaId)))
+    .join(", ");
+
+  return (
+    <StatusNotice
+      tone="warning"
+      title={
+        gate.bannerKind === "blocked_recommend"
+          ? t("orders.readiness.blockedRecommendTitle")
+          : t("orders.readiness.blockedSendTitle")
+      }
+      message={
+        gate.bannerKind === "blocked_recommend"
+          ? t("orders.readiness.blockedRecommendBody", { areas })
+          : t("orders.readiness.blockedSendBody", { areas })
+      }
+      actionLabel={t("orders.readiness.action")}
+      onAction={() => router.push("/settings/pos")}
+    />
   );
 }
 
@@ -932,6 +1172,9 @@ const styles = StyleSheet.create({
   },
   mailIconAttention: {
     backgroundColor: colors.cautionSoft
+  },
+  mailIconUnavailable: {
+    backgroundColor: colors.dangerSoft
   },
   emailCopy: {
     flex: 1,
