@@ -46,6 +46,7 @@ import { normalizeHomeApprovalsApproveButtonTitle } from "../../services/domain/
 import { normalizeHomeApprovalsCardTitle } from "../../services/domain/presentationHomeApprovalsCardTitleIdentity";
 import { normalizeHomeApprovalsRecommendedAction } from "../../services/domain/presentationHomeApprovalsRecommendedActionIdentity";
 import { normalizeHomeApprovalsWhyItMatters } from "../../services/domain/presentationHomeApprovalsWhyItMattersIdentity";
+import { normalizeHomeStatusLowStockItemName } from "../../services/domain/presentationHomeStatusLowStockItemNameIdentity";
 import {
   classifyOperationalTodayTaskTiming,
   type OperationalTodayTask,
@@ -526,7 +527,22 @@ function RestaurantStatusCard({
       }
       title={
         primaryMenuRisk
-          ? t("home.alert.lowStock.itemTitle", { item: primaryMenuRisk.itemName })
+          ? t("home.alert.lowStock.itemTitle", {
+              // MISE-005ZT: pin Home StatusNotice low-stock primaryMenuRisk.itemName
+              // to ASCII C. Soft-null empty / Unicode-padded / unsafe inventory
+              // names before home.alert.lowStock.itemTitle interpolations so
+              // blank-looking `{item}` slots cannot render through the prior
+              // always-pass path; fall through to localized
+              // home.alert.lowStock.itemName.none. Soft-seq tip adaptations
+              // preserve StatusNotice topRisk / summary / whyItMatters /
+              // approval titles, ApprovalsSection ASCII-C pins, POS/Gmail
+              // connection-failure StatusNotice titles, pilot-readiness one-tap
+              // gate, and purchase-authority recovery CTAs. Leave Home greeting
+              // restaurant.name alone.
+              item:
+                normalizeHomeStatusLowStockItemName(primaryMenuRisk.itemName) ||
+                t("home.alert.lowStock.itemName.none")
+            })
           : posConnectionError
             ? t("home.alert.posSync.title")
             : emailConnectionError
