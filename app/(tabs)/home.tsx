@@ -39,6 +39,7 @@ import {
   type PurchaseAuthorityResult
 } from "../../services/domain/purchaseAuthority";
 import { normalizeHomeStatusApprovalTitle } from "../../services/domain/homeStatusApprovalTitleIdentity";
+import { normalizeHomeStatusWhyItMatters } from "../../services/domain/homeStatusWhyItMattersIdentity";
 import { normalizeHomeApprovalsApproveButtonTitle } from "../../services/domain/presentationHomeApprovalsApproveButtonTitleIdentity";
 import { normalizeHomeApprovalsCardTitle } from "../../services/domain/presentationHomeApprovalsCardTitleIdentity";
 import { normalizeHomeApprovalsRecommendedAction } from "../../services/domain/presentationHomeApprovalsRecommendedActionIdentity";
@@ -473,6 +474,17 @@ function RestaurantStatusCard({
   // letting raw truthy Unicode-only space bypass that fallback. Soft-seq tip
   // adaptations keep POS/Gmail connection-failure titles ahead of this gate.
   const approvalTitle = normalizeHomeStatusApprovalTitle(primaryApproval?.title);
+  // MISE-005YD: pin Home StatusNotice primaryApproval.whyItMatters to ASCII C.
+  // Soft-null empty / Unicode-padded / unsafe why copy so the StatusNotice
+  // message falls through to brief.restaurantStatus.summary without inventing
+  // clean reason equality via Unicode String#trim. Prior `??` path let
+  // non-nullish Unicode-only space or empty string render a blank-looking
+  // StatusNotice message and block the restaurant-status summary fallback.
+  // Soft-seq tip adaptations preserve StatusNotice approval titles, Approvals
+  // Section ASCII-C pins, and POS/Gmail connection-failure message precedence.
+  const approvalWhyItMatters = normalizeHomeStatusWhyItMatters(
+    primaryApproval?.whyItMatters
+  );
   const posConnectionError = brief.outlook.posConnectionStatus === "error";
   const emailConnectionError = brief.outlook.emailConnectionStatus === "error";
 
@@ -502,7 +514,7 @@ function RestaurantStatusCard({
             ? brief.outlook.emailConnectionDetail
             : topRisk
               ? t(statusKey)
-              : primaryApproval?.whyItMatters ?? brief.restaurantStatus.summary
+              : approvalWhyItMatters || brief.restaurantStatus.summary
       }
       onPress={() =>
         router.push(

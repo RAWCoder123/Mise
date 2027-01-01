@@ -70,10 +70,11 @@ test("MISE-005YC pins Home ApprovalsSection card.whyItMatters to ASCII C", () =>
     /recommendedAction\s*\|\|\s*t\("home\.approvals\.recommendedAction\.none"\)/
   );
 
-  // Leave StatusNotice primaryApproval?.whyItMatters message pass-through alone.
+  // Soft-seq tip adaptation: stacked StatusNotice whyItMatters ASCII C
+  // (#1136 soft-seq) owns the StatusNotice message fallback beside this pin.
   assert.match(
     homeSource,
-    /primaryApproval\?\.whyItMatters\s*\?\?\s*brief\.restaurantStatus\.summary/
+    /approvalWhyItMatters\s*\|\|\s*brief\.restaurantStatus\.summary/
   );
 
   // Leave Home greeting restaurant.name alone on tip (open #1044).

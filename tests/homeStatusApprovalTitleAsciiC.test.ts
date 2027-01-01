@@ -55,12 +55,13 @@ test("MISE-005VC pins Home StatusNotice approval title to ASCII C", () => {
   );
   assert.match(homeSource, /resolvePurchaseAuthorityBlockerRecovery\(/);
 
-  // Leave sibling StatusNotice fields alone (topRisk Unicode trim remains tip
-  // contested elsewhere; StatusNotice whyItMatters message stays raw).
+  // Soft-seq tip adaptation: stacked StatusNotice whyItMatters ASCII C
+  // (#1136 soft-seq) now owns the message fallback beside approval titles.
+  // Leave topRisk Unicode trim contested elsewhere.
   assert.match(homeSource, /brief\.restaurantStatus\.topRisk\?\.trim\(\)/);
   assert.match(
     homeSource,
-    /primaryApproval\?\.whyItMatters\s*\?\?\s*brief\.restaurantStatus\.summary/
+    /approvalWhyItMatters\s*\|\|\s*brief\.restaurantStatus\.summary/
   );
 
   const identityCode = identitySource.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
