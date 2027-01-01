@@ -39,6 +39,7 @@ import {
   type PurchaseAuthorityResult
 } from "../../services/domain/purchaseAuthority";
 import { normalizeHomeApprovalsApproveButtonTitle } from "../../services/domain/presentationHomeApprovalsApproveButtonTitleIdentity";
+import { normalizeHomeApprovalsCardTitle } from "../../services/domain/presentationHomeApprovalsCardTitleIdentity";
 import {
   classifyOperationalTodayTaskTiming,
   type OperationalTodayTask,
@@ -546,17 +547,23 @@ function ApprovalsSection({
           // control-bearing titles before home.approvals.approveAccessibility
           // / reviewAccessibility interpolations so padding cannot invent a
           // clean approval identity and blank-looking titles fall through to
-          // localized home.approvals.approveAccessibility.title.none. Leave
-          // cardTitle Text display (#1049), recommendedAction (#1134),
-          // whyItMatters (#1135), and StatusNotice approval titles (#1011)
-          // alone. Preserve tip pilot-readiness one-tap gate, reviewSetup
-          // copy, and purchase-authority recovery CTAs.
+          // localized home.approvals.approveAccessibility.title.none.
+          // MISE-005WO: pin Home ApprovalsSection cardTitle Text display to
+          // ASCII C. Soft-null / Unicode-padded titles fall through to
+          // home.approvals.cardTitle.none without inventing clean approval
+          // identity from NBSP/em-space padding. Leave recommendedAction
+          // (#1134), whyItMatters (#1135), and StatusNotice approval titles
+          // (#1011) alone. Preserve tip pilot-readiness one-tap gate,
+          // reviewSetup copy, and purchase-authority recovery CTAs.
           const approveButtonTitle =
             normalizeHomeApprovalsApproveButtonTitle(card.title) ||
             t("home.approvals.approveAccessibility.title.none");
+          const cardTitle =
+            normalizeHomeApprovalsCardTitle(card.title) ||
+            t("home.approvals.cardTitle.none");
           return (
             <View key={card.id} style={styles.briefCard}>
-              <Text style={styles.cardTitle}>{card.title}</Text>
+              <Text style={styles.cardTitle}>{cardTitle}</Text>
               <Text style={styles.cardBody}>{card.recommendedAction}</Text>
               <Text style={styles.metaLine}>{t("home.approvals.why")}: {card.whyItMatters}</Text>
               {reviewSetup ? (

@@ -76,8 +76,14 @@ test("MISE-005ACA pins Home Approvals approve-button a11y card.title to ASCII C"
     /"home\.approvals\.approveAccessibility\.title\.none": "需要批准"/
   );
 
-  // Leave ApprovalsSection display card.title / body / whyItMatters alone.
-  assert.match(homeSource, /<Text style=\{styles\.cardTitle\}>\{card\.title\}<\/Text>/);
+  // Soft-seq tip adaptation: cardTitle Text display is owned by stacked
+  // MISE-005WO (#1049 soft-seq). Leave recommendedAction / whyItMatters alone
+  // for later sibling invents (#1134 / #1135). Approve-button identity module
+  // still refuses to import or share those presentation modules.
+  assert.match(
+    homeSource,
+    /normalizeHomeApprovalsCardTitle\(card\.title\)\s*\|\|\s*\n?\s*t\("home\.approvals\.cardTitle\.none"\)/
+  );
   assert.match(homeSource, /<Text style=\{styles\.cardBody\}>\{card\.recommendedAction\}<\/Text>/);
   assert.match(
     homeSource,
