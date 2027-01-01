@@ -113,8 +113,13 @@ test("MISE-005WW pins Orders hub notice item_name to ASCII C", () => {
   assert.doesNotMatch(identitySource, /presentationInventoryCountLineItemNameIdentity/);
   assert.doesNotMatch(identitySource, /^import /m);
 
-  // Leave RecommendationDecisionRow item_name alone (open #1055 / MISE-005WU).
-  assert.match(recommendationRowSource, /\{recommendation\.item_name\}/);
+  // Soft-seq tip adaptation: later tip soft-seq of #1055 / MISE-005WU owns
+  // RecommendationDecisionRow item_name ASCII C. Preserve that tip path rather
+  // than requiring the older alone-OK raw pass-through from draft #1057.
+  assert.match(
+    recommendationRowSource,
+    /normalizeRecommendationDecisionRowItemName\(recommendation\.item_name\)\s*\|\|\s*t\("orders\.recommendation\.itemName\.none"\)/
+  );
   assert.doesNotMatch(recommendationRowSource, /normalizeOrdersHubNoticeItemName/);
   assert.doesNotMatch(recommendationRowSource, /presentationOrdersHubNoticeItemNameIdentity/);
 
