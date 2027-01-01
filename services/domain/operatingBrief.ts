@@ -2,6 +2,7 @@ import type {
   Insight,
   InventoryItem,
   InventoryPrediction,
+  PosIntegration,
   PosSale,
   PurchaseRecommendation,
   Restaurant,
@@ -67,6 +68,9 @@ export interface OperatingOutlook {
   /** Evidenced Gmail sender health for Home / phase briefs. Never invents send success. */
   emailConnectionStatus: "ok" | "error" | "none" | "unknown";
   emailConnectionDetail: string;
+  /** Evidenced POS connection health for Home / phase briefs. Never invents sync success. */
+  posConnectionStatus: "ok" | "error" | "none" | "unknown";
+  posConnectionDetail: string;
   menuRisks: Array<{ itemName: string; label: InventoryHealthLabel; detail: string }>;
   supplierCutoffDeadlines: string[];
   preventableLoss: string | null;
@@ -131,6 +135,11 @@ export interface OperatingBriefInput {
    * Null means the restaurant has no configured Gmail connection row.
    */
   emailConnection?: RestaurantEmailConnection | null;
+  /**
+   * Undefined means POS integrations were not loaded for this brief.
+   * An empty array means the restaurant has no configured POS integrations.
+   */
+  posIntegrations?: readonly PosIntegration[];
   demoLabeled?: boolean;
 }
 
@@ -428,6 +437,7 @@ function buildOutlook(input: OperatingBriefInput): OperatingOutlook {
     ({ prediction }) => prediction.projectedStatus === "Critical" || prediction.projectedQuantity <= 0
   ).length;
   const emailConnection = classifyEmailConnectionOutlook(input.emailConnection, input.restaurant.id);
+  const posConnection = classifyPosConnectionOutlook(input.posIntegrations, input.restaurant.id);
 
   return {
     expectedSales: todaySales.length > 0 ? expectedSales : null,
@@ -455,6 +465,8 @@ function buildOutlook(input: OperatingBriefInput): OperatingOutlook {
             : "No open supplier deliveries are currently tracked.",
     emailConnectionStatus: emailConnection.emailConnectionStatus,
     emailConnectionDetail: emailConnection.emailConnectionDetail,
+    posConnectionStatus: posConnection.posConnectionStatus,
+    posConnectionDetail: posConnection.posConnectionDetail,
     menuRisks,
     supplierCutoffDeadlines: [],
     preventableLoss:
@@ -462,6 +474,56 @@ function buildOutlook(input: OperatingBriefInput): OperatingOutlook {
         ? "Preventable stockouts are possible on items already below coverage thresholds."
         : null
   };
+}
+
+export function classifyPosConnectionOutlook(
+  posIntegrations: readonly PosIntegration[] | undefined,
+  restaurantId: string
+): Pick<OperatingOutlook, "posConnectionStatus" | "posConnectionDetail"> & {
+  errorIntegrations: PosIntegration[];
+} {
+  if (posIntegrations === undefined) {
+    return {
+      posConnectionStatus: "unknown",
+      posConnectionDetail: "POS connection health was not loaded for this brief.",
+      errorIntegrations: []
+    };
+  }
+
+  const scoped = posIntegrations.filter((row) => row.restaurant_id === restaurantId);
+  if (scoped.length === 0) {
+    return {
+      posConnectionStatus: "none",
+      posConnectionDetail: "No POS integration is configured for this restaurant.",
+      errorIntegrations: []
+    };
+  }
+
+  const errorIntegrations = scoped.filter((row) => row.status === "error");
+  if (errorIntegrations.length > 0) {
+    const sole = errorIntegrations[0]!;
+    const provider = providerLabel(sole.provider);
+    return {
+      posConnectionStatus: "error",
+      posConnectionDetail:
+        errorIntegrations.length === 1
+          ? `${provider} reports a connection error. Reconnect before relying on live sales.`
+          : `${errorIntegrations.length} POS connections report errors. Reconnect before relying on live sales.`,
+      errorIntegrations
+    };
+  }
+
+  return {
+    posConnectionStatus: "ok",
+    posConnectionDetail: "Connected POS sources are not reporting errors.",
+    errorIntegrations: []
+  };
+}
+
+function providerLabel(provider: PosIntegration["provider"]) {
+  if (provider === "manual_csv") return "Manual CSV";
+  if (provider === "demo") return "Demo POS";
+  return `${provider.charAt(0).toUpperCase()}${provider.slice(1)}`;
 }
 
 export function classifyEmailConnectionOutlook(
@@ -527,9 +589,25 @@ function buildMonitoringRows(
   input: OperatingBriefInput,
   approvals: readonly OperatingBriefApprovalCard[],
   generatedAt: string,
-  emailConnection: ReturnType<typeof classifyEmailConnectionOutlook>
+  emailConnection: ReturnType<typeof classifyEmailConnectionOutlook>,
+  posConnection: ReturnType<typeof classifyPosConnectionOutlook>
 ): MonitoringRow[] {
   const rows: MonitoringRow[] = [];
+
+  for (const integration of posConnection.errorIntegrations.slice(0, 3)) {
+    const provider = providerLabel(integration.provider);
+    rows.push({
+      id: `watch_pos_${integration.id}`,
+      title: `${provider} sales connection needs repair`,
+      detail: integration.last_sync_at
+        ? `Provider reports an error. Last successful sync: ${integration.last_sync_at}.`
+        : "Provider reports an error. No successful sync is recorded.",
+      startedAt: integration.updated_at || generatedAt,
+      status: "waiting",
+      relatedEntityType: "pos_integration",
+      relatedEntityId: integration.id
+    });
+  }
 
   if (emailConnection.needsRepair && emailConnection.connection) {
     rows.push({
@@ -598,12 +676,14 @@ function pulseStatus(input: {
   freshness: DataFreshnessDescriptor;
   urgentFindings: number;
   emailConnectionNeedsRepair: boolean;
+  posConnectionErrors: number;
 }): RestaurantPulseStatus {
   if (
     input.criticalCount > 0 ||
     input.urgentFindings > 0 ||
     input.freshness.state === "incomplete" ||
-    input.emailConnectionNeedsRepair
+    input.emailConnectionNeedsRepair ||
+    input.posConnectionErrors > 0
   ) {
     return "at_risk";
   }
@@ -622,6 +702,9 @@ export function buildOperatingBrief(input: OperatingBriefInput): OperatingBrief 
   requireScoped(input.recommendations, restaurantId, "Recommendations");
   requireScoped(input.orders, restaurantId, "Orders");
   requireScoped(input.insights, restaurantId, "Insights");
+  if (input.posIntegrations !== undefined) {
+    requireScoped(input.posIntegrations, restaurantId, "POS integrations");
+  }
 
   const generatedAt = input.generatedAt
     ? new Date(input.generatedAt).toISOString()
@@ -631,6 +714,7 @@ export function buildOperatingBrief(input: OperatingBriefInput): OperatingBrief 
   const freshness = buildDataFreshness(input, generatedAt);
   const outlook = buildOutlook(input);
   const emailConnection = classifyEmailConnectionOutlook(input.emailConnection, restaurantId);
+  const posConnection = classifyPosConnectionOutlook(input.posIntegrations, restaurantId);
   const criticalCount = (input.inventoryOutlooks ?? []).filter(
     ({ prediction }) => prediction.projectedStatus === "Critical" || prediction.projectedQuantity <= 0
   ).length;
@@ -640,7 +724,8 @@ export function buildOperatingBrief(input: OperatingBriefInput): OperatingBrief 
     pendingApprovals: approvals.length,
     freshness,
     urgentFindings,
-    emailConnectionNeedsRepair: emailConnection.needsRepair
+    emailConnectionNeedsRepair: emailConnection.needsRepair,
+    posConnectionErrors: posConnection.errorIntegrations.length
   });
 
   const lastSeenAt = input.lastSeenAt ? new Date(input.lastSeenAt).toISOString() : null;
@@ -658,6 +743,7 @@ export function buildOperatingBrief(input: OperatingBriefInput): OperatingBrief 
   const liveActivity = [...activity].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
   const topRisk =
     outlook.menuRisks[0]?.detail ??
+    (outlook.posConnectionStatus === "error" ? outlook.posConnectionDetail : null) ??
     (outlook.emailConnectionStatus === "error" ? outlook.emailConnectionDetail : null) ??
     approvals[0]?.riskIfIgnored ??
     (freshness.state === "incomplete" ? freshness.label : null);
@@ -674,7 +760,8 @@ export function buildOperatingBrief(input: OperatingBriefInput): OperatingBrief 
         0.95,
         confidenceBase -
           criticalCount * 0.03 -
-          (emailConnection.needsRepair ? 0.08 : 0) +
+          (emailConnection.needsRepair ? 0.08 : 0) -
+          posConnection.errorIntegrations.length * 0.08 +
           Math.min(0.08, activity.length * 0.01)
       )
     ).toFixed(2)
@@ -687,9 +774,11 @@ export function buildOperatingBrief(input: OperatingBriefInput): OperatingBrief 
         }.`
       : status === "attention_needed"
         ? `Attention needed: ${approvals.length} approval${approvals.length === 1 ? "" : "s"} and ${outlook.menuRisks.length} inventory watch item${outlook.menuRisks.length === 1 ? "" : "s"} are open.`
-        : outlook.emailConnectionStatus === "error"
-          ? `At risk: ${outlook.emailConnectionDetail}`
-          : (() => {
+        : outlook.posConnectionStatus === "error"
+          ? `At risk: ${outlook.posConnectionDetail}`
+          : outlook.emailConnectionStatus === "error"
+            ? `At risk: ${outlook.emailConnectionDetail}`
+            : (() => {
           const issueCount = criticalCount || urgentFindings || approvals.length;
           return `At risk: ${issueCount} operational issue${issueCount === 1 ? "" : "s"} ${
             issueCount === 1 ? "needs" : "need"
@@ -719,7 +808,7 @@ export function buildOperatingBrief(input: OperatingBriefInput): OperatingBrief 
     liveActivity,
     needsApproval: approvals,
     outlook,
-    miseIsWatching: buildMonitoringRows(input, approvals, generatedAt, emailConnection),
+    miseIsWatching: buildMonitoringRows(input, approvals, generatedAt, emailConnection, posConnection),
     activityWindowSummary: lastSeenAt ? summarizeActivityWindow(activity, lastSeenAt) : null,
     demoLabeled: Boolean(input.demoLabeled)
   };

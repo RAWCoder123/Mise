@@ -28,7 +28,8 @@ export async function fetchOperatingBrief(
     findingDecisions,
     ledger,
     purchaseLineNets,
-    emailConnection
+    emailConnection,
+    posIntegrations
   ] = await Promise.all([
     repository.fetchRestaurantData(normalizedRestaurantId),
     repository.fetchSupplierOrders(normalizedRestaurantId),
@@ -38,7 +39,8 @@ export async function fetchOperatingBrief(
     fetchInventoryLedgerEvidence(normalizedRestaurantId),
     // Fail closed to unknown: a failed net read must not invent “no unmatched credits.”
     repository.fetchPurchaseLineNetByItem(normalizedRestaurantId).catch(() => null),
-    repository.fetchEmailConnectionState(normalizedRestaurantId)
+    repository.fetchEmailConnectionState(normalizedRestaurantId),
+    repository.fetchPosIntegrations(normalizedRestaurantId)
   ]);
 
   if (data.restaurant.id !== normalizedRestaurantId) {
@@ -46,6 +48,9 @@ export async function fetchOperatingBrief(
   }
   if (emailConnection && emailConnection.restaurant_id !== normalizedRestaurantId) {
     throw new Error("Operating brief failed email connection scope validation.");
+  }
+  if (posIntegrations.some((integration) => integration.restaurant_id !== normalizedRestaurantId)) {
+    throw new Error("Operating brief failed POS integration scope validation.");
   }
 
   const operatingDate = toDateKeyInTimeZone(new Date(), data.restaurant.timezone);
@@ -96,6 +101,7 @@ export async function fetchOperatingBrief(
     miseActions,
     inventoryOutlooks,
     emailConnection,
+    posIntegrations,
     demoLabeled: isDemoDatasetRestaurantName(data.restaurant.name)
   });
 }

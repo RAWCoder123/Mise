@@ -435,35 +435,46 @@ function RestaurantStatusCard({
   const topRisk = brief.restaurantStatus.topRisk?.trim();
   const primaryMenuRisk = brief.outlook.menuRisks[0];
   const primaryApproval = brief.needsApproval[0];
+  const posConnectionError = brief.outlook.posConnectionStatus === "error";
   const emailConnectionError = brief.outlook.emailConnectionStatus === "error";
 
   return (
     <StatusNotice
       variant="row"
       tone={
-        emailConnectionError || brief.restaurantStatus.status === "at_risk" ? "danger" : "warning"
+        posConnectionError ||
+        emailConnectionError ||
+        brief.restaurantStatus.status === "at_risk"
+          ? "danger"
+          : "warning"
       }
       title={
         primaryMenuRisk
           ? t("home.alert.lowStock.itemTitle", { item: primaryMenuRisk.itemName })
-          : emailConnectionError
-            ? t("home.alert.gmailSync.title")
-            : primaryApproval?.title || t(statusKey)
+          : posConnectionError
+            ? t("home.alert.posSync.title")
+            : emailConnectionError
+              ? t("home.alert.gmailSync.title")
+              : primaryApproval?.title || t(statusKey)
       }
       message={
-        emailConnectionError && !primaryMenuRisk
-          ? brief.outlook.emailConnectionDetail
-          : topRisk
-            ? t(statusKey)
-            : primaryApproval?.whyItMatters ?? brief.restaurantStatus.summary
+        posConnectionError && !primaryMenuRisk
+          ? brief.outlook.posConnectionDetail
+          : emailConnectionError && !primaryMenuRisk
+            ? brief.outlook.emailConnectionDetail
+            : topRisk
+              ? t(statusKey)
+              : primaryApproval?.whyItMatters ?? brief.restaurantStatus.summary
       }
       onPress={() =>
         router.push(
-          emailConnectionError && !primaryMenuRisk
-            ? "/settings/gmail"
-            : primaryApproval
-              ? "/orders"
-              : "/today"
+          posConnectionError && !primaryMenuRisk
+            ? "/settings/pos"
+            : emailConnectionError && !primaryMenuRisk
+              ? "/settings/gmail"
+              : primaryApproval
+                ? "/orders"
+                : "/today"
         )
       }
     />

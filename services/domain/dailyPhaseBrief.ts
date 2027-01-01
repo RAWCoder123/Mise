@@ -13,6 +13,7 @@ export type DailyPhaseBriefRoute =
   | "/orders"
   | "/insights"
   | "/settings/gmail"
+  | "/settings/pos"
   | "/more/daily-report"
   | "/more/waste";
 
@@ -127,6 +128,17 @@ function buildMorningBrief(
   }
   if (brief.needsApproval.length > 0) {
     candidates.push(approvalFinding("morning", brief.needsApproval.length));
+  }
+  if (brief.outlook.posConnectionStatus === "error") {
+    candidates.push({
+      id: "morning-pos-connection",
+      rank: 0,
+      tone: "urgent",
+      title: "Repair the POS sales connection before relying on live sales",
+      interpretation: brief.outlook.posConnectionDetail,
+      route: "/settings/pos",
+      evidenceReferences: ["operating-brief:pos-connection"]
+    });
   }
   if (brief.outlook.emailConnectionStatus === "error") {
     candidates.push({
@@ -248,6 +260,17 @@ function buildPreServiceBrief(
   }
   if (brief.needsApproval.length > 0) {
     candidates.push(approvalFinding("pre-service", brief.needsApproval.length));
+  }
+  if (brief.outlook.posConnectionStatus === "error") {
+    candidates.push({
+      id: "pre-service-pos-connection",
+      rank: 0,
+      tone: "urgent",
+      title: "POS sales connection is failing",
+      interpretation: brief.outlook.posConnectionDetail,
+      route: "/settings/pos",
+      evidenceReferences: ["operating-brief:pos-connection"]
+    });
   }
   if (brief.outlook.emailConnectionStatus === "error") {
     candidates.push({
