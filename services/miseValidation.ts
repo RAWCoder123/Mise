@@ -9,6 +9,7 @@ import type {
   InventoryCountSession,
   InventoryCountSessionDetail,
   InventoryItem,
+  InventoryItemCreateInput,
   InventoryItemPatch,
   MenuItemIngredient,
   PosSale,
@@ -39,6 +40,7 @@ import {
   SUPPLIER_SEND_CONTENT_VERSION
 } from "../types/mise";
 import {
+  INVENTORY_EVENT_QUANTITY_MAX,
   ORDER_MESSAGE_MAX_BYTES,
   RESTAURANT_ADDRESS_MAX_CHARACTERS,
   RESTAURANT_CUISINE_MAX_CHARACTERS,
@@ -48,19 +50,29 @@ import {
   RESTAURANT_PROFILE_ARRAY_ITEM_MAX_CHARACTERS,
   RESTAURANT_PROFILE_ARRAY_MAX_ITEMS,
   RESTAURANT_PROFILE_NOTES_MAX_CHARACTERS,
+  INVENTORY_EVENT_EFFECTIVE_AT_MAX_LOOKBACK_MS,
   SUPPLIER_NOTE_MAX_CHARACTERS,
   utf8ByteLength
 } from "./domain/securityLimits";
-import type {
-  InventoryEventInput,
-  InventoryEventType
+import {
+  OPERATOR_ADJUSTMENT_SOURCE,
+  OPERATOR_USAGE_SOURCE,
+  type InventoryEventInput,
+  type InventoryEventType
 } from "./domain/inventoryLedger";
+import { requireStockoutReasonCode } from "./domain/stockoutReasonCodes";
+import { requireWasteReasonCode } from "./domain/wasteReasonCodes";
+import { requireOptionalReceiptExpiresOn } from "./domain/receiptExpiration";
 import { normalizeOperationalQuantity } from "./domain/operationalMapping";
 import type {
   SupplierDeliveryItemRecord,
   SupplierDeliveryRecord,
   SupplierDeliveryStatus
 } from "./domain/supplierReliability";
+import {
+  normalizeDeliveryDays,
+  normalizeOrderCutoffMinutes
+} from "./domain/supplierDeliverySchedule";
 
 export { RESTAURANT_NAME_MAX_CHARACTERS, SUPPLIER_NOTE_MAX_CHARACTERS } from "./domain/securityLimits";
 
@@ -74,16 +86,20 @@ function asNonNegativeNumber(value: unknown, fallback = 0) {
 }
 
 export const operatingLimits = {
-  inventoryQuantity: 1_000_000,
+  inventoryQuantity: INVENTORY_EVENT_QUANTITY_MAX,
   recipeQuantityPerSale: 10_000,
   posQuantitySold: 100_000,
   posSalesAmount: 10_000_000,
   recommendationQuantity: 1_000_000
 } as const;
 
+/**
+ * Operator detail-screen mutations. Physical counts are intentionally excluded:
+ * authoritative on-hand counts must come from audited count-session approval
+ * (`approve_count_session`), not a silent `operator_count` replace.
+ */
 const operatorInventoryEventTypes = new Set<InventoryEventType>([
   "receipt",
-  "count",
   "waste",
   "stockout"
 ]);
@@ -98,6 +114,41 @@ export interface InventoryOperationClientInput {
   sourceReference?: unknown;
   reasonCode?: unknown;
   note?: unknown;
+  storageLocationId?: unknown;
+  /** Optional lot use-by date (YYYY-MM-DD). Receipts only. */
+  expiresOn?: unknown;
+  /** Purchase/native quantity the operator typed in `item.unit` before conversion. */
+  purchaseUnitQuantity?: unknown;
+  /** Display purchase unit (`item.unit`) for the typed quantity. */
+  purchaseUnit?: unknown;
+  /** Verified canonical grams/ml/each per one purchase unit. */
+  canonicalQuantityPerUnit?: unknown;
+}
+
+export interface InventoryAdjustmentClientInput {
+  restaurantId: unknown;
+  inventoryItemId: unknown;
+  /** Signed non-zero ledger delta in the item's verified canonical unit. */
+  quantity: unknown;
+  canonicalUnit: unknown;
+  effectiveAt: unknown;
+  /** Required audit explanation for why on-hand changed. */
+  note: unknown;
+  reasonCode?: unknown;
+  sourceReference?: unknown;
+}
+
+export interface InventoryUsageClientInput {
+  restaurantId: unknown;
+  inventoryItemId: unknown;
+  /** Positive ledger quantity in the item's verified canonical unit. */
+  quantity: unknown;
+  canonicalUnit: unknown;
+  effectiveAt: unknown;
+  /** Required audit explanation for why inventory was consumed. */
+  note: unknown;
+  reasonCode?: unknown;
+  sourceReference?: unknown;
 }
 
 export type ValidatedInventoryOperation = Omit<
@@ -109,6 +160,10 @@ export type ValidatedInventoryOperation = Omit<
  * The operator-facing inventory boundary accepts only bounded evidence fields.
  * Actor, sequence, arbitrary metadata, and correction links are intentionally
  * absent; those require server authority or a dedicated reconciliation flow.
+ *
+ * `quantity` is always the canonical ledger quantity. When operators type in
+ * purchase units, callers convert first and stamp the optional purchase-unit
+ * evidence fields so the typed amount remains auditable.
  */
 export function requireInventoryOperation(
   input: InventoryOperationClientInput
@@ -127,8 +182,33 @@ export function requireInventoryOperation(
   }
 
   const sourceReference = optionalBoundedText(input.sourceReference, "reference", 200);
-  const reasonCode = optionalBoundedText(input.reasonCode, "reason", 80);
+  const reasonCode =
+    eventType === "waste"
+      ? requireWasteReasonCode(input.reasonCode)
+      : eventType === "stockout"
+        ? requireStockoutReasonCode(input.reasonCode)
+        : optionalBoundedText(input.reasonCode, "reason", 80);
   const note = optionalBoundedText(input.note, "note", 500);
+  const storageLocationId = optionalBoundedText(
+    input.storageLocationId,
+    "storage location",
+    80
+  );
+  if (storageLocationId && eventType !== "waste" && eventType !== "receipt") {
+    throw new Error("Storage location is only supported for waste and receive events.");
+  }
+  const expiresOn = requireOptionalReceiptExpiresOn(input.expiresOn);
+  if (expiresOn !== null && eventType !== "receipt") {
+    throw new Error("Use-by dates can only be recorded on receipts.");
+  }
+  const metadata = buildOperatorInventoryMetadata({
+    note,
+    expiresOn,
+    storageLocationId,
+    purchaseUnitQuantity: input.purchaseUnitQuantity,
+    purchaseUnit: input.purchaseUnit,
+    canonicalQuantityPerUnit: input.canonicalQuantityPerUnit
+  });
   return {
     restaurantId,
     inventoryItemId,
@@ -140,15 +220,127 @@ export function requireInventoryOperation(
     sourceReference,
     reasonCode,
     supersedesEventId: null,
-    metadata: note ? { note } : {}
+    metadata
   };
+}
+
+/**
+ * Manager adjustment boundary: signed ledger delta with a required note.
+ * Does not accept supersedes links (use the waste-correction flow for those).
+ * Ordinary count/receipt/waste/stockout validation stays non-negative-only.
+ * Hosted `record_inventory_event` still enforces owner/admin/manager roles and
+ * tip `operator_adjustment` source allowlisting.
+ */
+export function requireInventoryAdjustment(
+  input: InventoryAdjustmentClientInput
+): ValidatedInventoryOperation {
+  const restaurantId = requireBoundedText(input.restaurantId, "restaurant", 200);
+  const inventoryItemId = requireBoundedText(input.inventoryItemId, "inventory item", 200);
+  const canonicalUnit = requireCanonicalUnit(input.canonicalUnit);
+  const effectiveAt = requireInventoryTimestamp(input.effectiveAt);
+  const quantity = requireSignedInventoryAdjustmentQuantity(input.quantity);
+  const note = requireBoundedText(input.note, "note", 500);
+  const sourceReference = optionalBoundedText(input.sourceReference, "reference", 200);
+  const reasonCode = optionalInventoryAdjustmentReasonCode(input.reasonCode);
+  return {
+    restaurantId,
+    inventoryItemId,
+    eventType: "adjustment",
+    quantity,
+    canonicalUnit,
+    effectiveAt,
+    source: OPERATOR_ADJUSTMENT_SOURCE,
+    sourceReference,
+    reasonCode,
+    supersedesEventId: null,
+    metadata: { note }
+  };
+}
+
+/**
+ * Manager usage boundary: known non-waste consumption with a required note.
+ * Quantity is always positive; hosted `record_inventory_event` still enforces
+ * owner/admin/manager roles and tip `operator_usage` source allowlisting.
+ * Does not accept supersedes links.
+ */
+export function requireInventoryUsage(
+  input: InventoryUsageClientInput
+): ValidatedInventoryOperation {
+  const restaurantId = requireBoundedText(input.restaurantId, "restaurant", 200);
+  const inventoryItemId = requireBoundedText(input.inventoryItemId, "inventory item", 200);
+  const canonicalUnit = requireCanonicalUnit(input.canonicalUnit);
+  const effectiveAt = requireInventoryTimestamp(input.effectiveAt);
+  const quantity = requirePositiveInventoryUsageQuantity(input.quantity);
+  const note = requireBoundedText(input.note, "note", 500);
+  const sourceReference = optionalBoundedText(input.sourceReference, "reference", 200);
+  const reasonCode = optionalInventoryUsageReasonCode(input.reasonCode);
+  return {
+    restaurantId,
+    inventoryItemId,
+    eventType: "usage",
+    quantity,
+    canonicalUnit,
+    effectiveAt,
+    source: OPERATOR_USAGE_SOURCE,
+    sourceReference,
+    reasonCode,
+    supersedesEventId: null,
+    metadata: { note }
+  };
+}
+
+function buildOperatorInventoryMetadata(input: {
+  note: string | null;
+  expiresOn: string | null;
+  storageLocationId: string | null;
+  purchaseUnitQuantity: unknown;
+  purchaseUnit: unknown;
+  canonicalQuantityPerUnit: unknown;
+}): Record<string, unknown> {
+  const hasPurchaseEvidence =
+    input.purchaseUnitQuantity !== undefined ||
+    input.purchaseUnit !== undefined ||
+    input.canonicalQuantityPerUnit !== undefined;
+
+  const metadata: Record<string, unknown> = {};
+  if (input.note) metadata.note = input.note;
+  if (input.storageLocationId) metadata.storage_location_id = input.storageLocationId;
+  if (input.expiresOn) metadata.expires_on = input.expiresOn;
+
+  if (!hasPurchaseEvidence) {
+    return metadata;
+  }
+
+  if (
+    input.purchaseUnitQuantity === undefined ||
+    input.purchaseUnit === undefined ||
+    input.canonicalQuantityPerUnit === undefined
+  ) {
+    throw new Error("Purchase-unit inventory evidence must include quantity, unit, and conversion.");
+  }
+
+  const purchaseUnitQuantity = requireInventoryQuantity(input.purchaseUnitQuantity);
+  const purchaseUnit = requireBoundedText(input.purchaseUnit, "purchase unit", 40);
+  const canonicalQuantityPerUnit = Number(input.canonicalQuantityPerUnit);
+  if (
+    !Number.isFinite(canonicalQuantityPerUnit) ||
+    canonicalQuantityPerUnit <= 0 ||
+    canonicalQuantityPerUnit > 1_000_000_000
+  ) {
+    throw new Error("Canonical quantity per unit is not verified");
+  }
+
+  metadata.purchase_unit_quantity = purchaseUnitQuantity;
+  metadata.purchase_unit = purchaseUnit;
+  metadata.canonical_quantity_per_unit = canonicalQuantityPerUnit;
+  return metadata;
 }
 
 function requireOperatorInventoryEventType(value: unknown) {
   if (typeof value !== "string" || !operatorInventoryEventTypes.has(value as InventoryEventType)) {
     throw new Error("Choose a supported inventory operation.");
   }
-  return value as "receipt" | "count" | "waste" | "stockout";
+  return value as "receipt" | "waste" | "stockout";
 }
 
 function requireCanonicalUnit(value: unknown) {
@@ -166,7 +358,12 @@ function requireInventoryTimestamp(value: unknown) {
   ) {
     throw new Error("Enter a valid inventory time.");
   }
-  return new Date(value).toISOString();
+  const effectiveAt = new Date(value).toISOString();
+  const effectiveMs = Date.parse(effectiveAt);
+  if (effectiveMs < Date.now() - INVENTORY_EVENT_EFFECTIVE_AT_MAX_LOOKBACK_MS) {
+    throw new Error("Enter a more recent inventory time.");
+  }
+  return effectiveAt;
 }
 
 function requireInventoryQuantity(value: unknown) {
@@ -187,6 +384,63 @@ function requireInventoryQuantity(value: unknown) {
   return quantity;
 }
 
+function requireSignedInventoryAdjustmentQuantity(value: unknown) {
+  if (
+    (typeof value !== "number" && typeof value !== "string") ||
+    (typeof value === "string" && !value.trim())
+  ) {
+    throw new Error("Enter a non-zero adjustment quantity.");
+  }
+  const quantity = Number(value);
+  if (
+    !Number.isFinite(quantity) ||
+    quantity === 0 ||
+    Math.abs(quantity) > operatingLimits.inventoryQuantity
+  ) {
+    throw new Error("Enter a non-zero adjustment quantity.");
+  }
+  return quantity;
+}
+
+function optionalInventoryAdjustmentReasonCode(value: unknown) {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value !== "string") throw new Error("Choose a valid adjustment reason.");
+  const normalized = value.trim();
+  if (
+    normalized !== "found" &&
+    normalized !== "lost" &&
+    normalized !== "recount_delta" &&
+    normalized !== "other"
+  ) {
+    throw new Error("Choose a valid adjustment reason.");
+  }
+  return normalized;
+}
+
+function requirePositiveInventoryUsageQuantity(value: unknown) {
+  const quantity = requireInventoryQuantity(value);
+  if (quantity <= 0) {
+    throw new Error("Enter a usage quantity greater than zero.");
+  }
+  return quantity;
+}
+
+function optionalInventoryUsageReasonCode(value: unknown) {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value !== "string") throw new Error("Choose a valid usage reason.");
+  const normalized = value.trim();
+  if (
+    normalized !== "prep" &&
+    normalized !== "staff_meal" &&
+    normalized !== "tasting" &&
+    normalized !== "training" &&
+    normalized !== "other"
+  ) {
+    throw new Error("Choose a valid usage reason.");
+  }
+  return normalized;
+}
+
 function requireBoundedText(value: unknown, label: string, maximum: number) {
   if (typeof value !== "string") throw new Error(`Enter a valid ${label}.`);
   const normalized = value.trim();
@@ -203,6 +457,11 @@ function optionalBoundedText(value: unknown, label: string, maximum: number) {
   if (!normalized) return null;
   if (normalized.length > maximum) throw new Error(`Enter a shorter ${label}.`);
   return normalized;
+}
+
+function asBoundedNonNegativeInteger(value: unknown, maximum: number, fallback = 0) {
+  const numeric = asBoundedNonNegativeNumber(value, maximum, fallback);
+  return Math.min(maximum, Math.floor(numeric));
 }
 
 function asBoundedNonNegativeNumber(value: unknown, maximum: number, fallback = 0) {
@@ -313,8 +572,16 @@ export function normalizeRestaurantTeamMember(value: RestaurantTeamMember): Rest
 }
 
 export function normalizePosSale(value: PosSale): PosSale {
+  const soldAt =
+    typeof value.sold_at === "string" && value.sold_at.trim() && Number.isFinite(Date.parse(value.sold_at))
+      ? value.sold_at
+      : value.sold_at === null
+        ? null
+        : undefined;
   return {
     ...value,
+    sold_at: soldAt,
+    record_kind: value.record_kind === "return" ? "return" : "sale",
     quantity_sold: asBoundedNonNegativeNumber(value.quantity_sold, operatingLimits.posQuantitySold),
     gross_sales: asBoundedNonNegativeNumber(value.gross_sales, operatingLimits.posSalesAmount),
     net_sales: asBoundedNonNegativeNumber(value.net_sales, operatingLimits.posSalesAmount)
@@ -365,6 +632,13 @@ export function normalizeInventoryItem(value: InventoryItem): InventoryItem {
     current_quantity: asBoundedNonNegativeNumber(value.current_quantity, operatingLimits.inventoryQuantity),
     par_level: asBoundedNonNegativeNumber(value.par_level, operatingLimits.inventoryQuantity),
     reorder_threshold: asBoundedNonNegativeNumber(value.reorder_threshold, operatingLimits.inventoryQuantity),
+lead_time_days: asBoundedNonNegativeInteger(value.lead_time_days, 365),
+    minimum_order_quantity: asBoundedNonNegativeNumber(
+      value.minimum_order_quantity,
+      operatingLimits.inventoryQuantity
+    ),
+    shelf_life_days: asBoundedNonNegativeInteger(value.shelf_life_days, 3650),
+    safety_stock: asBoundedNonNegativeNumber(value.safety_stock, operatingLimits.inventoryQuantity),
     estimated_unit_cost: asNonNegativeNumber(value.estimated_unit_cost),
     canonical_unit: canonicalUnit,
     canonical_quantity_per_unit: canonicalQuantityPerUnit,
@@ -436,7 +710,9 @@ export function requireInventoryItemPatch(patch: InventoryItemPatch): InventoryI
   const validated: InventoryItemPatch = { ...patch };
   for (const [field, label] of [
     ["par_level", "Par level"],
-    ["reorder_threshold", "Reorder threshold"]
+    ["reorder_threshold", "Reorder threshold"],
+["minimum_order_quantity", "Minimum order quantity"],
+    ["safety_stock", "Safety stock"]
   ] as const) {
     const value = validated[field];
     if (value === undefined) continue;
@@ -451,7 +727,78 @@ export function requireInventoryItemPatch(patch: InventoryItemPatch): InventoryI
       );
     }
   }
+  if (validated.lead_time_days !== undefined) {
+    if (
+      typeof validated.lead_time_days !== "number" ||
+      !Number.isSafeInteger(validated.lead_time_days) ||
+      validated.lead_time_days < 0 ||
+      validated.lead_time_days > 365
+    ) {
+      throw new Error("Lead time must be a whole number of days between 0 and 365.");
+    }
+  }
+  if (validated.shelf_life_days !== undefined) {
+    if (
+      typeof validated.shelf_life_days !== "number" ||
+      !Number.isSafeInteger(validated.shelf_life_days) ||
+      validated.shelf_life_days < 0 ||
+      validated.shelf_life_days > 3650
+    ) {
+      throw new Error("Shelf life must be a whole number of days between 0 and 3650.");
+    }
+  }
   return validated;
+}
+
+export function requireInventoryItemCreateInput(input: unknown): InventoryItemCreateInput {
+  if (!input || typeof input !== "object") {
+    throw new Error("Inventory item details are required.");
+  }
+  const value = input as Record<string, unknown>;
+  const itemName = typeof value.item_name === "string" ? value.item_name.trim().replace(/\s+/g, " ") : "";
+  const category = typeof value.category === "string" ? value.category.trim().replace(/\s+/g, " ") : "";
+  const unit = typeof value.unit === "string" ? value.unit.trim().replace(/\s+/g, " ") : "";
+  const supplierId = requireSupplierAuthorityId(value.supplier_id);
+
+  if (itemName.length < 1 || itemName.length > 160) {
+    throw new Error("Item name must be between 1 and 160 characters.");
+  }
+  if (category.length < 1 || category.length > 120) {
+    throw new Error("Category must be between 1 and 120 characters.");
+  }
+  if (unit.length < 1 || unit.length > 40) {
+    throw new Error("Unit must be between 1 and 40 characters.");
+  }
+
+  for (const [field, label] of [
+    ["current_quantity", "Current quantity"],
+    ["par_level", "Par level"],
+    ["reorder_threshold", "Reorder threshold"],
+    ["estimated_unit_cost", "Estimated unit cost"]
+  ] as const) {
+    const numeric = value[field];
+    if (
+      typeof numeric !== "number" ||
+      !Number.isFinite(numeric) ||
+      numeric < 0 ||
+      numeric > operatingLimits.inventoryQuantity
+    ) {
+      throw new Error(
+        `${label} must be between 0 and ${operatingLimits.inventoryQuantity.toLocaleString()}.`
+      );
+    }
+  }
+
+  return {
+    item_name: itemName,
+    category,
+    unit,
+    current_quantity: value.current_quantity as number,
+    par_level: value.par_level as number,
+    reorder_threshold: value.reorder_threshold as number,
+    estimated_unit_cost: value.estimated_unit_cost as number,
+    supplier_id: supplierId
+  };
 }
 
 const inventoryCountSessionStatuses = new Set([
@@ -925,12 +1272,16 @@ export function normalizeSupplier(value: Supplier): Supplier {
   if (value.display_name !== displayName) {
     throw new Error("Supplier identity returned a non-canonical display name.");
   }
+  const deliveryDays = normalizeDeliveryDays(value.delivery_days);
+  const orderCutoffMinutes = normalizeOrderCutoffMinutes(value.order_cutoff_minutes);
   return {
     ...value,
     id: requireSupplierAuthorityId(value.id),
     restaurant_id: requireSupplierAuthorityId(value.restaurant_id, "restaurant"),
     display_name: displayName,
     normalized_name: normalizedName,
+    delivery_days: deliveryDays,
+    order_cutoff_minutes: orderCutoffMinutes,
     created_at: asString(value.created_at),
     updated_at: asString(value.updated_at, value.created_at)
   };
@@ -1177,6 +1528,36 @@ export function normalizeRecipeBaselineQuantity(value: unknown) {
   return asBoundedNonNegativeNumber(value, operatingLimits.recipeQuantityPerSale);
 }
 
+export function requireStorageLocationName(value: unknown) {
+  if (typeof value !== "string") {
+    throw new Error("Storage location name is required.");
+  }
+  const trimmed = value.trim();
+  if (!trimmed) {
+    throw new Error("Storage location name is required.");
+  }
+  if (trimmed.length > 80) {
+    throw new Error("Storage location name is limited to 80 characters.");
+  }
+  if (trimmed.toLowerCase() === "main") {
+    throw new Error('"Main" is reserved and created automatically.');
+  }
+  return trimmed;
+}
+
+export function requireInventoryTransferQuantity(value: unknown) {
+  const parsed = asNumber(value, Number.NaN);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error("Transfer quantity must be greater than zero.");
+  }
+  if (parsed > operatingLimits.inventoryQuantity) {
+    throw new Error(
+      `Transfer quantity must be no more than ${operatingLimits.inventoryQuantity.toLocaleString()}.`
+    );
+  }
+  return parsed;
+}
+
 export function normalizeInventoryItemPatch(patch: InventoryItemPatch): InventoryItemPatch {
   const normalized: InventoryItemPatch = { ...patch };
   if (normalized.current_quantity !== undefined) {
@@ -1191,6 +1572,24 @@ export function normalizeInventoryItemPatch(patch: InventoryItemPatch): Inventor
   if (normalized.reorder_threshold !== undefined) {
     normalized.reorder_threshold = asBoundedNonNegativeNumber(
       normalized.reorder_threshold,
+      operatingLimits.inventoryQuantity
+    );
+  }
+if (normalized.lead_time_days !== undefined) {
+    normalized.lead_time_days = asBoundedNonNegativeInteger(normalized.lead_time_days, 365);
+  }
+  if (normalized.minimum_order_quantity !== undefined) {
+    normalized.minimum_order_quantity = asBoundedNonNegativeNumber(
+      normalized.minimum_order_quantity,
+      operatingLimits.inventoryQuantity
+    );
+  }
+  if (normalized.shelf_life_days !== undefined) {
+    normalized.shelf_life_days = asBoundedNonNegativeInteger(normalized.shelf_life_days, 3650);
+  }
+  if (normalized.safety_stock !== undefined) {
+    normalized.safety_stock = asBoundedNonNegativeNumber(
+      normalized.safety_stock,
       operatingLimits.inventoryQuantity
     );
   }
@@ -1312,12 +1711,21 @@ export function normalizeSetupAttachment(value: SetupAttachment): SetupAttachmen
 }
 
 export function normalizePosIntegration(value: PosIntegration): PosIntegration {
+  const planningStatus =
+    value.planning_sync_status === "fresh" ||
+    value.planning_sync_status === "stale" ||
+    value.planning_sync_status === "unknown"
+      ? value.planning_sync_status
+      : "unknown";
   return {
     ...value,
     status: normalizeIntegrationStatus(value.status),
     external_location_id: asNullableString(value.external_location_id),
     last_sync_at: asNullableString(value.last_sync_at),
     sync_cursor: asNullableString(value.sync_cursor),
+    planning_sync_status: planningStatus,
+    planning_synced_at: asNullableString(value.planning_synced_at),
+    planning_sync_error_code: asNullableString(value.planning_sync_error_code),
     settings: asRecord(value.settings),
     updated_at: value.updated_at ?? value.created_at
   };
