@@ -40,6 +40,7 @@ import {
 } from "../../services/domain/purchaseAuthority";
 import { normalizeHomeStatusApprovalTitle } from "../../services/domain/homeStatusApprovalTitleIdentity";
 import { normalizeHomeStatusRestaurantSummary } from "../../services/domain/homeStatusRestaurantSummaryIdentity";
+import { normalizeHomeStatusTopRisk } from "../../services/domain/homeStatusTopRiskIdentity";
 import { normalizeHomeStatusWhyItMatters } from "../../services/domain/homeStatusWhyItMattersIdentity";
 import { normalizeHomeApprovalsApproveButtonTitle } from "../../services/domain/presentationHomeApprovalsApproveButtonTitleIdentity";
 import { normalizeHomeApprovalsCardTitle } from "../../services/domain/presentationHomeApprovalsCardTitleIdentity";
@@ -466,7 +467,16 @@ function RestaurantStatusCard({
   // Breast" — and keeps the status word as the qualifier. `topRisk` is the
   // brief's own pick for the single most pressing issue, so lead with it and
   // only fall back to the generic status sentence when it has nothing.
-  const topRisk = brief.restaurantStatus.topRisk?.trim();
+  // MISE-005YF: pin Home StatusNotice restaurantStatus.topRisk to ASCII C.
+  // Soft-null empty / Unicode-padded / unsafe topRisk copy so the StatusNotice
+  // message falls through to approvalWhyItMatters / restaurantStatusSummary /
+  // t(statusKey). Prior `.trim()` path let em-space-padded topRisk invent gate
+  // equality and skip the intentional why-it-matters / summary fallthrough.
+  // Soft-seq tip adaptations preserve StatusNotice summary / whyItMatters /
+  // approval titles, ApprovalsSection ASCII-C pins, POS/Gmail
+  // connection-failure message precedence, pilot-readiness one-tap gate, and
+  // purchase-authority recovery CTAs. Leave Home greeting restaurant.name alone.
+  const topRisk = normalizeHomeStatusTopRisk(brief.restaurantStatus.topRisk);
   const primaryMenuRisk = brief.outlook.menuRisks[0];
   const primaryApproval = brief.needsApproval[0];
   // MISE-005VC: pin StatusNotice approval title to ASCII C.
@@ -495,7 +505,9 @@ function RestaurantStatusCard({
   // tip adaptations preserve StatusNotice whyItMatters / approval titles,
   // ApprovalsSection ASCII-C pins, POS/Gmail connection-failure message
   // precedence, pilot-readiness one-tap gate, and purchase-authority recovery
-  // CTAs. Leave topRisk?.trim() and Home greeting restaurant.name alone.
+  // CTAs. Soft-seq StatusNotice topRisk ASCII C (#1138) now soft-nulls the
+  // topRisk gate ahead of this summary fallback. Leave Home greeting
+  // restaurant.name alone.
   const restaurantStatusSummary = normalizeHomeStatusRestaurantSummary(
     brief.restaurantStatus.summary
   );

@@ -67,8 +67,9 @@ test("MISE-005YE pins Home StatusNotice restaurantStatus.summary to ASCII C", ()
     /t\("home\.greeting\.subtext", \{\s*restaurant: restaurant\.name/
   );
 
-  // Leave topRisk Unicode trim contested elsewhere.
-  assert.match(homeSource, /brief\.restaurantStatus\.topRisk\?\.trim\(\)/);
+  // Soft-seq tip adaptation: stacked StatusNotice topRisk ASCII C (#1138)
+  // now soft-nulls the topRisk gate ahead of summary fallthrough.
+  assert.match(homeSource, /normalizeHomeStatusTopRisk\(/);
 
   const identityCode = identitySource.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
   assert.doesNotMatch(identityCode, /homeStatusWhyItMattersIdentity/);
