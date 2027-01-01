@@ -8,6 +8,7 @@ import {
   ChevronUp,
   Database,
   Download,
+  FileText,
   Languages,
   LifeBuoy,
   ArrowLeft,
@@ -68,6 +69,7 @@ export default function SettingsScreen() {
     resetDemoData,
     role,
     signOut,
+    clearSessionAfterAccountDeletion,
     switchRestaurant,
     usingLocalDemo,
     user
@@ -85,7 +87,7 @@ export default function SettingsScreen() {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [switchingRestaurantId, setSwitchingRestaurantId] = useState<string | null>(null);
   const [loadedRestaurantId, setLoadedRestaurantId] = useState<string | null>(null);
-  const [hubLoadError, setHubLoadError] = useState(false);
+  const [hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId] = useState<string | null>(null);
   const requestIdRef = useRef(0);
   const activeRestaurantIdRef = useRef<string | null>(restaurant?.id ?? null);
   activeRestaurantIdRef.current = restaurant?.id ?? null;
@@ -93,7 +95,7 @@ export default function SettingsScreen() {
   useEffect(() => {
     requestIdRef.current += 1;
     setLoadedRestaurantId(null);
-    setHubLoadError(false);
+    setHubLoadErrorRestaurantId(null);
     setSuppliers([]);
     setOpsProfile(null);
     setEmailConnection(null);
@@ -126,12 +128,12 @@ export default function SettingsScreen() {
       setEmailConnection(nextEmailConnection);
       setReadiness(nextReadiness);
       setLoadedRestaurantId(restaurantId);
-      setHubLoadError(false);
+      setHubLoadErrorRestaurantId(null);
       setMessage((current) => (current?.key === "settings.notice.loadError" ? null : current));
     } catch (loadError) {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       captureMiseError(loadError, { flow: "settings", operation: "load", restaurant_id: restaurantId });
-      setHubLoadError(true);
+      setHubLoadErrorRestaurantId(restaurantId);
       setMessage({ key: "settings.notice.loadError", tone: "danger" });
     }
   }, [isDemoMode, restaurant?.id]);
@@ -147,7 +149,7 @@ export default function SettingsScreen() {
       resolveRestaurantScopedHubLoadState({
         restaurantId: restaurant?.id,
         loadedRestaurantId,
-        loadError: hubLoadError
+        loadError: hubLoadErrorRestaurantId === restaurant?.id
       }) === "ready";
     if (!hubReadyForReset || loading) return;
     setLoading(true);
@@ -180,12 +182,14 @@ export default function SettingsScreen() {
     }
   }
 
+  const hubLoadError = hubLoadErrorRestaurantId === restaurant?.id;
   const hubLoadState = resolveRestaurantScopedHubLoadState({
     restaurantId: restaurant?.id,
     loadedRestaurantId,
     loadError: hubLoadError
   });
   const hubReady = hubLoadState === "ready";
+  const hubUnavailable = hubLoadState === "error";
   const restaurantActionsEditable = presentRestaurantScopedHubActionsEditable({
     allowed: Boolean(restaurant),
     hubReady,
@@ -202,7 +206,15 @@ export default function SettingsScreen() {
     setMessage(null);
     try {
       await deleteAccount(restaurant.id);
-      await signOut();
+      try {
+        await clearSessionAfterAccountDeletion();
+      } catch (clearError) {
+        captureMiseError(clearError, {
+          flow: "settings",
+          operation: "clear_session_after_account_deletion",
+          restaurant_id: restaurant.id
+        });
+      }
       router.replace("/login");
     } catch (deleteError) {
       captureMiseError(deleteError, { flow: "settings", operation: "delete_account", restaurant_id: restaurant.id });
@@ -247,7 +259,24 @@ export default function SettingsScreen() {
       }
     >
       <View style={styles.stack}>
-        {message ? <StatusNotice title={t(message.key)} tone={message.tone} /> : null}
+        {message ? (
+          <StatusNotice
+            title={t(message.key)}
+            tone={message.tone}
+            message={
+              message.key === "settings.notice.loadError"
+                ? t("settings.notice.loadErrorBody")
+                : undefined
+            }
+            actionLabel={message.key === "settings.notice.loadError" ? t("common.retry") : undefined}
+            actionAccessibilityLabel={
+              message.key === "settings.notice.loadError"
+                ? t("settings.notice.loadErrorRetryAccessibility")
+                : undefined
+            }
+            onAction={message.key === "settings.notice.loadError" ? () => void load() : undefined}
+          />
+        ) : null}
 
         <View style={styles.accountHero}>
           <View style={styles.avatar}>
@@ -268,6 +297,12 @@ export default function SettingsScreen() {
             title={t("settings.account.privacy.title")}
             icon={<ShieldCheck size={icon.emphasis} color={colors.text} strokeWidth={iconStroke} />}
             onPress={() => router.push("/settings/privacy" as never)}
+          />
+          <OperationalRow
+            density="menu"
+            title={t("settings.account.terms.title")}
+            icon={<FileText size={icon.emphasis} color={colors.text} strokeWidth={iconStroke} />}
+            onPress={() => router.push("/settings/terms" as never)}
           />
           <OperationalRow
             density="menu"
@@ -372,11 +407,19 @@ export default function SettingsScreen() {
           <OperationalRow
             density="menu"
             title={t("settings.integration.gmail.title")}
-            value={gmailConnectionBadge(visibleEmailConnection, t)}
+            value={gmailConnectionBadge(visibleEmailConnection, t, hubUnavailable)}
             icon={
               <Mail
                 size={icon.emphasis}
-                color={gmailConnected ? colors.success : gmailNeedsAttention ? colors.caution : colors.muted}
+                color={
+                  hubUnavailable
+                    ? colors.danger
+                    : gmailConnected
+                      ? colors.success
+                      : gmailNeedsAttention
+                        ? colors.caution
+                        : colors.muted
+                }
                 strokeWidth={iconStroke}
               />
             }
@@ -403,7 +446,13 @@ export default function SettingsScreen() {
           <OperationalRow
             density="menu"
             title={t("settings.operations.suppliers.title")}
-            value={formatNumber(visibleSuppliers.length)}
+            value={
+              hubUnavailable
+                ? t("settings.operations.suppliers.unavailable")
+                : hubReady
+                  ? formatNumber(visibleSuppliers.length)
+                  : undefined
+            }
             icon={<Truck size={icon.emphasis} color={colors.text} strokeWidth={iconStroke} />}
             disabled={!restaurantActionsEditable}
             onPress={() => router.push("/settings/suppliers" as never)}
@@ -591,7 +640,12 @@ function SettingsSection({ title, children }: { title: string; children: ReactNo
   );
 }
 
-function gmailConnectionBadge(connection: RestaurantEmailConnection | null, t: Translator) {
+function gmailConnectionBadge(
+  connection: RestaurantEmailConnection | null,
+  t: Translator,
+  hubUnavailable = false
+) {
+  if (hubUnavailable) return t("settings.gmail.status.unavailable");
   if (connection?.status === "connected") return t("settings.gmail.status.connected");
   if (connection?.status === "needs_reauth") return t("settings.gmail.status.needsReauth");
   if (connection?.status === "restricted") return t("settings.gmail.status.restricted");
