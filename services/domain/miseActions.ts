@@ -1,4 +1,6 @@
+import { validateActionOutcomeIdempotencyKeyEvidence } from "./actionOutcomeIdentityKeyEvidence";
 import { createId } from "./miseDomain";
+import { validateMiseActionIdempotencyKeyEvidence } from "./miseActionIdentityKeyEvidence";
 import type { AutonomyLevel } from "./operationalStatus";
 
 export type MiseActionType =
@@ -65,6 +67,7 @@ export interface Outcome {
   variance: Record<string, unknown>;
   measuredAt: string;
   lesson: string | null;
+  idempotencyKey: string;
 }
 
 const approvalRequiredActions = new Set<MiseActionType>([
@@ -147,7 +150,16 @@ export function createPreparedAction(input: {
 }): MiseAction {
   const restaurantId = input.restaurantId.trim();
   if (!restaurantId) throw new Error("Mise actions require a restaurant id.");
+  // Explicit keys must already be trimmed (matches DB tip). Blank/whitespace-only
+  // stay a missing-key error; padding invents a parallel unique identity beside
+  // the hosted unpadded store.
   if (!input.idempotencyKey.trim()) throw new Error("Mise actions require an idempotency key.");
+  const idempotencyEvidence = validateMiseActionIdempotencyKeyEvidence({
+    idempotencyKey: input.idempotencyKey
+  });
+  if (idempotencyEvidence) {
+    throw new Error("Mise action idempotency key must be non-blank and unpadded.");
+  }
 
   const now = input.now ? new Date(input.now).toISOString() : new Date().toISOString();
   const needsApproval = requiresApproval(input.actionType);
@@ -171,7 +183,7 @@ export function createPreparedAction(input: {
       input.financialImpactCents === undefined || input.financialImpactCents === null
         ? null
         : Math.round(input.financialImpactCents),
-    idempotencyKey: input.idempotencyKey.trim(),
+    idempotencyKey: input.idempotencyKey,
     createdAt: now,
     updatedAt: now
   };
@@ -349,10 +361,23 @@ export function measureOutcome(input: {
   actualResult: Record<string, unknown>;
   measuredAt?: string;
   lesson?: string | null;
+  idempotencyKey: string;
 }): Outcome {
   const restaurantId = input.restaurantId.trim();
   if (!restaurantId) throw new Error("Outcomes require a restaurant id.");
   if (!input.actionId.trim()) throw new Error("Outcomes require an action id.");
+  // Explicit keys must already be trimmed (matches DB tip). Blank/whitespace-only
+  // stay a missing-key error; padding invents a parallel unique identity beside
+  // the hosted unpadded store.
+  if (!input.idempotencyKey.trim()) {
+    throw new Error("Outcomes require an idempotency key.");
+  }
+  const idempotencyEvidence = validateActionOutcomeIdempotencyKeyEvidence({
+    idempotencyKey: input.idempotencyKey
+  });
+  if (idempotencyEvidence) {
+    throw new Error("Action outcome idempotency key must be non-blank and unpadded.");
+  }
 
   return {
     id: createId("outcome"),
@@ -364,6 +389,7 @@ export function measureOutcome(input: {
     measuredAt: input.measuredAt
       ? new Date(input.measuredAt).toISOString()
       : new Date().toISOString(),
-    lesson: input.lesson?.trim() || null
+    lesson: input.lesson?.trim() || null,
+    idempotencyKey: input.idempotencyKey
   };
 }
