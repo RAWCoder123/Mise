@@ -115,11 +115,21 @@ test("MISE-005WI pins Autonomy subtitle restaurant.name to ASCII C", () => {
   );
   assert.doesNotMatch(autonomySource, /normalizeSupportSubtitleRestaurantName/);
 
-  // Leave Privacy subtitleRestaurant alone (open #1036 / MISE-005WD).
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Privacy Settings
+  // subtitle restaurant.name ASCII C (MISE-005WD / soft-seq of #1036). Preserve
+  // that tip path rather than requiring the older alone-OK raw
+  // `signedIn && restaurant ? t("privacy.subtitleRestaurant", { restaurant: restaurant.name })` gate.
+  assert.match(privacySource, /normalizePrivacySubtitleRestaurantName\(/);
   assert.match(
+    privacySource,
+    /signedIn && restaurant && privacySubtitleRestaurantName\s*\?\s*t\("privacy\.subtitleRestaurant"/
+  );
+  assert.match(privacySource, /restaurant: privacySubtitleRestaurantName/);
+  assert.doesNotMatch(
     privacySource,
     /signedIn && restaurant\s*\?\s*t\("privacy\.subtitleRestaurant", \{\s*restaurant: restaurant\.name/
   );
+  assert.doesNotMatch(autonomySource, /normalizePrivacySubtitleRestaurantName/);
 
   // Leave inventory count subtitleRestaurant alone (open #1040 / MISE-005WF).
   assert.match(
