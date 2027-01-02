@@ -145,11 +145,21 @@ test("MISE-005WJ pins Home greeting restaurant.name to ASCII C", () => {
   );
   assert.doesNotMatch(homeSource, /normalizeActivitySubtitleRestaurantName/);
 
-  // Leave Support subtitleRestaurant alone (open #1039 / MISE-005WE).
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Support Settings
+  // subtitle restaurant.name ASCII C (MISE-005WE / soft-seq of #1039). Preserve
+  // that tip path rather than requiring the older alone-OK raw
+  // `signedIn && restaurant ? t("support.subtitleRestaurant", { restaurant: restaurant.name })` gate.
+  assert.match(supportSource, /normalizeSupportSubtitleRestaurantName\(/);
   assert.match(
+    supportSource,
+    /signedIn && restaurant && supportSubtitleRestaurantName\s*\?\s*t\("support\.subtitleRestaurant"/
+  );
+  assert.match(supportSource, /restaurant: supportSubtitleRestaurantName/);
+  assert.doesNotMatch(
     supportSource,
     /signedIn && restaurant\s*\?\s*t\("support\.subtitleRestaurant", \{\s*restaurant: restaurant\.name/
   );
+  assert.doesNotMatch(homeSource, /normalizeSupportSubtitleRestaurantName/);
 
   // Leave Privacy subtitleRestaurant alone (open #1036 / MISE-005WD).
   assert.match(
