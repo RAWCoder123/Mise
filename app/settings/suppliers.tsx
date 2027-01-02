@@ -22,6 +22,7 @@ import {
   updateSupplierDeliverySchedule
 } from "../../services/miseService";
 import type { SupplierRecipientDirectoryEntry } from "../../services/domain/supplierRecipients";
+import { normalizeSettingsSuppliersEntrySupplierName } from "../../services/domain/presentationSettingsSuppliersEntrySupplierNameIdentity";
 import {
   formatOrderCutoffMinutes,
   normalizeDeliveryDays,
@@ -42,7 +43,7 @@ interface SupplierNotice {
 
 export default function SupplierRecipientsScreen() {
   const navigation = useNavigation();
-  const { formatNumber, locale } = useLocale();
+  const { formatNumber, locale, t } = useLocale();
   const copy = supplierCopy[locale];
   const { memberships, restaurant } = useMiseSession();
   const [entries, setEntries] = useState<SupplierRecipientDirectoryEntry[]>([]);
@@ -58,6 +59,25 @@ export default function SupplierRecipientsScreen() {
   const requestIdRef = useRef(0);
   const activeRestaurantIdRef = useRef<string | null>(restaurant?.id ?? null);
   const actionLocksRef = useRef(new Set<string>());
+
+  // MISE-005WT: pin Settings suppliers directory entry.supplierName to ASCII C.
+  // Soft-null / Unicode-padded supplier names fall through to
+  // settings.suppliers.supplierName.none without inventing clean supplier
+  // identity from NBSP/em-space padding, and without letting Unicode-only
+  // space or empty string render a blank-looking supplierName Text or a11y /
+  // notice token. Tip soft-seq also covers schedule notice / day / cutoff
+  // accessibility interpolations added after draft #1054. Leave
+  // suppliers-settings rename prep (#691), supplier display-name validation /
+  // directory prep (#692), draft-email (#690), read-only email (#1032),
+  // Orders detail title (#1016), miseDomain draft-order (#1034), and contested
+  // supplier draft line labels (#972 / #887) alone. Does not rewrite draft
+  // seeding, rename unchanged compare, or raw entry.email display.
+  function displaySupplierName(entry: SupplierRecipientDirectoryEntry) {
+    return (
+      normalizeSettingsSuppliersEntrySupplierName(entry.supplierName) ||
+      t("settings.suppliers.supplierName.none")
+    );
+  }
   activeRestaurantIdRef.current = restaurant?.id ?? null;
 
   const canManage = canManageRestaurantData(memberships, restaurant?.id);
@@ -153,7 +173,7 @@ export default function SupplierRecipientsScreen() {
       setNotice({
         tone: "warning",
         title: copy.invalidTitle,
-        message: copy.invalidBody(entry.supplierName)
+        message: copy.invalidBody(displaySupplierName(entry))
       });
       return;
     }
@@ -179,14 +199,14 @@ export default function SupplierRecipientsScreen() {
       setNotice({
         tone: "success",
         title: copy.savedTitle,
-        message: copy.savedBody(entry.supplierName)
+        message: copy.savedBody(displaySupplierName(entry))
       });
     } catch {
       if (activeRestaurantIdRef.current !== restaurantId) return;
       setNotice({
         tone: "danger",
         title: copy.saveErrorTitle,
-        message: copy.saveErrorBody(entry.supplierName)
+        message: copy.saveErrorBody(displaySupplierName(entry))
       });
     } finally {
       actionLocksRef.current.delete(key);
@@ -238,7 +258,7 @@ export default function SupplierRecipientsScreen() {
       setNotice({
         tone: "danger",
         title: copy.renameErrorTitle,
-        message: copy.renameErrorBody(entry.supplierName)
+        message: copy.renameErrorBody(displaySupplierName(entry))
       });
     } finally {
       actionLocksRef.current.delete(key);
@@ -300,14 +320,14 @@ export default function SupplierRecipientsScreen() {
       setNotice({
         tone: "success",
         title: copy.scheduleSavedTitle,
-        message: copy.scheduleSavedBody(entry.supplierName)
+        message: copy.scheduleSavedBody(displaySupplierName(entry))
       });
     } catch {
       if (activeRestaurantIdRef.current !== restaurantId) return;
       setNotice({
         tone: "danger",
         title: copy.scheduleErrorTitle,
-        message: copy.scheduleErrorBody(entry.supplierName)
+        message: copy.scheduleErrorBody(displaySupplierName(entry))
       });
     } finally {
       actionLocksRef.current.delete(key);
@@ -400,6 +420,7 @@ export default function SupplierRecipientsScreen() {
                 const scheduleUnchanged =
                   draftDays.join(",") === normalizeDeliveryDays(entry.deliveryDays).join(",") &&
                   draftCutoff === formatOrderCutoffMinutes(entry.orderCutoffMinutes);
+                const supplierName = displaySupplierName(entry);
                 return (
                   <View
                     key={key}
@@ -414,7 +435,7 @@ export default function SupplierRecipientsScreen() {
                         />
                       </IconBadge>
                       <View style={styles.recipientCopy}>
-                        <Text style={styles.supplierName} numberOfLines={2}>{entry.supplierName}</Text>
+                        <Text style={styles.supplierName} numberOfLines={2}>{supplierName}</Text>
                         <Text style={styles.supplierMeta}>
                           {entry.source === "saved" ? copy.savedRecipient : copy.currentSupplier}
                         </Text>
@@ -429,7 +450,7 @@ export default function SupplierRecipientsScreen() {
                       <View style={styles.editor}>
                         <Text style={styles.inputLabel}>{copy.nameLabel}</Text>
                         <TextInput
-                          accessibilityLabel={copy.nameAccessibility(entry.supplierName)}
+                          accessibilityLabel={copy.nameAccessibility(supplierName)}
                           accessibilityHint={copy.nameHint}
                           autoCapitalize="words"
                           autoCorrect={false}
@@ -447,7 +468,7 @@ export default function SupplierRecipientsScreen() {
                         />
                         <Button
                           title={saving ? copy.saving : copy.rename}
-                          accessibilityLabel={copy.renameAccessibility(entry.supplierName)}
+                          accessibilityLabel={copy.renameAccessibility(supplierName)}
                           accessibilityHint={copy.renameHint}
                           variant="secondary"
                           fullWidth
@@ -456,7 +477,7 @@ export default function SupplierRecipientsScreen() {
                         />
                         <Text style={styles.inputLabel}>{copy.emailLabel}</Text>
                         <TextInput
-                          accessibilityLabel={copy.emailAccessibility(entry.supplierName)}
+                          accessibilityLabel={copy.emailAccessibility(supplierName)}
                           accessibilityHint={copy.emailHint}
                           autoCapitalize="none"
                           autoComplete="email"
@@ -476,7 +497,7 @@ export default function SupplierRecipientsScreen() {
                         />
                         <Button
                           title={saving ? copy.saving : copy.save}
-                          accessibilityLabel={copy.saveAccessibility(entry.supplierName)}
+                          accessibilityLabel={copy.saveAccessibility(supplierName)}
                           accessibilityHint={copy.saveHint}
                           variant="secondary"
                           fullWidth
@@ -494,7 +515,7 @@ export default function SupplierRecipientsScreen() {
                                 accessibilityRole="button"
                                 accessibilityState={{ selected, disabled: !actionsEditable || saving }}
                                 accessibilityLabel={copy.dayAccessibility(
-                                  entry.supplierName,
+                                  supplierName,
                                   copy.weekdayLabels[day.value] ?? day.label
                                 )}
                                 disabled={!actionsEditable || saving}
@@ -510,7 +531,7 @@ export default function SupplierRecipientsScreen() {
                         </View>
                         <Text style={styles.inputLabel}>{copy.cutoffLabel}</Text>
                         <TextInput
-                          accessibilityLabel={copy.cutoffAccessibility(entry.supplierName)}
+                          accessibilityLabel={copy.cutoffAccessibility(supplierName)}
                           accessibilityHint={copy.cutoffHint}
                           autoCapitalize="none"
                           autoCorrect={false}
@@ -525,7 +546,7 @@ export default function SupplierRecipientsScreen() {
                         />
                         <Button
                           title={saving ? copy.saving : copy.saveSchedule}
-                          accessibilityLabel={copy.saveScheduleAccessibility(entry.supplierName)}
+                          accessibilityLabel={copy.saveScheduleAccessibility(supplierName)}
                           accessibilityHint={copy.saveScheduleHint}
                           variant="secondary"
                           fullWidth
@@ -534,7 +555,7 @@ export default function SupplierRecipientsScreen() {
                         />
                       </View>
                     ) : (
-                      <View accessible accessibilityLabel={copy.readOnlyEmailAccessibility(entry.supplierName, entry.email)}>
+                      <View accessible accessibilityLabel={copy.readOnlyEmailAccessibility(supplierName, entry.email)}>
                         <Text style={styles.readOnlyLabel}>{copy.emailLabel}</Text>
                         <Text style={[styles.readOnlyEmail, !entry.email && styles.missingEmail]}>
                           {entry.email ?? copy.notConfigured}

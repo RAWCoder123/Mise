@@ -42,6 +42,10 @@ const supplierDraftCardSource = readFileSync(
   new URL("../components/SupplierDraftCard.tsx", import.meta.url),
   "utf8"
 );
+const settingsSuppliersSource = readFileSync(
+  new URL("../app/settings/suppliers.tsx", import.meta.url),
+  "utf8"
+);
 
 const supplierName = "Sysco";
 const em = "\u2003";
@@ -200,8 +204,19 @@ test("MISE-005WS pins daily-report supplier.supplierName to ASCII C", () => {
   assert.doesNotMatch(homeSource, /normalizeDailyReportSupplierName/);
   assert.doesNotMatch(homeSource, /presentationDailyReportSupplierNameIdentity/);
 
-  // Leave Settings suppliers entry.supplierName (#1054), supplier draft line
-  // labels (#972 / contested with #887), and Orders detail title (#1016) alone.
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Settings suppliers
+  // entry.supplierName ASCII C. Preserve that tip path rather than requiring
+  // the older alone-OK raw `{entry.supplierName}` pass-through from when #1054
+  // was still draft-only. Leave contested supplier draft line labels
+  // (#972 / #887) and Orders detail title (#1016) alone.
+  assert.match(
+    settingsSuppliersSource,
+    /normalizeSettingsSuppliersEntrySupplierName\(entry\.supplierName\)\s*\|\|\s*t\("settings\.suppliers\.supplierName\.none"\)/
+  );
+  assert.doesNotMatch(
+    settingsSuppliersSource,
+    /<Text style=\{styles\.supplierName\} numberOfLines=\{2\}>\{entry\.supplierName\}<\/Text>/
+  );
   assert.doesNotMatch(reportSource, /normalizeOrdersDetailTitleSupplierName/);
   assert.doesNotMatch(reportSource, /presentationSupplierDraftLineIdentity/);
   assert.doesNotMatch(reportSource, /orderPresentationLineIdentity/);
