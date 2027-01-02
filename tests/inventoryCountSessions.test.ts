@@ -2,14 +2,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  COUNT_SESSION_ALREADY_OPEN_MESSAGE,
   applyCountApprovalsToInventory,
   assertSessionMutable,
   buildCountSessionLinesFromInventory,
   canApproveInventoryCountSession,
   canCancelInventoryCountSession,
   canDraftInventoryCountSession,
+  isCountSessionAlreadyOpenError,
   mergeCountLineUpdates,
+  mergeInventoryCountDraftMaps,
   planCountSessionApprovals,
+  seedInventoryCountDraftMaps,
   summarizeCountSessionProgress
 } from "../services/domain/inventoryCountSessions";
 import type { InventoryCountLine, InventoryItem } from "../types/mise";
@@ -192,4 +196,54 @@ test("count sessions only include inventory items with verified canonical conver
       ),
     /canonical units/i
   );
+});
+
+test("count draft maps seed from session lines and soft-refresh merge preserves only edited drafts", () => {
+  const seeded = seedInventoryCountDraftMaps([
+    line("tomatoes", 10, 8),
+    line("onions", 5, null)
+  ]);
+  assert.deepEqual(seeded.counts, { tomatoes: "8", onions: "" });
+  assert.deepEqual(seeded.notes, { tomatoes: "", onions: "" });
+
+  const baseline = seedInventoryCountDraftMaps([
+    line("tomatoes", 10, 8),
+    line("onions", 5, null)
+  ]);
+  const previous = {
+    counts: { tomatoes: "12.5", onions: "", stale: "9" },
+    notes: { tomatoes: "floor count", onions: "", stale: "gone" }
+  };
+  const merged = mergeInventoryCountDraftMaps(previous, baseline, [
+    line("tomatoes", 10, 8),
+    line("onions", 5, 4),
+    { ...line("peppers", 2, 1), note: "cooler" }
+  ]);
+
+  // tomatoes count+note were edited → preserved; onions untouched → adopt server 4;
+  // peppers is new → adopt server; stale ids drop.
+  assert.deepEqual(merged.counts, {
+    tomatoes: "12.5",
+    onions: "4",
+    peppers: "1"
+  });
+  assert.deepEqual(merged.notes, {
+    tomatoes: "floor count",
+    onions: "",
+    peppers: "cooler"
+  });
+  assert.equal(Object.prototype.hasOwnProperty.call(merged.counts, "stale"), false);
+});
+
+test("isCountSessionAlreadyOpenError matches hosted and demo open-session races", () => {
+  assert.equal(
+    isCountSessionAlreadyOpenError(new Error(COUNT_SESSION_ALREADY_OPEN_MESSAGE)),
+    true
+  );
+  assert.equal(
+    isCountSessionAlreadyOpenError({ message: "A count session is already open for this restaurant" }),
+    true
+  );
+  assert.equal(isCountSessionAlreadyOpenError(new Error("Verify canonical units")), false);
+  assert.equal(isCountSessionAlreadyOpenError(null), false);
 });
