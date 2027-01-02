@@ -23,6 +23,7 @@ import {
 } from "../../services/miseService";
 import type { SupplierRecipientDirectoryEntry } from "../../services/domain/supplierRecipients";
 import { normalizeSettingsSuppliersEntrySupplierName } from "../../services/domain/presentationSettingsSuppliersEntrySupplierNameIdentity";
+import { normalizeSuppliersSettingsRecipientEmail } from "../../services/domain/presentationSuppliersSettingsRecipientEmailIdentity";
 import {
   formatOrderCutoffMinutes,
   normalizeDeliveryDays,
@@ -68,10 +69,12 @@ export default function SupplierRecipientsScreen() {
   // notice token. Tip soft-seq also covers schedule notice / day / cutoff
   // accessibility interpolations added after draft #1054. Leave
   // suppliers-settings rename prep (#691), supplier display-name validation /
-  // directory prep (#692), draft-email (#690), read-only email (#1032),
-  // Orders detail title (#1016), miseDomain draft-order (#1034), and contested
-  // supplier draft line labels (#972 / #887) alone. Does not rewrite draft
-  // seeding, rename unchanged compare, or raw entry.email display.
+  // directory prep (#692), draft-email save/equality (#690), Orders detail
+  // title (#1016), miseDomain draft-order (#1034), and contested supplier
+  // draft line labels (#972 / #887) alone. Does not rewrite draft seeding or
+  // rename unchanged compare. Soft-seq tip also lands MISE-005VX stored
+  // recipient-email presentation (#1032) on the same Settings suppliers
+  // screen without sharing those modules.
   function displaySupplierName(entry: SupplierRecipientDirectoryEntry) {
     return (
       normalizeSettingsSuppliersEntrySupplierName(entry.supplierName) ||
@@ -354,7 +357,22 @@ export default function SupplierRecipientsScreen() {
   }
 
   const configuredCount = useMemo(
-    () => visibleEntries.filter((entry) => Boolean(entry.email)).length,
+    () =>
+      // MISE-005VX: pin Settings suppliers stored recipient-email
+      // configured-count / Ready badge / read-only notConfigured display to
+      // ASCII C. Soft-null / Unicode-padded emails fall through to needsEmail
+      // + copy.notConfigured without inventing clean mailbox identity from
+      // NBSP/em-space padding, and without letting truthy Unicode-only space
+      // or empty string bypass those fallbacks through the prior Boolean / `??`
+      // rows. Leave draft-email save/equality (#690), display-name (#691),
+      // Settings/Gmail sender_email (#1019), Orders gmail sender (#1020),
+      // setup-readiness Gmail ready (#1031), and durable recipient writers alone.
+      // Tip soft-seq preserves MISE-005WT entry.supplierName ASCII C on the
+      // same screen (displaySupplierName / none fallback) rather than the
+      // older alone-OK raw entry.supplierName path from draft #1032.
+      visibleEntries.filter((entry) =>
+        Boolean(normalizeSuppliersSettingsRecipientEmail(entry.email))
+      ).length,
     [visibleEntries]
   );
 
@@ -421,16 +439,20 @@ export default function SupplierRecipientsScreen() {
                   draftDays.join(",") === normalizeDeliveryDays(entry.deliveryDays).join(",") &&
                   draftCutoff === formatOrderCutoffMinutes(entry.orderCutoffMinutes);
                 const supplierName = displaySupplierName(entry);
+                // MISE-005VX: soft-null stored recipient email before Ready /
+                // notConfigured presentation (see configuredCount comment).
+                const recipientEmail = normalizeSuppliersSettingsRecipientEmail(entry.email);
+                const hasRecipientEmail = Boolean(recipientEmail);
                 return (
                   <View
                     key={key}
                     style={[styles.recipientRow, index > 0 && styles.dividedRow]}
                   >
                     <View style={styles.recipientHeader}>
-                      <IconBadge tone={entry.email ? "leaf" : "warning"}>
+                      <IconBadge tone={hasRecipientEmail ? "leaf" : "warning"}>
                         <Mail
                           size={icon.emphasis}
-                          color={entry.email ? colors.success : colors.warning}
+                          color={hasRecipientEmail ? colors.success : colors.warning}
                           strokeWidth={iconStroke}
                         />
                       </IconBadge>
@@ -441,8 +463,8 @@ export default function SupplierRecipientsScreen() {
                         </Text>
                       </View>
                       <Badge
-                        label={entry.email ? copy.configured : copy.needsEmail}
-                        tone={entry.email ? "success" : "warning"}
+                        label={hasRecipientEmail ? copy.configured : copy.needsEmail}
+                        tone={hasRecipientEmail ? "success" : "warning"}
                       />
                     </View>
 
@@ -555,10 +577,16 @@ export default function SupplierRecipientsScreen() {
                         />
                       </View>
                     ) : (
-                      <View accessible accessibilityLabel={copy.readOnlyEmailAccessibility(supplierName, entry.email)}>
+                      <View
+                        accessible
+                        accessibilityLabel={copy.readOnlyEmailAccessibility(
+                          supplierName,
+                          recipientEmail
+                        )}
+                      >
                         <Text style={styles.readOnlyLabel}>{copy.emailLabel}</Text>
-                        <Text style={[styles.readOnlyEmail, !entry.email && styles.missingEmail]}>
-                          {entry.email ?? copy.notConfigured}
+                        <Text style={[styles.readOnlyEmail, !hasRecipientEmail && styles.missingEmail]}>
+                          {recipientEmail || copy.notConfigured}
                         </Text>
                         <Text style={styles.readOnlyLabel}>{copy.deliveryDaysLabel}</Text>
                         <Text style={styles.readOnlyEmail}>

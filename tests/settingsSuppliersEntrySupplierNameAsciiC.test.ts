@@ -101,7 +101,11 @@ test("MISE-005WT pins Settings suppliers entry.supplierName to ASCII C", () => {
   assert.doesNotMatch(identitySource, /supplierDisplayNameIdentity/);
   assert.doesNotMatch(identitySource, /^import /m);
 
-  // Leave rename prep, draft seeding, and email paths on raw entry fields.
+  // Leave rename prep and draft seeding on raw entry fields. Soft-seq tip invent
+  // leave-alone adaptation: tip now also owns Settings suppliers stored
+  // recipient-email ASCII C (MISE-005VX / soft-seq of #1032). Preserve that tip
+  // path rather than requiring the older alone-OK raw
+  // `entry.email ?? copy.notConfigured` / Boolean(entry.email) gates.
   assert.match(screenSource, /function canonicalSupplierName\(/);
   assert.match(
     screenSource,
@@ -111,7 +115,15 @@ test("MISE-005WT pins Settings suppliers entry.supplierName to ASCII C", () => {
     screenSource,
     /const nameUnchanged = canonicalSupplierName\(draftName\) === entry\.supplierName;/
   );
-  assert.match(screenSource, /entry\.email \?\? copy\.notConfigured/);
+  assert.match(screenSource, /normalizeSuppliersSettingsRecipientEmail\(entry\.email\)/);
+  assert.match(screenSource, /recipientEmail \|\| copy\.notConfigured/);
+  assert.doesNotMatch(screenSource, /\{entry\.email \?\? copy\.notConfigured\}/);
+  assert.doesNotMatch(screenSource, /Boolean\(entry\.email\)/);
+  // Draft equality / save path still uses raw entry.email (owned by #690).
+  assert.match(
+    screenSource,
+    /draftEmail\.trim\(\)\.toLowerCase\(\) === \(entry\.email \?\? ""\)\.toLowerCase\(\)/
+  );
 
   // Soft-seq tip adaptation: tip already owns Daily Report supplier.supplierName /
   // sales top / signal.line, Inventory detail supplier_name / item_name, Orders
