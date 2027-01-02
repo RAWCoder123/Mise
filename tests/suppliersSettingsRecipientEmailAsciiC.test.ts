@@ -110,10 +110,11 @@ test("MISE-005VX pins Settings suppliers recipient-email presentation to ASCII C
   );
 
   // Soft-seq tip adaptation: tip already owns Settings suppliers
-  // entry.supplierName, Daily Report supplier / sales top / signal.line, and
-  // Home ASCII-C pins. Preserve those tip paths rather than requiring older
-  // alone-OK raw pass-throughs from draft #1032. Leave Autonomy rule
-  // supplierName (#1066) and contested supplier draft line labels alone.
+  // entry.supplierName, Daily Report supplier / sales top / signal.line, Home
+  // ASCII-C pins, and now Autonomy rule supplierName ASCII C (MISE-005XF /
+  // soft-seq of #1066). Preserve those tip paths rather than requiring older
+  // alone-OK raw pass-throughs from draft #1032. Leave contested supplier draft
+  // line labels alone.
   assert.match(
     suppliersUiSource,
     /normalizeSettingsSuppliersEntrySupplierName\(entry\.supplierName\)\s*\|\|\s*t\("settings\.suppliers\.supplierName\.none"\)/
@@ -128,6 +129,16 @@ test("MISE-005VX pins Settings suppliers recipient-email presentation to ASCII C
   assert.doesNotMatch(homeSource, /normalizeSuppliersSettingsRecipientEmail/);
   assert.doesNotMatch(autonomySource, /normalizeSuppliersSettingsRecipientEmail/);
   assert.doesNotMatch(autonomySource, /presentationSuppliersSettingsRecipientEmailIdentity/);
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Autonomy rule
+  // supplierName ASCII C. Preserve that tip path rather than requiring the
+  // older alone-OK raw `rule.supplierName ?? "—"` gate from when #1066 was
+  // still draft-only.
+  assert.match(
+    autonomySource,
+    /normalizeAutonomyRuleSupplierName\(rule\.supplierName\)\s*\|\|\s*\n?\s*t\("autonomy\.field\.supplier\.none"\)/
+  );
+  assert.doesNotMatch(autonomySource, /rule\.supplierName\s*\?\?\s*"—"/);
+  assert.match(catalogSource, /"autonomy\.field\.supplier\.none": "—"/);
   assert.doesNotMatch(suppliersUiSource, /normalizeOrdersDetailTitleSupplierName/);
   assert.doesNotMatch(suppliersUiSource, /presentationSupplierDraftLineIdentity/);
   assert.doesNotMatch(suppliersUiSource, /orderPresentationLineIdentity/);

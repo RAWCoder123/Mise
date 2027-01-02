@@ -36,6 +36,7 @@ const supplierDraftCardSource = readFileSync(
   "utf8"
 );
 const dailyReportSource = readFileSync(new URL("../app/more/daily-report.tsx", import.meta.url), "utf8");
+const autonomySource = readFileSync(new URL("../app/settings/autonomy.tsx", import.meta.url), "utf8");
 
 const supplierName = "Sysco";
 const em = "\u2003";
@@ -178,6 +179,17 @@ test("MISE-005WT pins Settings suppliers entry.supplierName to ASCII C", () => {
   assert.doesNotMatch(screenSource, /normalizeOrdersDetailTitleSupplierName/);
   assert.doesNotMatch(screenSource, /presentationSupplierDraftLineIdentity/);
   assert.doesNotMatch(screenSource, /orderPresentationLineIdentity/);
+
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Autonomy rule
+  // supplierName ASCII C (MISE-005XF / soft-seq of #1066). Preserve that tip
+  // path; do not require the older alone-OK raw `rule.supplierName ?? "—"` gate.
+  assert.match(
+    autonomySource,
+    /normalizeAutonomyRuleSupplierName\(rule\.supplierName\)\s*\|\|\s*\n?\s*t\("autonomy\.field\.supplier\.none"\)/
+  );
+  assert.doesNotMatch(autonomySource, /rule\.supplierName\s*\?\?\s*"—"/);
+  assert.doesNotMatch(screenSource, /normalizeAutonomyRuleSupplierName/);
+  assert.doesNotMatch(identitySource, /presentationAutonomyRuleSupplierNameIdentity/);
 
   assert.equal(normalizeSettingsSuppliersEntrySupplierName(supplierName), supplierName);
   assert.equal(normalizeSettingsSuppliersEntrySupplierName(` ${supplierName} `), supplierName);
