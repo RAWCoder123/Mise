@@ -67,13 +67,28 @@ test("MISE-005XF pins Autonomy rule supplierName to ASCII C", () => {
     3
   );
 
-  // Leave sibling tips alone on Autonomy.
-  assert.doesNotMatch(autonomySource, /normalizeAutonomySubtitleRestaurantName/);
+  // Leave sibling Settings/Daily Report/Orders helpers alone on Autonomy.
   assert.doesNotMatch(autonomySource, /normalizeSettingsSuppliers/);
   assert.doesNotMatch(autonomySource, /normalizeSuppliersSettingsRecipientEmail/);
   assert.doesNotMatch(autonomySource, /normalizeDailyReportSupplier/);
   assert.doesNotMatch(autonomySource, /normalizeOrdersReviewSupplierName/);
   assert.doesNotMatch(autonomySource, /normalizeInventoryDetailSupplierName/);
+  // Soft-seq tip invent leave-alone adaptation: tip now also owns Autonomy
+  // subtitle restaurant.name ASCII C (MISE-005WI / soft-seq of #1043). Preserve
+  // that tip path rather than requiring the older alone-OK raw
+  // `restaurant ? t("autonomy.subtitle", { restaurant: restaurant.name })`
+  // gate from when #1043 was still draft-only. Identity module for rule
+  // supplierName still must not import the subtitle identity.
+  assert.match(autonomySource, /normalizeAutonomySubtitleRestaurantName\(/);
+  assert.match(
+    autonomySource,
+    /restaurant && autonomySubtitleRestaurantName\s*\?\s*t\("autonomy\.subtitle"/
+  );
+  assert.match(autonomySource, /restaurant: autonomySubtitleRestaurantName/);
+  assert.doesNotMatch(
+    autonomySource,
+    /restaurant\s*\?\s*t\("autonomy\.subtitle", \{\s*restaurant: restaurant\.name/
+  );
   assert.doesNotMatch(identitySource, /presentationAutonomySubtitleRestaurantNameIdentity/);
   assert.doesNotMatch(identitySource, /presentationSettingsSuppliers/);
   assert.doesNotMatch(identitySource, /presentationSuppliersSettingsRecipientEmailIdentity/);
@@ -82,12 +97,6 @@ test("MISE-005XF pins Autonomy rule supplierName to ASCII C", () => {
 
   // Prior inventing / bypass path must be gone.
   assert.doesNotMatch(autonomySource, /rule\.supplierName\s*\?\?\s*"—"/);
-
-  // Subtitle restaurant.name path remains for the sibling tip / main baseline.
-  assert.match(
-    autonomySource,
-    /restaurant\s*\?\s*t\("autonomy\.subtitle", \{\s*restaurant: restaurant\.name/
-  );
 
   // Soft-seq tip adaptation: tip already owns Settings suppliers
   // entry.supplierName / recipient-email, Daily Report supplier / sales top /

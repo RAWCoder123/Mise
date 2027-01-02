@@ -83,8 +83,17 @@ test("MISE-005WJ pins Home greeting restaurant.name to ASCII C", () => {
   );
   assert.match(homeSource, /resolvePurchaseAuthorityBlockerRecovery\(/);
 
-  // Leave Autonomy subtitle alone on tip (open #1043 / MISE-005WI tip branch).
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Autonomy subtitle
+  // restaurant.name ASCII C (MISE-005WI / soft-seq of #1043). Preserve that tip
+  // path rather than requiring the older alone-OK raw
+  // `restaurant ? t("autonomy.subtitle", { restaurant: restaurant.name })` gate.
+  assert.match(autonomySource, /normalizeAutonomySubtitleRestaurantName\(/);
   assert.match(
+    autonomySource,
+    /restaurant && autonomySubtitleRestaurantName\s*\?\s*t\("autonomy\.subtitle"/
+  );
+  assert.match(autonomySource, /restaurant: autonomySubtitleRestaurantName/);
+  assert.doesNotMatch(
     autonomySource,
     /restaurant\s*\?\s*t\("autonomy\.subtitle", \{\s*restaurant: restaurant\.name/
   );
