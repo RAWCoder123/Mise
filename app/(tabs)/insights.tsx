@@ -32,6 +32,7 @@ import {
   queueOperationalFindingDecision,
   summarizeInsights
 } from "../../services/miseService";
+import { normalizeInsightsSubtitleCuisine } from "../../services/domain/presentationInsightsSubtitleCuisineIdentity";
 import { normalizeInsightsSubtitleRestaurantName } from "../../services/domain/presentationInsightsSubtitleRestaurantNameIdentity";
 import {
   presentRestaurantScopedHubActionsEditable,
@@ -335,11 +336,15 @@ export default function InsightsScreen() {
   // letting Unicode-only space or empty string bypass that fallback through the
   // prior always-interpolate-name row. Soft-seq stacked on tip Inventory Count
   // / Privacy / Support / Memory / Activity / Autonomy / Home greeting invent
-  // ownership (#2002 stack). Leave Insights profile restaurant-name chip
-  // (#969), Insights subtitle cuisine_type (#1029), Settings profile restaurant
-  // name (#1021), Sales Import hero restaurant name (#1022), Today screen title
-  // restaurant-name (#968), branding initials (#967), Settings workspace
-  // item.name, and contested supplier draft line labels alone.
+  // ownership (#2002 stack).
+  //
+  // MISE-005VU soft-seq on tip #2003: soft-null Unicode-padded / control-bearing /
+  // empty cuisine_type so localized cuisineFallback owns the intentional empty
+  // style when serviceLabel is absent. Leave Insights profile cuisine chip
+  // (#970), restaurant-name chip (#969), Settings workspace cuisine meta (#1023),
+  // Settings profile restaurant name (#1021), Sales Import hero restaurant name
+  // (#1022), Today screen title restaurant-name (#968), branding initials (#967),
+  // Settings workspace item.name, and contested supplier draft line labels alone.
   const insightsSubtitleRestaurantName = normalizeInsightsSubtitleRestaurantName(
     restaurant?.name
   );
@@ -347,7 +352,10 @@ export default function InsightsScreen() {
     restaurant && insightsSubtitleRestaurantName
       ? t("insights.subtitleRestaurantStyle", {
           restaurant: insightsSubtitleRestaurantName,
-          style: serviceLabel ?? restaurant.cuisine_type ?? t("settings.profile.cuisineFallback")
+          style:
+            serviceLabel ??
+            normalizeInsightsSubtitleCuisine(restaurant.cuisine_type) ??
+            t("settings.profile.cuisineFallback")
         })
       : t("insights.subtitle");
 

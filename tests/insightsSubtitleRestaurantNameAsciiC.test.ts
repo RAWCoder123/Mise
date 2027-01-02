@@ -79,8 +79,16 @@ test("MISE-005WC pins Insights subtitle restaurant.name to ASCII C", () => {
     /restaurantName\?\.trim\(\) \|\| t\("insights\.analytics\.profile\.unknown"\)/
   );
 
-  // Leave Insights subtitle cuisine_type on open #1029 (still ?? on tip).
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Insights hub
+  // subtitle cuisine_type ASCII C (#2004 / soft-seq of #1029).
+  // Preserve that tip path rather than requiring the older alone-OK raw
+  // `serviceLabel ?? restaurant.cuisine_type ?? t("settings.profile.cuisineFallback")` gate.
+  assert.match(insightsSource, /normalizeInsightsSubtitleCuisine\(/);
   assert.match(
+    insightsSource,
+    /serviceLabel \?\?\s*normalizeInsightsSubtitleCuisine\(restaurant\.cuisine_type\) \?\?\s*t\("settings\.profile\.cuisineFallback"\)/
+  );
+  assert.doesNotMatch(
     insightsSource,
     /serviceLabel \?\? restaurant\.cuisine_type \?\? t\("settings\.profile\.cuisineFallback"\)/
   );
