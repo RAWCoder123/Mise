@@ -6,6 +6,7 @@ import type {
   PilotReadinessArea,
   PilotReadinessAreaId
 } from "../domain/pilotReadiness";
+import { normalizeAskMiseBriefingLeadRestaurantName } from "../domain/presentationAskMiseBriefingLeadRestaurantNameIdentity";
 import { normalizeAskMiseThinkingRestaurantName } from "../domain/presentationAskMiseThinkingRestaurantNameIdentity";
 import type { OperationalTodayTask } from "../domain/todayTasks";
 import { presentInsight, presentOperationalTodayTask } from "../presentation/operationsPresentation";
@@ -152,9 +153,9 @@ export function answerAskMise(input: AskMiseInput): AskMiseReply {
   // tip preserves tip-owned Ask Mise greeting.body restaurant.name (#2005 /
   // soft-seq of #1045), Home / Autonomy / Memory / Activity / Support /
   // Privacy / Inventory Count / Insights subtitle restaurant-name + cuisine
-  // pins, and leaves Ask Mise greeting firstName (#961), answer-text
-  // briefing.lead restaurant.name (#1211), attentionTitles (#1209), and
-  // topTaskTitles (#1164) alone.
+  // pins, and leaves Ask Mise greeting firstName (#961), attentionTitles
+  // (#1209), and topTaskTitles (#1164) alone. Soft-seq of #1211 owns
+  // answer-text briefing.lead restaurant.name separately on this tip.
   const thinkingSteps = buildThinkingSteps({
     intent,
     restaurantName: normalizeAskMiseThinkingRestaurantName(restaurant.name),
@@ -288,11 +289,28 @@ export function answerAskMise(input: AskMiseInput): AskMiseReply {
       };
     }
     case "briefing": {
+      // MISE-005AAZ: pin Ask Mise answer-text briefing.lead restaurant.name to
+      // ASCII C. Soft-null empty / Unicode-padded / unsafe restaurant names to
+      // ask.answer.briefing.lead.none without inventing clean restaurant
+      // identity via Unicode trim before ask.answer.briefing.lead
+      // interpolation. Soft-seq on tip preserves tip-owned Ask Mise
+      // thinkingSteps restaurant.name (#2006 / soft-seq of #1210) and Ask Mise
+      // greeting.body restaurant.name (#2005 / soft-seq of #1045), and leaves
+      // Ask Mise greeting firstName (#961), Home/Autonomy/Memory subtitle
+      // restaurant-name tips, and Ask Mise attentionTitles (#1209) /
+      // topTaskTitles (#1164) alone.
+      const briefingLeadRestaurantName = normalizeAskMiseBriefingLeadRestaurantName(
+        restaurant.name
+      );
       const answer = [
-        t("ask.answer.briefing.lead", {
-          restaurant: restaurant.name,
-          status: summary.miseStatus
-        }),
+        briefingLeadRestaurantName
+          ? t("ask.answer.briefing.lead", {
+              restaurant: briefingLeadRestaurantName,
+              status: summary.miseStatus
+            })
+          : t("ask.answer.briefing.lead.none", {
+              status: summary.miseStatus
+            }),
         t("ask.answer.briefing.board", {
           tasks: helpers.formatNumber(openTasks.length),
           stock: helpers.formatNumber(stockRisk),

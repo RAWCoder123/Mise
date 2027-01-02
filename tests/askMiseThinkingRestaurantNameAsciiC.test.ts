@@ -179,8 +179,16 @@ test("MISE-005AAY pins Ask Mise thinkingSteps restaurant.name to ASCII C", () =>
   assert.doesNotMatch(askMiseScreenSource, /presentationAskMiseThinkingRestaurantNameIdentity/);
   assert.doesNotMatch(askMiseScreenSource, /ask\.thinking\.restaurant\.none/);
 
-  // Leave Ask Mise answer-text briefing.lead restaurant.name alone (sibling tip).
+  // Soft-seq tip invent leave-alone adaptation: soft-seq of #1211 owns Ask Mise
+  // answer-text briefing.lead restaurant.name ASCII C on this tip. Preserve that
+  // tip path rather than requiring the older alone-OK raw briefing.lead gate.
+  assert.match(askMiseAnswerSource, /normalizeAskMiseBriefingLeadRestaurantName\(/);
   assert.match(
+    askMiseAnswerSource,
+    /briefingLeadRestaurantName\s*\?\s*t\("ask\.answer\.briefing\.lead"/
+  );
+  assert.match(askMiseAnswerSource, /t\("ask\.answer\.briefing\.lead\.none"/);
+  assert.doesNotMatch(
     askMiseAnswerSource,
     /t\("ask\.answer\.briefing\.lead", \{\s*restaurant: restaurant\.name/
   );
@@ -393,7 +401,8 @@ test("MISE-005AAY pins Ask Mise thinkingSteps restaurant.name to ASCII C", () =>
   );
   assert.doesNotMatch(cleanThinking.thinkingSteps.join("\n"), /ask\.thinking\.restaurant\.none/);
 
-  // briefing.lead still receives raw restaurant.name on this tip (sibling surface).
+  // Soft-seq tip adaptation: briefing.lead soft-nulls padded restaurant.name
+  // on this tip (soft-seq of #1211) while thinkingSteps still soft-nulls too.
   const briefing = answerAskMise({
     question: "Give me a quick briefing",
     restaurant: restaurant({ name: `${em}${restaurantName}${em}` }),
@@ -402,9 +411,7 @@ test("MISE-005AAY pins Ask Mise thinkingSteps restaurant.name to ASCII C", () =>
     helpers
   });
   assert.equal(briefing.intent, "briefing");
-  assert.match(
-    briefing.answer,
-    new RegExp(`ask\\.answer\\.briefing\\.lead:\\{restaurant=${em}${restaurantName}${em}`)
-  );
+  assert.match(briefing.answer, /ask\.answer\.briefing\.lead\.none:\{status=Ready\}/);
+  assert.doesNotMatch(briefing.answer, new RegExp(restaurantName));
   assert.equal(briefing.thinkingSteps[0], "ask.thinking.restaurant.none");
 });
