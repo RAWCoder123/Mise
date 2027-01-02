@@ -53,11 +53,10 @@ test("MISE-005XC pins Daily Report sales top-sellers item.itemName to ASCII C", 
   assert.match(catalogSource, /"dailyReport\.sales\.topItem\.itemName\.none": "Artículo"/);
   assert.match(catalogSource, /"dailyReport\.sales\.topItem\.itemName\.none": "商品"/);
 
-  // Leave sibling tips and waste/delivery/supplier paths alone.
+  // Leave sibling tips and waste/delivery paths alone on this tip's identity.
   assert.doesNotMatch(dailyReportSource, /normalizeWasteItemName/);
   assert.doesNotMatch(dailyReportSource, /normalizeDailyReportWaste/);
   assert.doesNotMatch(dailyReportSource, /normalizeDailyReportDeliver/);
-  assert.doesNotMatch(dailyReportSource, /normalizeDailyReportSupplier/);
   assert.doesNotMatch(dailyReportSource, /normalizeInventoryHubItemName/);
   assert.doesNotMatch(dailyReportSource, /normalizeLogDeliveryHistoryItemName/);
   assert.doesNotMatch(dailyReportSource, /normalizeOrdersHubNoticeItemName/);
@@ -65,15 +64,28 @@ test("MISE-005XC pins Daily Report sales top-sellers item.itemName to ASCII C", 
   assert.doesNotMatch(identitySource, /presentationInventoryHubItemNameIdentity/);
   assert.doesNotMatch(identitySource, /presentationLogDeliveryHistoryItemNameIdentity/);
   assert.doesNotMatch(identitySource, /presentationOrdersHubNoticeItemNameIdentity/);
+  assert.doesNotMatch(identitySource, /presentationDailyReportSupplierNameIdentity/);
   assert.doesNotMatch(identitySource, /^import /m);
 
-  // Leave waste.topItem, deliveries.line, and supplier.supplierName raw interpolations alone.
+  // Leave waste.topItem and discrepancies.line raw interpolations alone.
   assert.match(
     dailyReportSource,
     /item:\s*visibleReport\.wasteAnalysis\.topItems\[0\]\.itemName/
   );
   assert.match(dailyReportSource, /item:\s*line\.itemName/);
-  assert.match(dailyReportSource, /\{supplier\.supplierName\}/);
+  // Soft-seq tip adaptation: tip soft-seq of #1053 owns daily-report
+  // supplier.supplierName ASCII C. Preserve that tip path rather than
+  // requiring the older alone-OK raw `{supplier.supplierName}` pass-through
+  // from draft #1063.
+  assert.match(dailyReportSource, /normalizeDailyReportSupplierName\(/);
+  assert.match(
+    dailyReportSource,
+    /normalizeDailyReportSupplierName\(\s*supplier\.supplierName\s*\)\s*\|\|\s*t\("dailyReport\.supplierReliability\.supplierName\.none"\)/
+  );
+  assert.doesNotMatch(
+    dailyReportSource,
+    /<Text style=\{styles\.signalType\}>\{supplier\.supplierName\}<\/Text>/
+  );
   // React list keys remain raw (not display chrome).
   assert.match(
     dailyReportSource,
