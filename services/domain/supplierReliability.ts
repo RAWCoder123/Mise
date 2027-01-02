@@ -1,5 +1,6 @@
 import type { SupplierOrder } from "../../types/mise";
 import { toDateKeyInTimeZone } from "../../utils/format";
+import { normalizeDailyReportSupplierName } from "./presentationDailyReportSupplierNameIdentity";
 
 export type SupplierDeliveryStatus =
   | "unverified"
@@ -132,9 +133,16 @@ export function buildSupplierReliabilitySummary(input: {
     if (!order) continue;
     const key = order.supplier_id.trim();
     if (!key) continue;
+    // MISE-005WS: pin daily-report reliability supplierName to ASCII C.
+    // Soft-null / Unicode-padded order.supplier_name must not invent a clean
+    // supplier label via Unicode `.trim()` before the daily-report row renders
+    // supplier.supplierName. Leave Settings suppliers entry.supplierName
+    // (#1054), Inventory detail item.supplier_name (#1052), Orders review
+    // (#1051), SupplierDraftCard (#1050), Orders detail title (#1016), and
+    // miseDomain draft-order (#1034) alone.
     const current = suppliers.get(key) ?? {
       supplierId: order.supplier_id,
-      supplierName: order.supplier_name.trim(),
+      supplierName: normalizeDailyReportSupplierName(order.supplier_name) ?? "",
       deliveries: [],
       orders: [],
       items: []
@@ -213,6 +221,52 @@ export function buildSupplierOrderDeliveryEvidence(input: {
       } satisfies SupplierOrderDeliveryEvidence;
     });
   return evidence.sort((left, right) => right.receivedAt.localeCompare(left.receivedAt));
+}
+
+/**
+ * Latest delivery evidence per supplier order for Orders hub lane cards.
+ * Attention statuses (partial / discrepancy / failed) stay visible even when
+ * the order row is still `sent` or already `completed`.
+ */
+export function indexLatestSupplierOrderDeliveryEvidence(input: {
+  restaurantId: string;
+  restaurantTimeZone: string;
+  orders: readonly SupplierOrder[];
+  deliveries: readonly SupplierDeliveryRecord[];
+  items: readonly SupplierDeliveryItemRecord[];
+}): Record<string, SupplierOrderDeliveryEvidence> {
+  const restaurantId = input.restaurantId.trim();
+  if (!restaurantId) throw new Error("Supplier delivery evidence requires a restaurant workspace.");
+  requireTimeZone(input.restaurantTimeZone);
+  requireTenantScope(restaurantId, input.orders, input.deliveries, input.items);
+
+  const indexed: Record<string, SupplierOrderDeliveryEvidence> = {};
+  for (const order of input.orders) {
+    const latest = buildSupplierOrderDeliveryEvidence({
+      restaurantId,
+      restaurantTimeZone: input.restaurantTimeZone,
+      order,
+      deliveries: input.deliveries,
+      items: input.items
+    })[0];
+    if (latest) indexed[order.id] = latest;
+  }
+  return indexed;
+}
+
+/** Lane-card attention when the latest receipt is partial, discrepant, or failed. */
+export function supplierOrderLaneDeliveryAttentionStatus(
+  evidence: SupplierOrderDeliveryEvidence | null | undefined
+): Extract<SupplierDeliveryStatus, "partially_received" | "discrepancy" | "failed"> | null {
+  if (!evidence) return null;
+  if (
+    evidence.status === "partially_received" ||
+    evidence.status === "discrepancy" ||
+    evidence.status === "failed"
+  ) {
+    return evidence.status;
+  }
+  return null;
 }
 
 function summarizeSupplier(
