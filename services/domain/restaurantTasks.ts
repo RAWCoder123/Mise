@@ -1,3 +1,8 @@
+import {
+  validateClientTaskIdEvidence,
+  validateRestaurantTaskSourceReferenceEvidence
+} from "./restaurantTaskIdentityKeyEvidence";
+
 export type RestaurantTaskOrigin =
   | "human"
   | "mise"
@@ -194,6 +199,16 @@ export function normalizeCreateRestaurantTaskInput(
     sourceReference: string | null;
   } {
   const restaurantId = requiredText(input.restaurantId, 200, "Restaurant id");
+  // Identity keys must already be trimmed (matches DB tip). Blankness stays
+  // with requiredText below; padding invents a parallel unique identity.
+  if (typeof input.clientTaskId === "string" && input.clientTaskId.trim() !== "") {
+    const clientTaskIdEvidence = validateClientTaskIdEvidence({
+      clientTaskId: input.clientTaskId
+    });
+    if (clientTaskIdEvidence) {
+      throw new Error("Client task id must be non-blank and unpadded.");
+    }
+  }
   const clientTaskId = requiredText(input.clientTaskId, 200, "Client task id");
   const title = requiredText(input.title, 160, "Task title");
   const detail = optionalText(input.detail, 2000, "Task detail");
@@ -223,6 +238,13 @@ export function normalizeCreateRestaurantTaskInput(
   }
   if (serviceWindow === "custom" && !windowStart) {
     throw new Error("Custom task windows require start and end times.");
+  }
+
+  const sourceReferenceEvidence = validateRestaurantTaskSourceReferenceEvidence({
+    sourceReference: input.sourceReference
+  });
+  if (sourceReferenceEvidence) {
+    throw new Error("Task source reference must be non-blank and unpadded.");
   }
 
   const checklist = boundedEvidence(input.checklist ?? [], "Task checklist");
