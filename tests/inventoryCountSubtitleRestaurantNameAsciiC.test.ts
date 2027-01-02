@@ -167,8 +167,16 @@ test("MISE-005WF pins Inventory Count subtitle restaurant.name to ASCII C", () =
   );
   assert.doesNotMatch(inventorySource, /inventory\.subtitleRestaurant/);
 
-  // Leave Settings profile restaurant-name tip path on open #1021 (still ?? on tip).
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Settings profile
+  // restaurant.name ASCII C (soft-seq of #1021). Preserve that tip path rather
+  // than requiring the older alone-OK raw
+  // `restaurant?.name ?? t("settings.profile.noRestaurant")` gate.
+  assert.match(settingsSource, /normalizeSettingsProfileRestaurantName\(/);
   assert.match(
+    settingsSource,
+    /normalizeSettingsProfileRestaurantName\(restaurant\?\.name\) \|\|\s*t\("settings\.profile\.noRestaurant"\)/
+  );
+  assert.doesNotMatch(
     settingsSource,
     /restaurant\?\.name \?\? t\("settings\.profile\.noRestaurant"\)/
   );

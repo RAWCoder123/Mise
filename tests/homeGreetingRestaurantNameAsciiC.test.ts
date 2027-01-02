@@ -209,8 +209,16 @@ test("MISE-005WJ pins Home greeting restaurant.name to ASCII C", () => {
   );
   assert.doesNotMatch(insightsSource, /normalizeHomeGreetingRestaurantName/);
 
-  // Leave Settings profile restaurant-name tip path on open #1021 (still ?? on tip).
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Settings profile
+  // restaurant.name ASCII C (soft-seq of #1021). Preserve that tip path rather
+  // than requiring the older alone-OK raw
+  // `restaurant?.name ?? t("settings.profile.noRestaurant")` gate.
+  assert.match(settingsSource, /normalizeSettingsProfileRestaurantName\(/);
   assert.match(
+    settingsSource,
+    /normalizeSettingsProfileRestaurantName\(restaurant\?\.name\) \|\|\s*t\("settings\.profile\.noRestaurant"\)/
+  );
+  assert.doesNotMatch(
     settingsSource,
     /restaurant\?\.name \?\? t\("settings\.profile\.noRestaurant"\)/
   );
@@ -254,6 +262,7 @@ test("MISE-005WJ pins Home greeting restaurant.name to ASCII C", () => {
   assert.doesNotMatch(identityCode, /presentationPrivacySubtitleRestaurantNameIdentity/);
   assert.doesNotMatch(identityCode, /presentationInsightsSubtitleRestaurantNameIdentity/);
   assert.doesNotMatch(identityCode, /presentationInventoryCountSubtitleRestaurantNameIdentity/);
+  assert.doesNotMatch(identityCode, /presentationSettingsProfileRestaurantNameIdentity/);
   assert.doesNotMatch(identityCode, /presentationSalesImportRestaurantNameIdentity/);
   assert.doesNotMatch(identityCode, /presentationAskMiseRestaurantNameIdentity/);
   assert.doesNotMatch(identityCode, /homeStatusTopRiskIdentity/);

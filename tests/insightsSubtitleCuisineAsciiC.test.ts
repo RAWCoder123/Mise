@@ -103,8 +103,16 @@ test("MISE-005VU pins Insights subtitle cuisine_type to ASCII C", () => {
     /item\.cuisine_type \?\? t\("settings\.workspace\.metaFallback"\)/
   );
 
-  // Leave Settings profile restaurant-name tip path on open #1021 (still ?? on tip).
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Settings profile
+  // restaurant.name ASCII C (soft-seq of #1021). Preserve that tip path rather
+  // than requiring the older alone-OK raw
+  // `restaurant?.name ?? t("settings.profile.noRestaurant")` gate.
+  assert.match(settingsSource, /normalizeSettingsProfileRestaurantName\(/);
   assert.match(
+    settingsSource,
+    /normalizeSettingsProfileRestaurantName\(restaurant\?\.name\) \|\|\s*t\("settings\.profile\.noRestaurant"\)/
+  );
+  assert.doesNotMatch(
     settingsSource,
     /restaurant\?\.name \?\? t\("settings\.profile\.noRestaurant"\)/
   );
