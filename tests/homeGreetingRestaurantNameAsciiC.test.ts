@@ -24,6 +24,7 @@ const insightsSource = readFileSync(new URL("../app/(tabs)/insights.tsx", import
 const settingsSource = readFileSync(new URL("../app/(tabs)/settings.tsx", import.meta.url), "utf8");
 const askMiseSource = readFileSync(new URL("../app/ask-mise.tsx", import.meta.url), "utf8");
 const teamSource = readFileSync(new URL("../app/settings/team.tsx", import.meta.url), "utf8");
+const gmailUiSource = readFileSync(new URL("../app/settings/gmail.tsx", import.meta.url), "utf8");
 
 const restaurantName = "Luna Bistro";
 const em = "\u2003";
@@ -82,6 +83,20 @@ test("MISE-005WJ pins Home greeting restaurant.name to ASCII C", () => {
     /const canOneTap = Boolean\(card\.recommendationId\) && canOneTapRecommend;/
   );
   assert.match(homeSource, /resolvePurchaseAuthorityBlockerRecovery\(/);
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Settings/Gmail
+  // sender_email ASCII C (MISE-005VK / soft-seq of #1019). Preserve that tip
+  // path rather than requiring the older alone-OK raw
+  // `visibleConnection?.sender_email ?? notConnected` gate. Home still owns
+  // only the gmailSync StatusNotice title route into Settings/Gmail.
+  assert.match(
+    gmailUiSource,
+    /normalizeGmailSenderEmail\(visibleConnection\?\.sender_email\)\s*\|\|\s*\n?\s*t\("settings\.gmail\.status\.notConnected"\)/
+  );
+  assert.doesNotMatch(
+    gmailUiSource,
+    /visibleConnection\?\.sender_email \?\? t\("settings\.gmail\.status\.notConnected"\)/
+  );
+  assert.doesNotMatch(homeSource, /normalizeGmailSenderEmail/);
 
   // Soft-seq tip invent leave-alone adaptation: tip now owns Autonomy subtitle
   // restaurant.name ASCII C (MISE-005WI / soft-seq of #1043). Preserve that tip

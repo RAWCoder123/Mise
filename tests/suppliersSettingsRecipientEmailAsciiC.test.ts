@@ -20,6 +20,7 @@ const catalogSource = readFileSync(new URL("../i18n/catalog.ts", import.meta.url
 const dailyReportSource = readFileSync(new URL("../app/more/daily-report.tsx", import.meta.url), "utf8");
 const homeSource = readFileSync(new URL("../app/(tabs)/home.tsx", import.meta.url), "utf8");
 const autonomySource = readFileSync(new URL("../app/settings/autonomy.tsx", import.meta.url), "utf8");
+const gmailUiSource = readFileSync(new URL("../app/settings/gmail.tsx", import.meta.url), "utf8");
 
 const recipientMailbox = "orders@farm.co";
 const accentedMailbox = "órdenes@café.example";
@@ -139,6 +140,20 @@ test("MISE-005VX pins Settings suppliers recipient-email presentation to ASCII C
   );
   assert.doesNotMatch(autonomySource, /rule\.supplierName\s*\?\?\s*"—"/);
   assert.match(catalogSource, /"autonomy\.field\.supplier\.none": "—"/);
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Settings/Gmail
+  // sender_email ASCII C (MISE-005VK / soft-seq of #1019) on the shared Gmail
+  // hub screen. Preserve that tip path rather than requiring the older
+  // alone-OK raw `visibleConnection?.sender_email ?? notConnected` gate from
+  // when #1019 was still draft-only. Still refuse sharing the Gmail identity
+  // module into Settings suppliers.
+  assert.match(
+    gmailUiSource,
+    /normalizeGmailSenderEmail\(visibleConnection\?\.sender_email\)\s*\|\|\s*\n?\s*t\("settings\.gmail\.status\.notConnected"\)/
+  );
+  assert.doesNotMatch(
+    gmailUiSource,
+    /visibleConnection\?\.sender_email \?\? t\("settings\.gmail\.status\.notConnected"\)/
+  );
   assert.doesNotMatch(suppliersUiSource, /normalizeOrdersDetailTitleSupplierName/);
   assert.doesNotMatch(suppliersUiSource, /presentationSupplierDraftLineIdentity/);
   assert.doesNotMatch(suppliersUiSource, /orderPresentationLineIdentity/);

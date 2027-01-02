@@ -13,6 +13,7 @@ import { StatusNotice, type StatusNoticeTone } from "../../components/ui/StatusN
 import { colors, icon, iconStroke, spacing, typography } from "../../constants/theme";
 import { useLocale } from "../../contexts/LocaleContext";
 import { useMiseSession } from "../../contexts/MiseSessionContext";
+import { normalizeGmailSenderEmail } from "../../services/domain/presentationGmailSenderEmailIdentity";
 import {
   connectRestaurantGmail,
   disconnectRestaurantGmail,
@@ -419,7 +420,17 @@ export default function GmailConnectionScreen() {
     : t("settings.gmail.action.connect");
   const senderValue = hubUnavailable
     ? t("settings.gmail.detail.unavailable")
-    : (visibleConnection?.sender_email ?? t("settings.gmail.status.notConnected"));
+    : // MISE-005VK: pin Settings/Gmail sender_email display fallback to ASCII C.
+      // Soft-null / Unicode-padded sender mailboxes fall through to
+      // settings.gmail.status.notConnected without inventing a clean mailbox
+      // via Unicode trim, and without letting non-nullish Unicode-only space /
+      // empty string bypass that intentional localized copy via `??`. Soft-seq
+      // preserves tip hub-unavailable / return-verification chrome on this
+      // screen. Leave Orders gmail connected-body sender (#candidate), Orders
+      // detail email-review headers (#1015), Settings account email (#966), and
+      // miseDomain hard-coded "Gmail ready" alone.
+      (normalizeGmailSenderEmail(visibleConnection?.sender_email) ||
+        t("settings.gmail.status.notConnected"));
   const lastVerifiedValue = hubUnavailable
     ? t("settings.gmail.detail.unavailable")
     : visibleConnection?.last_verified_at
