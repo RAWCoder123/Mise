@@ -8,23 +8,29 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { MotionView } from "../../components/ui/Motion";
 import { Screen } from "../../components/ui/Screen";
 import { SectionSurface } from "../../components/ui/SectionSurface";
-import { RetryNotice } from "../../components/ui/StatusNotice";
+import { RetryNotice, StatusNotice } from "../../components/ui/StatusNotice";
 import { colors, radii, spacing, typography } from "../../constants/theme";
 import { useLocale } from "../../contexts/LocaleContext";
 import { useMiseSession } from "../../contexts/MiseSessionContext";
-import { summarizeCountSessionProgress } from "../../services/domain/inventoryCountSessions";
+import {
+  mergeInventoryCountDraftMaps,
+  seedInventoryCountDraftMaps,
+  summarizeCountSessionProgress
+} from "../../services/domain/inventoryCountSessions";
+import { normalizeInventoryCountSubtitleRestaurantName } from "../../services/domain/presentationInventoryCountSubtitleRestaurantNameIdentity";
 import {
   presentRestaurantScopedHubActionsEditable,
   resolveRestaurantScopedHubLoadState
 } from "../../services/presentation/hubLoadState";
 import {
   approveInventoryCountSession,
-  beginInventoryCountSession,
+  beginOrResumeInventoryCountSession,
   cancelInventoryCountSession,
   fetchOpenInventoryCountSession,
   saveInventoryCountLines,
   submitInventoryCountSession
 } from "../../services/miseService";
+import { captureMiseError } from "../../services/telemetry";
 import { canApproveInventoryCount, canDraftInventoryCount } from "../../services/tenantAccess";
 import type { InventoryCountSessionDetail } from "../../types/mise";
 
@@ -33,17 +39,48 @@ export default function InventoryCountSessionScreen() {
   const { restaurant, memberships } = useMiseSession();
   const canDraft = canDraftInventoryCount(memberships, restaurant?.id ?? "");
   const canApprove = canApproveInventoryCount(memberships, restaurant?.id ?? "");
+  // MISE-005WF: pin Inventory Count subtitle restaurant.name to ASCII C.
+  // Soft-null / Unicode-padded restaurant names fall through to
+  // inventory.count.subtitle without inventing clean restaurant identity from
+  // NBSP/em-space padding, and without letting Unicode-only space or empty
+  // string bypass that fallback through the prior always-interpolate-name
+  // row. Soft-seq stacked on tip Support/Privacy/Memory/Activity/Autonomy/
+  // Home greeting invent ownership (#2001 stack). Leave Insights hub
+  // subtitle restaurant.name (#1037), inventory hub subtitleRestaurant,
+  // Settings profile restaurant name (#1021), Sales Import hero restaurant
+  // name (#1022), Today title restaurant-name (#968), branding initials
+  // (#967), Settings workspace item.name alone.
+  const inventoryCountSubtitleRestaurantName = normalizeInventoryCountSubtitleRestaurantName(
+    restaurant?.name
+  );
   const [detail, setDetail] = useState<InventoryCountSessionDetail | null>(null);
   const [draftCounts, setDraftCounts] = useState<Record<string, string>>({});
   const [draftNotes, setDraftNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Restaurant-scoped so a retry never clears hub error before accepted success,
+  // and a switch never carries restaurant A's failure into restaurant B.
+  const [hubLoadErrorRestaurantId, setHubLoadErrorRestaurantId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loadedRestaurantId, setLoadedRestaurantId] = useState<string | null>(null);
   const requestIdRef = useRef(0);
+  const inFlightLoadRequestIdRef = useRef<number | null>(null);
+  const hasSuccessfullyLoadedRef = useRef(false);
+  const openSessionIdRef = useRef<string | null>(null);
+  const draftCountsRef = useRef(draftCounts);
+  const draftNotesRef = useRef(draftNotes);
+  const baselineDraftsRef = useRef({ counts: {} as Record<string, string>, notes: {} as Record<string, string> });
   const activeRestaurantIdRef = useRef<string | null>(restaurant?.id ?? null);
   activeRestaurantIdRef.current = restaurant?.id ?? null;
+  draftCountsRef.current = draftCounts;
+  draftNotesRef.current = draftNotes;
+
+  const applySeededDrafts = useCallback((seeded: { counts: Record<string, string>; notes: Record<string, string> }) => {
+    baselineDraftsRef.current = { counts: { ...seeded.counts }, notes: { ...seeded.notes } };
+    setDraftCounts(seeded.counts);
+    setDraftNotes(seeded.notes);
+  }, []);
 
   const load = useCallback(async () => {
     if (!restaurant) {
@@ -52,42 +89,74 @@ export default function InventoryCountSessionScreen() {
     }
     const restaurantId = restaurant.id;
     const requestId = ++requestIdRef.current;
+    inFlightLoadRequestIdRef.current = requestId;
+    const soft = hasSuccessfullyLoadedRef.current;
+    // Soft refresh keeps local drafts; always show loading so the start-session
+    // empty state cannot flash while readiness is invalidated.
     setLoading(true);
-    setError(null);
+    if (soft) {
+      // Invalidate readiness during soft refresh so mutations stay closed until proof returns.
+      setLoadedRestaurantId(null);
+    }
+    // Do not clear hubLoadErrorRestaurantId here: an in-flight retry must keep the hub
+    // unavailable until an accepted success lands (Greptile P1 soft-refresh fail-closed).
     try {
       const open = await fetchOpenInventoryCountSession(restaurantId);
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
       setDetail(open);
-      setDraftCounts(
-        Object.fromEntries(
-          (open?.lines ?? []).map((line) => [
-            line.inventory_item_id,
-            line.counted_quantity == null ? "" : String(line.counted_quantity)
-          ])
-        )
-      );
-      setDraftNotes(
-        Object.fromEntries((open?.lines ?? []).map((line) => [line.inventory_item_id, line.note ?? ""]))
-      );
+      const nextSessionId = open?.session.id ?? null;
+      if (!open) {
+        openSessionIdRef.current = null;
+        applySeededDrafts({ counts: {}, notes: {} });
+      } else if (nextSessionId !== openSessionIdRef.current) {
+        openSessionIdRef.current = nextSessionId;
+        applySeededDrafts(seedInventoryCountDraftMaps(open.lines));
+      } else {
+        const merged = mergeInventoryCountDraftMaps(
+          { counts: draftCountsRef.current, notes: draftNotesRef.current },
+          baselineDraftsRef.current,
+          open.lines
+        );
+        const seeded = seedInventoryCountDraftMaps(open.lines);
+        baselineDraftsRef.current = { counts: { ...seeded.counts }, notes: { ...seeded.notes } };
+        setDraftCounts(merged.counts);
+        setDraftNotes(merged.notes);
+      }
       setLoadedRestaurantId(restaurantId);
-    } catch {
+      setHubLoadErrorRestaurantId(null);
+      hasSuccessfullyLoadedRef.current = true;
+    } catch (loadFailure) {
       if (requestId !== requestIdRef.current || activeRestaurantIdRef.current !== restaurantId) return;
-      setError(t("inventory.count.loadError"));
+      // Fail closed for display/actions, but keep local drafts and prior detail for retry.
+      captureMiseError(loadFailure, {
+        flow: "inventory-count",
+        operation: "load",
+        restaurant_id: restaurantId
+      });
+      setHubLoadErrorRestaurantId(restaurantId);
     } finally {
       if (requestId === requestIdRef.current && activeRestaurantIdRef.current === restaurantId) {
+        if (inFlightLoadRequestIdRef.current === requestId) {
+          inFlightLoadRequestIdRef.current = null;
+        }
         setLoading(false);
       }
     }
-  }, [restaurant?.id, t]);
+  }, [applySeededDrafts, restaurant?.id]);
 
   useEffect(() => {
     requestIdRef.current += 1;
+    inFlightLoadRequestIdRef.current = null;
+    hasSuccessfullyLoadedRef.current = false;
+    openSessionIdRef.current = null;
+    baselineDraftsRef.current = { counts: {}, notes: {} };
     setLoadedRestaurantId(null);
     setDetail(null);
     setDraftCounts({});
     setDraftNotes({});
     setSaving(false);
     setError(null);
+    setHubLoadErrorRestaurantId(null);
     setNotice(null);
     setLoading(Boolean(restaurant));
   }, [restaurant?.id]);
@@ -98,15 +167,21 @@ export default function InventoryCountSessionScreen() {
     }, [load])
   );
 
-  const visibleDetail = loadedRestaurantId === restaurant?.id ? detail : null;
+  const hubLoadError = hubLoadErrorRestaurantId === restaurant?.id;
   const hubLoadState = resolveRestaurantScopedHubLoadState({
     restaurantId: restaurant?.id,
     loadedRestaurantId,
-    loadError: Boolean(error)
+    loadError: hubLoadError
   });
   const hubReady = hubLoadState === "ready";
+  const visibleDetail = hubReady ? detail : null;
   const actionsEditable = presentRestaurantScopedHubActionsEditable({
     allowed: canDraft,
+    hubReady,
+    busy: saving
+  });
+  const approveEditable = presentRestaurantScopedHubActionsEditable({
+    allowed: canApprove,
     hubReady,
     busy: saving
   });
@@ -116,6 +191,14 @@ export default function InventoryCountSessionScreen() {
     [visibleDetail?.lines]
   );
 
+  function claimMutationReadiness(restaurantId: string): boolean {
+    if (activeRestaurantIdRef.current !== restaurantId) return false;
+    // A soft refresh still in flight owns readiness; mutation results may update
+    // local detail/drafts but must not reopen the hub until that load settles.
+    if (inFlightLoadRequestIdRef.current != null) return false;
+    return true;
+  }
+
   async function startSession() {
     if (!restaurant || !actionsEditable) return;
     const restaurantId = restaurant.id;
@@ -123,33 +206,41 @@ export default function InventoryCountSessionScreen() {
     setError(null);
     setNotice(null);
     try {
-      const next = await beginInventoryCountSession(restaurantId);
+      const { detail: next, resumed } = await beginOrResumeInventoryCountSession(restaurantId);
       if (activeRestaurantIdRef.current !== restaurantId) return;
       setDetail(next);
-      setDraftCounts(
-        Object.fromEntries(next.lines.map((line) => [line.inventory_item_id, ""]))
-      );
-      setDraftNotes(Object.fromEntries(next.lines.map((line) => [line.inventory_item_id, ""])));
-      setLoadedRestaurantId(restaurantId);
-      setNotice(t("inventory.count.started"));
+      if (resumed) {
+        // Keep saved line drafts from the already-open session.
+        syncDraftsFromDetail(next);
+      } else {
+        openSessionIdRef.current = next.session.id;
+        applySeededDrafts(
+          seedInventoryCountDraftMaps(
+            next.lines.map((line) => ({ ...line, counted_quantity: null, note: null }))
+          )
+        );
+      }
+      if (claimMutationReadiness(restaurantId)) {
+        setLoadedRestaurantId(restaurantId);
+        setHubLoadErrorRestaurantId(null);
+      }
+      setNotice(t(resumed ? "inventory.count.resumed" : "inventory.count.started"));
     } catch (caught) {
       if (activeRestaurantIdRef.current !== restaurantId) return;
-      setError(caught instanceof Error ? caught.message : t("inventory.count.startError"));
+      const message = caught instanceof Error ? caught.message : "";
+      if (/canonical unit/i.test(message)) {
+        setError(t("inventory.count.startError"));
+      } else {
+        setError(t("inventory.count.startErrorGeneric"));
+      }
     } finally {
       if (activeRestaurantIdRef.current === restaurantId) setSaving(false);
     }
   }
 
   function syncDraftsFromDetail(next: InventoryCountSessionDetail) {
-    setDraftCounts(
-      Object.fromEntries(
-        next.lines.map((line) => [
-          line.inventory_item_id,
-          line.counted_quantity == null ? "" : String(line.counted_quantity)
-        ])
-      )
-    );
-    setDraftNotes(Object.fromEntries(next.lines.map((line) => [line.inventory_item_id, line.note ?? ""])));
+    openSessionIdRef.current = next.session.id;
+    applySeededDrafts(seedInventoryCountDraftMaps(next.lines));
   }
 
   function buildCountLinePayload(
@@ -205,7 +296,10 @@ export default function InventoryCountSessionScreen() {
       if (activeRestaurantIdRef.current !== restaurantId) return;
       setDetail(next);
       syncDraftsFromDetail(next);
-      setLoadedRestaurantId(restaurantId);
+      if (claimMutationReadiness(restaurantId)) {
+        setLoadedRestaurantId(restaurantId);
+        setHubLoadErrorRestaurantId(null);
+      }
       setNotice(t("inventory.count.saved"));
     } catch (caught) {
       if (activeRestaurantIdRef.current !== restaurantId) return;
@@ -228,7 +322,10 @@ export default function InventoryCountSessionScreen() {
       if (activeRestaurantIdRef.current !== restaurantId) return;
       setDetail(next);
       syncDraftsFromDetail(next);
-      setLoadedRestaurantId(restaurantId);
+      if (claimMutationReadiness(restaurantId)) {
+        setLoadedRestaurantId(restaurantId);
+        setHubLoadErrorRestaurantId(null);
+      }
       setNotice(t("inventory.count.submitted"));
     } catch (caught) {
       if (activeRestaurantIdRef.current !== restaurantId) return;
@@ -239,7 +336,7 @@ export default function InventoryCountSessionScreen() {
   }
 
   async function approveSession() {
-    if (!restaurant || !visibleDetail || !canApprove) return;
+    if (!restaurant || !visibleDetail || !approveEditable) return;
     const restaurantId = restaurant.id;
     setSaving(true);
     setError(null);
@@ -247,7 +344,10 @@ export default function InventoryCountSessionScreen() {
       const next = await approveInventoryCountSession(restaurantId, visibleDetail.session.id);
       if (activeRestaurantIdRef.current !== restaurantId) return;
       setDetail(next);
-      setLoadedRestaurantId(restaurantId);
+      if (claimMutationReadiness(restaurantId)) {
+        setLoadedRestaurantId(restaurantId);
+        setHubLoadErrorRestaurantId(null);
+      }
       setNotice(t("inventory.count.approved"));
     } catch (caught) {
       if (activeRestaurantIdRef.current !== restaurantId) return;
@@ -258,7 +358,7 @@ export default function InventoryCountSessionScreen() {
   }
 
   function confirmCancel() {
-    if (!restaurant || !visibleDetail || !canApprove) return;
+    if (!restaurant || !visibleDetail || !approveEditable) return;
     const restaurantId = restaurant.id;
     const sessionId = visibleDetail.session.id;
     Alert.alert(t("inventory.count.cancelTitle"), t("inventory.count.cancelBody"), [
@@ -274,7 +374,10 @@ export default function InventoryCountSessionScreen() {
               const next = await cancelInventoryCountSession(restaurantId, sessionId);
               if (activeRestaurantIdRef.current !== restaurantId) return;
               setDetail(next);
-              setLoadedRestaurantId(restaurantId);
+              if (claimMutationReadiness(restaurantId)) {
+                setLoadedRestaurantId(restaurantId);
+                setHubLoadErrorRestaurantId(null);
+              }
               setNotice(t("inventory.count.cancelled"));
             } catch (caught) {
               if (activeRestaurantIdRef.current !== restaurantId) return;
@@ -312,22 +415,33 @@ export default function InventoryCountSessionScreen() {
   return (
     <Screen
       title={t("inventory.count.title")}
-      subtitle={t("inventory.count.subtitleRestaurant", { restaurant: restaurant.name })}
+      subtitle={
+        inventoryCountSubtitleRestaurantName
+          ? t("inventory.count.subtitleRestaurant", {
+              restaurant: inventoryCountSubtitleRestaurantName
+            })
+          : t("inventory.count.subtitle")
+      }
       loading={loading}
     >
       <View style={styles.stack}>
-        {error ? (
+        {hubLoadError ? (
           <RetryNotice
             title={t("inventory.count.retryTitle")}
-            message={error}
-            onRetry={() => void load()}
+            message={t("inventory.count.loadError")}
+            onRetry={() => {
+              if (loading || inFlightLoadRequestIdRef.current != null) return;
+              void load();
+            }}
             retryLabel={t("common.retry")}
             accessibilityLabel={t("inventory.count.retryAccessibility")}
           />
+        ) : error ? (
+          <StatusNotice tone="danger" title={t("inventory.count.retryTitle")} message={error} />
         ) : null}
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
-        {!visibleDetail ||
+        {hubLoadError ? null : !visibleDetail ||
         visibleDetail.session.status === "approved" ||
         visibleDetail.session.status === "cancelled" ? (
           <MotionView distance={3} duration={240}>
@@ -338,7 +452,7 @@ export default function InventoryCountSessionScreen() {
               <Button
                 title={t("inventory.count.startAction")}
                 onPress={() => void startSession()}
-                disabled={!canDraft || saving}
+                disabled={!actionsEditable}
                 fullWidth
                 accessibilityLabel={t("inventory.count.startAccessibility")}
               />
@@ -475,7 +589,7 @@ export default function InventoryCountSessionScreen() {
                   />
                 </>
               ) : null}
-              {visibleDetail.session.status === "submitted" && canApprove ? (
+              {visibleDetail.session.status === "submitted" && approveEditable ? (
                 <Button
                   title={t("inventory.count.approveAction")}
                   onPress={() => void approveSession()}
@@ -486,7 +600,7 @@ export default function InventoryCountSessionScreen() {
               {visibleDetail.session.status === "submitted" && !canApprove ? (
                 <Text style={styles.help}>{t("inventory.count.staffAwaitingApproval")}</Text>
               ) : null}
-              {canApprove ? (
+              {approveEditable ? (
                 <Button
                   title={t("inventory.count.cancelAction")}
                   variant="secondary"

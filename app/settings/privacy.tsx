@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { router, useNavigation } from "expo-router";
 import { ArrowLeft, ExternalLink, ShieldCheck } from "lucide-react-native";
@@ -12,13 +12,14 @@ import { StatusNotice } from "../../components/ui/StatusNotice";
 import { colors, icon, iconStroke, radii, typography } from "../../constants/theme";
 import { useLocale } from "../../contexts/LocaleContext";
 import { useMiseSession } from "../../contexts/MiseSessionContext";
-
-const PRIVACY_POLICY_URL = "https://getmise.app/privacy";
+import { readPublicAppConfig } from "../../lib/appConfig";
+import { normalizePrivacySubtitleRestaurantName } from "../../services/domain/presentationPrivacySubtitleRestaurantNameIdentity";
 
 export default function PrivacySettingsScreen() {
   const navigation = useNavigation();
   const { t } = useLocale();
   const { restaurant, user } = useMiseSession();
+  const privacyUrl = useMemo(() => readPublicAppConfig().privacyUrl, []);
   const [linkError, setLinkError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const signedIn = Boolean(user);
@@ -32,16 +33,16 @@ export default function PrivacySettingsScreen() {
   }
 
   async function openPrivacyPolicyUrl() {
-    if (opening) return;
+    if (opening || !privacyUrl) return;
     setOpening(true);
     setLinkError(null);
     try {
-      const canOpen = await Linking.canOpenURL(PRIVACY_POLICY_URL);
+      const canOpen = await Linking.canOpenURL(privacyUrl);
       if (!canOpen) {
         setLinkError(t("privacy.link.unavailable"));
         return;
       }
-      await Linking.openURL(PRIVACY_POLICY_URL);
+      await Linking.openURL(privacyUrl);
     } catch {
       setLinkError(t("privacy.link.unavailable"));
     } finally {
@@ -49,12 +50,29 @@ export default function PrivacySettingsScreen() {
     }
   }
 
+  // MISE-005WD: pin Privacy subtitle restaurant.name to ASCII C. Soft-null /
+  // Unicode-padded restaurant names fall through to privacy.subtitle without
+  // inventing clean restaurant identity from NBSP/em-space padding, and without
+  // letting Unicode-only space or empty string bypass that fallback through the
+  // prior always-interpolate-name row. Leave support/count subtitleRestaurant,
+  // Insights subtitle restaurant.name (MISE-005WC), Support subtitle
+  // restaurant.name (#2000 / soft-seq of #1039), Activity subtitle
+  // restaurant.name (#1999 / soft-seq of #1041), Memory subtitle restaurant.name
+  // (#1998 / soft-seq of #1042), Autonomy subtitle restaurant.name (#1996 /
+  // soft-seq of #1043), Settings profile restaurant name (#1021), Sales Import
+  // hero restaurant name (#1022), Today title restaurant-name (#968), branding
+  // initials (#967), Settings workspace item.name, and Home ApprovalsSection
+  // card titles alone.
+  const privacySubtitleRestaurantName = normalizePrivacySubtitleRestaurantName(
+    restaurant?.name
+  );
+
   return (
     <Screen
       title={t("privacy.title")}
       subtitle={
-        signedIn && restaurant
-          ? t("privacy.subtitleRestaurant", { restaurant: restaurant.name })
+        signedIn && restaurant && privacySubtitleRestaurantName
+          ? t("privacy.subtitleRestaurant", { restaurant: privacySubtitleRestaurantName })
           : t("privacy.subtitle")
       }
       action={
@@ -68,7 +86,15 @@ export default function PrivacySettingsScreen() {
     >
       <View style={styles.stack}>
         <StatusNotice tone="caution" title={t("privacy.beta.title")} message={t("privacy.beta.body")} />
-        <StatusNotice tone="caution" title={t("privacy.hosting.title")} message={t("privacy.hosting.body")} />
+        {privacyUrl ? (
+          <StatusNotice tone="caution" title={t("privacy.hosting.title")} message={t("privacy.hosting.body")} />
+        ) : (
+          <StatusNotice
+            tone="caution"
+            title={t("privacy.missing.title")}
+            message={t("privacy.missing.body")}
+          />
+        )}
 
         <Card>
           <View style={styles.hero}>
@@ -96,7 +122,7 @@ export default function PrivacySettingsScreen() {
           accessibilityHint={t("privacy.action.openPolicyUrlHint")}
           icon={<ExternalLink size={icon.row} color={colors.surface} strokeWidth={iconStroke} />}
           onPress={() => void openPrivacyPolicyUrl()}
-          disabled={opening}
+          disabled={opening || !privacyUrl}
           fullWidth
         />
         <Button

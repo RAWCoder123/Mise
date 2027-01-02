@@ -15,20 +15,65 @@ import {
   type SupplierOrderSentWorkflowResult
 } from "../domain/miseDomain";
 import { buildInventoryCountEvidence } from "../domain/inventoryCountAuthority";
+import {
+  applyEstablishedPatternAdvisoryQuantity,
+  buildPurchaseDecisionPatterns,
+  describePurchaseDecisionAdvisoryQuantity,
+  selectAdvisoryPurchaseDecisionPattern
+} from "../domain/purchaseDecisionMemory";
 import { nextDateKeyInTimeZone, toDateKeyInTimeZone } from "../../utils/format";
 import { demoDemandFallback } from "./demandFallback";
-import { DEMO_RESTAURANT_TIME_ZONE, type DemoState } from "./replaceableDemoData";
+import { type DemoState } from "./replaceableDemoData";
 import {
   demoSupplierNormalizedName,
   findDemoSupplierById,
   normalizeDemoSupplierDisplayName
 } from "./demoSupplierIdentity";
 
+/**
+ * Fail closed before demo operating-date / count-evidence dating can silently invent
+ * a UTC calendar day, and before a missing restaurant timezone can invent
+ * `DEMO_RESTAURANT_TIME_ZONE`. Emptiness uses `.trim()` only as a Boolean gate;
+ * Intl validates the raw IANA value so Unicode padding cannot invent a usable
+ * restaurant timezone. Do not default omitted zones to the demo timezone or UTC.
+ */
+function requireRestaurantTimeZoneForDemoOperatingDate(
+  timeZone: string | undefined
+): string {
+  if (typeof timeZone !== "string" || !timeZone.trim()) {
+    throw new Error("Demo operating date requires a restaurant timezone.");
+  }
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date(0));
+  } catch {
+    throw new Error("Demo operating date requires a valid restaurant timezone.");
+  }
+  return timeZone;
+}
+
 function demoTimeZone(state: DemoState, restaurantId: string) {
-  return (
-    state.restaurants.find((restaurant) => restaurant.id === restaurantId)?.timezone ??
-    DEMO_RESTAURANT_TIME_ZONE
+  return requireRestaurantTimeZoneForDemoOperatingDate(
+    state.restaurants.find((restaurant) => restaurant.id === restaurantId)?.timezone
   );
+}
+
+/**
+ * Fail closed before `nextDateKeyInTimeZone` can silently invent a UTC next-day
+ * delivery date, and before a missing restaurant timezone can invent
+ * `DEMO_RESTAURANT_TIME_ZONE`. Emptiness uses `.trim()` only as a Boolean gate;
+ * Intl validates the raw IANA value so Unicode padding cannot invent a usable
+ * restaurant timezone. Do not default omitted zones to the demo timezone or UTC.
+ */
+function requireRestaurantTimeZoneForDemoDraftUpsert(timeZone: string | undefined): string {
+  if (typeof timeZone !== "string" || !timeZone.trim()) {
+    throw new Error("Demo draft upsert requires a restaurant timezone.");
+  }
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date(0));
+  } catch {
+    throw new Error("Demo draft upsert requires a valid restaurant timezone.");
+  }
+  return timeZone;
 }
 
 function demoOperatingDate(state: DemoState, restaurantId: string) {
@@ -56,6 +101,10 @@ export function rebuildPurchaseRecommendations(state: DemoState, restaurantId: s
   const recommendationHistory = [...state.purchaseRecommendations];
   const learnedQuantities = buildLearnedOrderQuantities(restaurantId, recommendationHistory);
   const countEvidence = demoCountEvidence(state, restaurantId);
+  const purchaseDecisionPatterns = buildPurchaseDecisionPatterns(
+    (state.purchaseDecisionEvents ?? []).filter((event) => event.restaurantId === restaurantId),
+    state.inventoryItems.filter((item) => item.restaurant_id === restaurantId)
+  );
   const lowOutlooks = buildInventoryOutlooks(
     restaurantId,
     state.inventoryItems,
@@ -95,9 +144,29 @@ export function rebuildPurchaseRecommendations(state: DemoState, restaurantId: s
       return;
     }
 
-    const learnedQuantity = boundedLearnedQuantity(item, prediction, learnedQuantities);
-    const recommendedQuantity = learnedQuantity ?? prediction.suggestedOrderQuantity;
-    const reason = learnedRecommendationReason(item, prediction, learnedQuantity);
+    const patternAdvisory = applyEstablishedPatternAdvisoryQuantity({
+      calculatedQuantity: prediction.suggestedOrderQuantity,
+      parLevel: item.par_level,
+      pattern: selectAdvisoryPurchaseDecisionPattern(purchaseDecisionPatterns, {
+        inventoryItemId: item.id,
+        supplierId: item.supplier_id,
+        canonicalUnit:
+          item.canonical_unit_verification_status === "verified" ? item.canonical_unit : null,
+        recommendationSource: "mise_rules"
+      })
+    });
+    const learnedQuantity = patternAdvisory.applied
+      ? undefined
+      : boundedLearnedQuantity(item, prediction, learnedQuantities);
+    const recommendedQuantity = patternAdvisory.applied
+      ? patternAdvisory.quantity
+      : learnedQuantity ?? prediction.suggestedOrderQuantity;
+    const reason = learnedRecommendationReason(
+      item,
+      prediction,
+      learnedQuantity,
+      describePurchaseDecisionAdvisoryQuantity(item.unit, patternAdvisory)
+    );
 
     if (pending) {
       // Demo-generated recommendations carry the same explicit provenance as
@@ -227,9 +296,14 @@ export function approveRecommendationInDemoState(
     }
   }
   if (!order) {
-    const timeZone =
-      state.restaurants.find((restaurant) => restaurant.id === restaurantId)?.timezone ??
-      DEMO_RESTAURANT_TIME_ZONE;
+    // Fail closed before nextDateKeyInTimeZone / toDateKeyInTimeZone can invent a
+    // UTC next-day delivery date, and before a missing restaurant timezone can
+    // invent DEMO_RESTAURANT_TIME_ZONE. Emptiness uses .trim() only as a Boolean
+    // gate; Intl validates the raw IANA value so Unicode padding cannot invent a
+    // usable restaurant timezone.
+    const timeZone = requireRestaurantTimeZoneForDemoDraftUpsert(
+      state.restaurants.find((restaurant) => restaurant.id === restaurantId)?.timezone
+    );
     const now = new Date();
     order = {
       id: createId("order"),
