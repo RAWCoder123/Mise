@@ -39,6 +39,9 @@ import type {
   SupplierReliabilityReason,
   SupplierReliabilityStatus
 } from "../../services/domain/supplierReliability";
+import { normalizeDailyReportSalesTopItemName } from "../../services/domain/presentationDailyReportSalesTopItemNameIdentity";
+import { normalizeDailyReportSignalLine } from "../../services/domain/presentationDailyReportSignalLineIdentity";
+import { normalizeDailyReportSupplierName } from "../../services/domain/presentationDailyReportSupplierNameIdentity";
 import type {
   WasteAnalysisAction,
   WasteAnalysisStatus
@@ -209,7 +212,19 @@ export default function DailyReportScreen() {
                   {visibleReport.sales.topItems.map((item) => (
                     <Text key={`${item.itemName}-${item.quantitySold}`} style={styles.topItemLine}>
                       {t("dailyReport.sales.topItemLine", {
-                        item: item.itemName,
+                        // MISE-005XC: pin Daily Report sales top-sellers item.itemName
+                        // to ASCII C. Soft-null empty / Unicode-padded / control-bearing
+                        // names before dailyReport.sales.topItemLine interpolations so
+                        // padding cannot invent a clean item identity and blank-looking
+                        // names fall through to localized
+                        // dailyReport.sales.topItem.itemName.none. Soft-seq tip #1981
+                        // adaptations leave waste.topItem itemName, deliveries.line
+                        // itemName, waste.event.unknownItem (#1018), supplier.supplierName
+                        // (#1053), Inventory hub item.item_name (tip #1981), Orders hub
+                        // notice item_name (#1057), and React list keys alone.
+                        item:
+                          normalizeDailyReportSalesTopItemName(item.itemName) ||
+                          t("dailyReport.sales.topItem.itemName.none"),
                         qty: formatNumber(item.quantitySold),
                         sales: formatCompactCurrency(
                           item.grossSales,
@@ -460,10 +475,27 @@ export default function DailyReportScreen() {
                     ) : null}
                   </View>
                   <View style={styles.reliabilityList}>
-                    {visibleReport.supplierReliability.suppliers.map((supplier) => (
+                    {visibleReport.supplierReliability.suppliers.map((supplier) => {
+                      // MISE-005WS: pin daily-report reliability-row
+                      // supplier.supplierName to ASCII C. Soft-null /
+                      // Unicode-padded names fall through to
+                      // dailyReport.supplierReliability.supplierName.none
+                      // without inventing clean supplier identity from
+                      // NBSP/em-space padding, and without letting
+                      // Unicode-only space or empty string render a
+                      // blank-looking supplierName. Leave Inventory detail
+                      // (#1052), Orders review (#1051), SupplierDraftCard
+                      // (#1050), Orders detail title (#1016), miseDomain
+                      // draft-order (#1034), Settings suppliers
+                      // entry.supplierName (#1054), and tip Daily Report
+                      // sales top itemName / signal.line ASCII C alone.
+                      const displaySupplierName =
+                        normalizeDailyReportSupplierName(supplier.supplierName) ||
+                        t("dailyReport.supplierReliability.supplierName.none");
+                      return (
                       <View key={supplier.supplierId} style={styles.reliabilityRow}>
                         <View style={styles.signalHeader}>
-                          <Text style={styles.signalType}>{supplier.supplierName}</Text>
+                          <Text style={styles.signalType}>{displaySupplierName}</Text>
                           <Badge
                             label={t(reliabilityStatusKey(supplier.status))}
                             tone={reliabilityTone(supplier.status)}
@@ -500,7 +532,8 @@ export default function DailyReportScreen() {
                           />
                         ) : null}
                       </View>
-                    ))}
+                      );
+                    })}
                   </View>
                 </>
               )}
@@ -516,34 +549,50 @@ export default function DailyReportScreen() {
 
             <SectionHeader title={t("dailyReport.section.signals")} />
             <Card>
-              {visibleReport.signalsByType.map((signal) => (
-                <View key={signal.type} style={styles.signalRow}>
-                  <View style={styles.signalHeader}>
-                    <Text style={styles.signalType}>
-                      {t(`dailyReport.signal.${signal.type}` as MessageKey)}
-                    </Text>
-                    {signal.severity ? (
-                      <Badge
-                        label={t(
-                          signal.severity === "urgent"
-                            ? "dailyReport.severity.urgent"
-                            : signal.severity === "warning"
-                              ? "dailyReport.severity.warning"
-                              : "dailyReport.severity.info"
-                        )}
-                        tone={
-                          signal.severity === "urgent"
-                            ? "danger"
-                            : signal.severity === "warning"
-                              ? "warning"
-                              : "neutral"
-                        }
-                      />
-                    ) : null}
+              {visibleReport.signalsByType.map((signal) => {
+                // MISE-005ZU: pin Daily Report signalsByType signal.line to
+                // ASCII C. Soft-null empty / Unicode-padded / control-bearing
+                // insight-derived lines before signalLine Text so padding
+                // cannot invent a clean signal identity and blank-looking
+                // lines fall through to localized dailyReport.signal.line.none.
+                // Soft-seq tip #1982 adaptations leave advice action.title
+                // (#1173), action.detail (#1174), askBriefingText (#866),
+                // learning memoryCopy / memoryNextStep / credibilityNextStep
+                // (#1175–#1177), credibilityLabel (#258), Insights signal
+                // presentation (#1166–#1168), and sales top-sellers itemName
+                // (tip #1982) alone.
+                const signalLine =
+                  normalizeDailyReportSignalLine(signal.line) ||
+                  t("dailyReport.signal.line.none");
+                return (
+                  <View key={signal.type} style={styles.signalRow}>
+                    <View style={styles.signalHeader}>
+                      <Text style={styles.signalType}>
+                        {t(`dailyReport.signal.${signal.type}` as MessageKey)}
+                      </Text>
+                      {signal.severity ? (
+                        <Badge
+                          label={t(
+                            signal.severity === "urgent"
+                              ? "dailyReport.severity.urgent"
+                              : signal.severity === "warning"
+                                ? "dailyReport.severity.warning"
+                                : "dailyReport.severity.info"
+                          )}
+                          tone={
+                            signal.severity === "urgent"
+                              ? "danger"
+                              : signal.severity === "warning"
+                                ? "warning"
+                                : "neutral"
+                          }
+                        />
+                      ) : null}
+                    </View>
+                    <Text style={styles.signalLine}>{signalLine}</Text>
                   </View>
-                  <Text style={styles.signalLine}>{signal.line}</Text>
-                </View>
-              ))}
+                );
+              })}
             </Card>
 
             <SectionHeader title={t("dailyReport.section.learning")} />
@@ -628,6 +677,7 @@ function dailyWasteActionCopy(
   const keys: Record<WasteAnalysisAction, MessageKey> = {
     start_logging: "waste.actionCopy.start_logging",
     review_repeat_item: "waste.actionCopy.review_repeat_item",
+    review_spoilage: "waste.actionCopy.review_spoilage",
     complete_cost_setup: "waste.actionCopy.complete_cost_setup",
     keep_logging: "waste.actionCopy.keep_logging"
   };
