@@ -100,10 +100,10 @@ test("MISE-005VK pins Settings/Gmail sender_email display to ASCII C", () => {
   // Soft-seq tip adaptation: tip already owns Settings suppliers
   // entry.supplierName / recipient-email, Autonomy subtitle / rule supplierName,
   // Daily Report supplier / sales top / signal.line, Home greeting /
-  // Approvals card.title, and Restaurant Memory subtitle restaurant.name
-  // ASCII-C pins. Preserve those tip paths rather than requiring older alone-OK
-  // raw pass-throughs from draft #1019. Leave Activity subtitle restaurant.name
-  // alone (open #1041). Leave contested supplier draft line labels alone.
+  // Approvals card.title, Restaurant Memory subtitle restaurant.name, and
+  // Activity History subtitle restaurant.name ASCII-C pins. Preserve those tip
+  // paths rather than requiring older alone-OK raw pass-throughs from draft
+  // #1019. Leave contested supplier draft line labels alone.
   assert.match(
     suppliersUiSource,
     /normalizeSettingsSuppliersEntrySupplierName\(entry\.supplierName\)\s*\|\|\s*t\("settings\.suppliers\.supplierName\.none"\)/
@@ -152,10 +152,21 @@ test("MISE-005VK pins Settings/Gmail sender_email display to ASCII C", () => {
     /restaurant\s*\?\s*t\("memory\.subtitle", \{\s*restaurant: restaurant\.name/
   );
   assert.doesNotMatch(gmailUiSource, /normalizeMemorySubtitleRestaurantName/);
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Activity History
+  // subtitle restaurant.name ASCII C (MISE-005WG / soft-seq of #1041). Preserve
+  // that tip path rather than requiring the older alone-OK raw
+  // `restaurant ? t("activity.subtitle", { restaurant: restaurant.name })` gate.
+  assert.match(activitySource, /normalizeActivitySubtitleRestaurantName\(/);
   assert.match(
+    activitySource,
+    /restaurant && activitySubtitleRestaurantName\s*\?\s*t\("activity\.subtitle"/
+  );
+  assert.match(activitySource, /restaurant: activitySubtitleRestaurantName/);
+  assert.doesNotMatch(
     activitySource,
     /restaurant\s*\?\s*t\("activity\.subtitle", \{\s*restaurant: restaurant\.name/
   );
+  assert.doesNotMatch(gmailUiSource, /normalizeActivitySubtitleRestaurantName/);
   assert.doesNotMatch(gmailUiSource, /normalizeOrdersDetailTitleSupplierName/);
   assert.doesNotMatch(gmailUiSource, /presentationSupplierDraftLineIdentity/);
   assert.doesNotMatch(gmailUiSource, /orderPresentationLineIdentity/);
