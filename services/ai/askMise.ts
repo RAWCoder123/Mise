@@ -6,6 +6,7 @@ import type {
   PilotReadinessArea,
   PilotReadinessAreaId
 } from "../domain/pilotReadiness";
+import { normalizeAskMiseThinkingRestaurantName } from "../domain/presentationAskMiseThinkingRestaurantNameIdentity";
 import type { OperationalTodayTask } from "../domain/todayTasks";
 import { presentInsight, presentOperationalTodayTask } from "../presentation/operationsPresentation";
 
@@ -144,9 +145,19 @@ export function answerAskMise(input: AskMiseInput): AskMiseReply {
   const pilotReadiness = input.pilotReadiness ?? null;
   const purchaseEvidence = summary.purchaseEvidence ?? null;
 
+  // MISE-005AAY: pin Ask Mise thinkingSteps restaurant.name to ASCII C.
+  // Soft-null empty / Unicode-padded / unsafe restaurant names to
+  // ask.thinking.restaurant.none without inventing clean restaurant identity
+  // via Unicode trim before ask.thinking.restaurant interpolation. Soft-seq on
+  // tip preserves tip-owned Ask Mise greeting.body restaurant.name (#2005 /
+  // soft-seq of #1045), Home / Autonomy / Memory / Activity / Support /
+  // Privacy / Inventory Count / Insights subtitle restaurant-name + cuisine
+  // pins, and leaves Ask Mise greeting firstName (#961), answer-text
+  // briefing.lead restaurant.name (#1211), attentionTitles (#1209), and
+  // topTaskTitles (#1164) alone.
   const thinkingSteps = buildThinkingSteps({
     intent,
-    restaurantName: restaurant.name,
+    restaurantName: normalizeAskMiseThinkingRestaurantName(restaurant.name),
     openTaskCount: openTasks.length,
     stockRisk,
     pendingRecommendations: summary.pendingRecommendations,
@@ -581,7 +592,7 @@ function answerRecipientReadiness(readiness: PilotReadiness, helpers: AskMiseHel
 
 function buildThinkingSteps(input: {
   intent: AskMiseIntent;
-  restaurantName: string;
+  restaurantName: string | null;
   openTaskCount: number;
   stockRisk: number;
   pendingRecommendations: number;
@@ -594,7 +605,9 @@ function buildThinkingSteps(input: {
   const { helpers, intent } = input;
   const { t } = helpers;
   const steps = [
-    t("ask.thinking.restaurant", { restaurant: input.restaurantName }),
+    input.restaurantName
+      ? t("ask.thinking.restaurant", { restaurant: input.restaurantName })
+      : t("ask.thinking.restaurant.none"),
     t("ask.thinking.board", {
       tasks: helpers.formatNumber(input.openTaskCount),
       stock: helpers.formatNumber(input.stockRisk),
