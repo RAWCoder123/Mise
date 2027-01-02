@@ -143,11 +143,21 @@ test("MISE-005WD pins Privacy subtitle restaurant.name to ASCII C", () => {
   );
   assert.doesNotMatch(countSource, /normalizePrivacySubtitleRestaurantName/);
 
-  // Leave Insights hub subtitle path alone on tip (prior tip branch not merged).
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Insights hub
+  // subtitle restaurant.name ASCII C (#2003 / soft-seq of #1037).
+  // Preserve that tip path rather than requiring the older alone-OK raw
+  // `restaurant ? t("insights.subtitleRestaurantStyle", { restaurant: restaurant.name })` gate.
+  assert.match(insightsSource, /normalizeInsightsSubtitleRestaurantName\(/);
   assert.match(
     insightsSource,
-    /restaurant\s*\?\s*t\("insights\.subtitleRestaurantStyle"/
+    /restaurant && insightsSubtitleRestaurantName\s*\?\s*t\("insights\.subtitleRestaurantStyle"/
   );
+  assert.match(insightsSource, /restaurant: insightsSubtitleRestaurantName/);
+  assert.doesNotMatch(
+    insightsSource,
+    /restaurant\s*\?\s*t\("insights\.subtitleRestaurantStyle", \{\s*restaurant: restaurant\.name/
+  );
+  assert.doesNotMatch(insightsSource, /normalizePrivacySubtitleRestaurantName/);
 
   // Leave Settings profile restaurant-name tip path on open #1021 (still ?? on tip).
   assert.match(
