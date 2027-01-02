@@ -113,11 +113,21 @@ test("MISE-005WJ pins Home greeting restaurant.name to ASCII C", () => {
     /restaurant\s*\?\s*t\("autonomy\.subtitle", \{\s*restaurant: restaurant\.name/
   );
 
-  // Leave Restaurant Memory subtitle alone (open #1042 / MISE-005WH).
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Restaurant Memory
+  // subtitle restaurant.name ASCII C (MISE-005WH / soft-seq of #1042). Preserve
+  // that tip path rather than requiring the older alone-OK raw
+  // `restaurant ? t("memory.subtitle", { restaurant: restaurant.name })` gate.
+  assert.match(memorySource, /normalizeMemorySubtitleRestaurantName\(/);
   assert.match(
+    memorySource,
+    /restaurant && memorySubtitleRestaurantName\s*\?\s*t\("memory\.subtitle"/
+  );
+  assert.match(memorySource, /restaurant: memorySubtitleRestaurantName/);
+  assert.doesNotMatch(
     memorySource,
     /restaurant\s*\?\s*t\("memory\.subtitle", \{\s*restaurant: restaurant\.name/
   );
+  assert.doesNotMatch(homeSource, /normalizeMemorySubtitleRestaurantName/);
 
   // Leave Activity History subtitle alone (open #1041 / MISE-005WG).
   assert.match(

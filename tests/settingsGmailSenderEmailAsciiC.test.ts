@@ -99,11 +99,11 @@ test("MISE-005VK pins Settings/Gmail sender_email display to ASCII C", () => {
 
   // Soft-seq tip adaptation: tip already owns Settings suppliers
   // entry.supplierName / recipient-email, Autonomy subtitle / rule supplierName,
-  // Daily Report supplier / sales top / signal.line, and Home greeting /
-  // Approvals card.title ASCII-C pins. Preserve those tip paths rather than
-  // requiring older alone-OK raw pass-throughs from draft #1019. Leave Memory /
-  // Activity subtitle restaurant.name alone (open #1042 / #1041). Leave
-  // contested supplier draft line labels alone.
+  // Daily Report supplier / sales top / signal.line, Home greeting /
+  // Approvals card.title, and Restaurant Memory subtitle restaurant.name
+  // ASCII-C pins. Preserve those tip paths rather than requiring older alone-OK
+  // raw pass-throughs from draft #1019. Leave Activity subtitle restaurant.name
+  // alone (open #1041). Leave contested supplier draft line labels alone.
   assert.match(
     suppliersUiSource,
     /normalizeSettingsSuppliersEntrySupplierName\(entry\.supplierName\)\s*\|\|\s*t\("settings\.suppliers\.supplierName\.none"\)/
@@ -137,10 +137,21 @@ test("MISE-005VK pins Settings/Gmail sender_email display to ASCII C", () => {
   assert.match(homeSource, /resolvePurchaseAuthorityBlockerRecovery\(/);
   assert.match(homeSource, /home\.alert\.gmailSync\.title/);
   assert.doesNotMatch(homeSource, /normalizeGmailSenderEmail/);
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Restaurant Memory
+  // subtitle restaurant.name ASCII C (MISE-005WH / soft-seq of #1042). Preserve
+  // that tip path rather than requiring the older alone-OK raw
+  // `restaurant ? t("memory.subtitle", { restaurant: restaurant.name })` gate.
+  assert.match(memorySource, /normalizeMemorySubtitleRestaurantName\(/);
   assert.match(
+    memorySource,
+    /restaurant && memorySubtitleRestaurantName\s*\?\s*t\("memory\.subtitle"/
+  );
+  assert.match(memorySource, /restaurant: memorySubtitleRestaurantName/);
+  assert.doesNotMatch(
     memorySource,
     /restaurant\s*\?\s*t\("memory\.subtitle", \{\s*restaurant: restaurant\.name/
   );
+  assert.doesNotMatch(gmailUiSource, /normalizeMemorySubtitleRestaurantName/);
   assert.match(
     activitySource,
     /restaurant\s*\?\s*t\("activity\.subtitle", \{\s*restaurant: restaurant\.name/
