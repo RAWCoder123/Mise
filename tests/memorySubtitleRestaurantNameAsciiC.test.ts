@@ -133,11 +133,21 @@ test("MISE-005WH pins Restaurant Memory subtitle restaurant.name to ASCII C", ()
   );
   assert.doesNotMatch(memorySource, /normalizePrivacySubtitleRestaurantName/);
 
-  // Leave inventory count subtitleRestaurant alone (open #1040 / MISE-005WF).
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Inventory Count
+  // subtitle restaurant.name ASCII C (MISE-005WF / soft-seq of #1040). Preserve
+  // that tip path rather than requiring the older alone-OK raw
+  // `t("inventory.count.subtitleRestaurant", { restaurant: restaurant.name })` gate.
+  assert.match(countSource, /normalizeInventoryCountSubtitleRestaurantName\(/);
   assert.match(
+    countSource,
+    /inventoryCountSubtitleRestaurantName\s*\?\s*t\("inventory\.count\.subtitleRestaurant"/
+  );
+  assert.match(countSource, /restaurant: inventoryCountSubtitleRestaurantName/);
+  assert.doesNotMatch(
     countSource,
     /t\("inventory\.count\.subtitleRestaurant", \{\s*restaurant: restaurant\.name/
   );
+  assert.doesNotMatch(countSource, /normalizeMemorySubtitleRestaurantName/);
 
   // Leave Insights hub subtitle path alone on tip (prior tip branch not merged).
   assert.match(
