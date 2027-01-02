@@ -15,6 +15,7 @@ import { colors, conceptTypography, icon, iconStroke, radii, typography } from "
 import { useLocale } from "../contexts/LocaleContext";
 import { useMiseSession } from "../contexts/MiseSessionContext";
 import { DEMO_DATASET } from "../services/demoData";
+import { normalizeAskMiseGreetingRestaurantName } from "../services/domain/presentationAskMiseGreetingRestaurantNameIdentity";
 import { buildAskMisePurchaseEvidence } from "../services/domain/askMisePurchaseEvidence";
 import type { AskMisePurchaseEvidence } from "../services/domain/askMisePurchaseEvidence";
 import type { PilotReadiness } from "../services/domain/pilotReadiness";
@@ -170,6 +171,19 @@ export default function AskMiseScreen() {
     if (!visibleSummary || !restaurant || seededRef.current) return;
     seededRef.current = true;
     const greetingName = user?.name?.trim().split(/\s+/)[0] || t("ask.greeting.fallbackName");
+    // MISE-005WK: pin Ask Mise greeting restaurant.name to ASCII C.
+    // Soft-null / Unicode-padded restaurant names fall through to
+    // ask.greeting.body.none without inventing clean restaurant identity from
+    // NBSP/em-space padding, and without letting Unicode-only space or empty
+    // string interpolate a blank-looking restaurant into ask.greeting.body.
+    // Soft-seq preserves tip-owned Home greeting / Autonomy / Memory / Activity /
+    // Support / Privacy / Inventory Count / Insights subtitle restaurant.name and
+    // Insights subtitle cuisine_type ASCII C. Leave Settings profile (#1021),
+    // Sales Import hero (#1022), Today title (#968), branding initials (#967),
+    // Settings workspace item.name / cuisine (#1023), team subtitle
+    // restaurant.name, Ask Mise thinkingSteps restaurant.name (#1210), and Ask
+    // Mise briefing.lead restaurant.name (#1211) alone.
+    const askGreetingRestaurantName = normalizeAskMiseGreetingRestaurantName(restaurant.name);
     const question = t("ask.suggestion.priorities");
     const reply = answerAskMise({
       question,
@@ -192,9 +206,11 @@ export default function AskMiseScreen() {
         id: "welcome",
         role: "mise",
         title: t("ask.greeting.hi", { name: greetingName }),
-        text: t("ask.greeting.body", {
-          restaurant: restaurant.name
-        })
+        text: askGreetingRestaurantName
+          ? t("ask.greeting.body", {
+              restaurant: askGreetingRestaurantName
+            })
+          : t("ask.greeting.body.none")
       },
       {
         id: "seed-question",

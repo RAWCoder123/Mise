@@ -215,8 +215,19 @@ test("MISE-005WJ pins Home greeting restaurant.name to ASCII C", () => {
     /restaurant\?\.name \?\? t\("settings\.profile\.noRestaurant"\)/
   );
 
-  // Leave Ask Mise restaurant.name alone (sibling tip candidate).
-  assert.match(askMiseSource, /restaurant: restaurant\.name/);
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Ask Mise
+  // greeting restaurant.name ASCII C (#2005 / soft-seq of #1045).
+  // Preserve that tip path rather than requiring the older alone-OK raw
+  // `t("ask.greeting.body", { restaurant: restaurant.name })` gate.
+  assert.match(askMiseSource, /normalizeAskMiseGreetingRestaurantName\(/);
+  assert.match(
+    askMiseSource,
+    /askGreetingRestaurantName\s*\?\s*t\("ask\.greeting\.body"/
+  );
+  assert.doesNotMatch(
+    askMiseSource,
+    /t\("ask\.greeting\.body", \{\s*restaurant: restaurant\.name/
+  );
 
   // Leave team subtitle restaurant.name alone (pass-through tip candidate).
   assert.match(

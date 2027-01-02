@@ -189,8 +189,19 @@ test("MISE-005WC pins Insights subtitle restaurant.name to ASCII C", () => {
     /restaurant\?\.name \?\? t\("common\.notSet"\)/
   );
 
-  // Leave Ask Mise restaurant.name alone (sibling tip candidate).
-  assert.match(askMiseSource, /restaurant: restaurant\.name/);
+  // Soft-seq tip invent leave-alone adaptation: tip now owns Ask Mise
+  // greeting restaurant.name ASCII C (#2005 / soft-seq of #1045).
+  // Preserve that tip path rather than requiring the older alone-OK raw
+  // `t("ask.greeting.body", { restaurant: restaurant.name })` gate.
+  assert.match(askMiseSource, /normalizeAskMiseGreetingRestaurantName\(/);
+  assert.match(
+    askMiseSource,
+    /askGreetingRestaurantName\s*\?\s*t\("ask\.greeting\.body"/
+  );
+  assert.doesNotMatch(
+    askMiseSource,
+    /t\("ask\.greeting\.body", \{\s*restaurant: restaurant\.name/
+  );
 
   // Soft-seq tip adaptation: tip already owns Home greeting restaurant.name
   // ASCII C (#1980 / soft-seq of #1044), Autonomy rule supplierName ASCII C
